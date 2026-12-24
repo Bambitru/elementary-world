@@ -19,7 +19,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   }
   g.load = id => {
     const s = stageById(id); g.stage = s === SANDBOX && !openTools(g.save).length ? STAGES[0] : isOpen(g.save, s.id) ? s : STAGES[0]; g.free = g.stage === SANDBOX; g.tools = g.free ? openTools(g.save) : g.stage.tools; g.map = groundOf(g.stage);
-    matter.setGround(g.map); draw.setGround(g.map); camera.set(g.stage.cam); begin(); g.menu(); screen.hint((g.free ? '' : `Этап ${g.stage.n}. ${g.stage.name}. `) + g.stage.hint, 9000);
+    matter.setGround(g.map); draw.setGround(g.map, g.stage); camera.set(g.stage.cam); begin(); g.menu(); screen.hint((g.free ? '' : `Этап ${g.stage.n}. ${g.stage.name}. `) + g.stage.hint, 9000);
   };
   g.menu = () => screen.stages(g.save, g.stage, id => { screen.panel(false); g.load(id); });
   g.restart = () => { begin(); screen.hint(g.stage.hint, 6000); };

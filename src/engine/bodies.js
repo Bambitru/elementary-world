@@ -5,7 +5,7 @@ import { KINDS, paintOf } from '../objects.js';
 import { boxesOf } from './boxes.js';
 import { cross, jitter, mixPose, norm3, qconj, qmul, hash3 } from '../math.js';
 
-const AIR = 20, SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], ZERO = { x: 0, y: 0, z: 0 };
+const KIND_ID = Object.keys(KINDS), AIR = 20, SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], ZERO = { x: 0, y: 0, z: 0 };
 const poseOf = o => ({ t: { ...o.rb.translation() }, q: { ...o.rb.rotation() } });
 
 export function createBodies({ RAPIER, cfg, spit, bus }) {
@@ -141,7 +141,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     F.fill(0); let nb = 0; for (const o of me.list) {
       if (!o) continue; nb = Math.max(nb, o.slot + 1); if (mix !== undefined && !o.s1) o.s0 = o.s1 = poseOf(o);
       const k = o.slot * 36, p = mix === undefined ? { t: o.p0, q: o.q0 } : mixPose(o.s0, o.s1, mix), v = o.v1 || ZERO, w = o.rb.angvel(), e = o.isBall ? .75 * S : S / 2;
-      F.set([p.t.x * S, p.t.y * S, p.t.z * S, o.isBall ? e + 1 : e * 1.74 + .8, p.q.x, p.q.y, p.q.z, p.q.w, v.x * S, v.y * S, v.z * S, o.mass, w.x, w.y, w.z, o.avgT, e, e, e, o.isBall ? 1 : 0], k);
+      F.set([p.t.x * S, p.t.y * S, p.t.z * S, o.isBall ? e + 1 : e * 1.74 + .8, p.q.x, p.q.y, p.q.z, p.q.w, v.x * S, v.y * S, v.z * S, o.mass, w.x, w.y, w.z, o.avgT, e, e, e, o.isBall ? 1 : -KIND_ID.indexOf(o.kind)], k); // последнее: шар больше нуля, у остальных номер вида для раскраски
       if (!o.isBall) { const n = o.dim; for (let i = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) if (o.vox[i]) { const c = x + 8 * (y + 8 * z); W[k + 20 + (c >> 5)] |= 1 << (c & 31); } }
     }
     return { data: F, nb };

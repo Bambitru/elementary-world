@@ -11,6 +11,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .btn{font:11px/1 var(--pix);background:#2b4a69;padding:0 13px;height:42px;box-shadow:inset 0 -3px 0 #1a3048,inset 0 3px 0 #42698e}
 .btn:hover{background:#355a7e}
 .btn:active{transform:translateY(2px)}
+.btn:disabled{opacity:.5;cursor:default}
 .btn[aria-pressed=true],.btn.main{background:var(--hi);color:var(--hiInk);box-shadow:inset 0 -3px 0 #c79a1d,inset 0 3px 0 #ffe892}
 #stats{position:fixed;left:14px;top:14px;padding:13px 16px 11px;pointer-events:none}
 #stats b{font:400 30px/1 var(--pix);color:var(--hi)}

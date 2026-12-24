@@ -3,7 +3,7 @@ import { cross, dot, norm3, clamp } from '../math.js';
 
 export function createCamera() {
   const at = { yaw: 0, pitch: .8, dist: 18, tx: 8, ty: 3, tz: 8 }, FOV = .72, tan = Math.tan(FOV / 2);
-  const me = { eye: [0, 0, 0], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], aspect: 1 };
+  const me = { eye: [0, 0, 0], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], aspect: 1, tan };
   me.set = c => Object.assign(at, c);
   me.turn = (dx, dy) => { at.yaw -= dx * .006; at.pitch = clamp(at.pitch + dy * .005, .12, 1.45); };
   me.zoom = k => { at.dist = clamp(at.dist * k, 7, 40); };

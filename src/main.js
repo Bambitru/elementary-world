@@ -25,8 +25,9 @@ async function start() {
   const screen = createScreen(); let gpu; try { gpu = await openGPU(); } catch (e) { return screen.fail(e.message); }
   const quiet = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = quiet; // Rapier ругается на собственный запуск
   const hw = hardware(), S = hw.coarse ? 3 : +query.get('s') || (gpu.weak ? 3 : 4), cfg = makeConfig(S === 4 ? 4 : 3), canvas = screen.el('view'), bus = createBus(), camera = createCamera();
-  gpu.dev.pushErrorScope('validation'); const matter = createMatter(gpu, cfg), draw = createDraw(gpu, cfg, matter, canvas, { offscreen: !LIVE, smooth: query.has('smooth') ? query.get('smooth') === '1' : undefined }), refused = await gpu.dev.popErrorScope();
-  if (refused) return screen.fail('Видеокарта не приняла программу игры. Обновите браузер, а если не поможет, пришлите мне этот текст: ' + refused.message.slice(0, 300));
+  gpu.progress = screen.loading; let matter, draw; const smooth = query.has('smooth') ? query.get('smooth') === '1' : undefined, rich = query.has('rich') ? query.get('rich') !== '0' : hw.rich !== false;
+  try { matter = await gpu.attempt(() => createMatter(gpu, cfg)); draw = await createDraw(gpu, cfg, matter, canvas, { offscreen: !LIVE, smooth, rich, bus }); }
+  catch (e) { return screen.fail('Видеокарта не приняла программу игры. Обновите браузер, а если не поможет, пришлите мне этот текст: ' + e.message.slice(0, 300)); }
   const bodies = createBodies({ RAPIER, cfg, spit: matter.add, bus }), input = createInput(canvas, camera);
   const game = createGame({ cfg, matter, bodies, draw, camera, screen, bus, save: LIVE ? readSave(store.get(SAVE)) : undefined, onSave: s => { if (LIVE) store.set(SAVE, JSON.stringify(s)); } });
   const tools = createTools({ cfg, matter, bodies, camera, input, game, screen, bus }), pace = createPace(), rewind = createRewind({ matter, bodies, snap: cfg.snap, meta: { get: game.meta, set: game.setMeta } });
@@ -54,7 +55,7 @@ async function start() {
   }
   function frame(now, seconds, opt) {
     draw.resize(); camera.update(draw.aspect); bodies.flush((slot, data) => matter.write(matter.buf.vox, data, slot * cfg.VSLOT * 8));
-    draw.frame({ uniform: camera.uniform(S, { theme: game.stage.theme, time: matter.clock, mix, heat: view.heat }), bodies: bodies.pack(mix), eye: camera.eye, dir: input.over ? camera.ray(input.x, input.y) : [0, 1, 0], blend: 1 - Math.exp(-seconds / .09), marks: rewind.active ? [] : tools.marks(now) }, opt);
+    draw.frame({ uniform: camera.uniform(S, { theme: game.stage.theme, time: matter.clock, mix, heat: view.heat }), cam: camera, time: now / 1000, seconds, mix, heat: view.heat, bodies: bodies.pack(mix), eye: camera.eye, dir: input.over ? camera.ray(input.x, input.y) : [0, 1, 0], blend: 1 - Math.exp(-seconds / .09), marks: rewind.active ? [] : tools.marks(now) }, opt);
   }
   function goBack(seconds) { const p = rewind.back(seconds); if (!p) return false; tools.reset(); input.release(); mix = p.mix; screen.rewind(p.left); return true; }
   function stopBack() { if (rewind.active) { rewind.release(); tools.reset(); mix = 1; } screen.rewind(null); }
@@ -72,29 +73,32 @@ async function start() {
     } catch (e) { return rescue(String(e && e.message || e), false); }
     screen.tick(now); if (now - fpsAt > 500) { const fps = frames * 1000 / (now - fpsAt); fpsAt = now; frames = 0; every(now, fps); }
   }
-  let tipped = false;
+  let tipped = false, tired = 0;
   function every(now, fps) { // дважды в секунду
     screen.fps(fps); draw.tune(now, fps); screen.canRewind(rewind.length > 1 || rewind.active); const t = matter.time;
-    if (!view.pause && !view.slow && !rewind.active && now - begun > 6000) { const p = pace.tick({ fps, alive: matter.alive(), budget: matter.budget, ms: t.sim + t.draw }); if (p.budget !== matter.budget) { matter.budget = p.budget; remember({ budget: Math.round(p.budget) }); } if (p.coarse && S > 3) lighten(); if (p.roomy && hardware().coarse) remember({ coarse: undefined }); }
+    if (!view.pause && !view.slow && !rewind.active && now - begun > 6000) { const p = pace.tick({ fps, alive: matter.alive(), budget: matter.budget, ms: t.sim && t.sim + Math.min(t.draw, 4) }); if (p.budget !== matter.budget) { matter.budget = p.budget; remember({ budget: Math.round(p.budget) }); } if (p.coarse && S > 3) lighten(); if (p.roomy && hardware().coarse) remember({ coarse: undefined }); }
     const n = v => Math.round(v).toLocaleString('ru-RU'); screen.info(gpu.error ? 'Ошибка: ' + gpu.error.slice(0, 120) : `Кубиков: ${n(matter.alive())} из ${n(matter.budget)}\nПредметов: ${bodies.list.filter(Boolean).length}\n${t.sim ? `Физика ${t.sim.toFixed(1)} мс, картинка ${t.draw.toFixed(1)} мс\n` : ''}Видеокарта: ${gpu.name}`);
+    tired = draw.strained() && fps < 28 && !view.pause ? tired + 1 : 0; if (tired === 16) screen.hint('Красивая графика тяжела для этой видеокарты. Выключить её можно в меню «Ещё»', 10000);
     if (!tipped && gpu.windowsBuiltIn && fps < 45 && now - begun > 12000) { tipped = true; screen.hint('Игра идёт на встроенной видеокарте. Как включить мощную, написано в меню «Ещё»', 9000); }
   }
 
   // ---------- кнопки и клавиши ----------
+  const refused = () => { screen.el('rich').disabled = true; console.warn('красивая графика не подошла:', draw.refused); screen.hint('Красивая графика не подошла этой видеокарте, рисую просто', 7000); };
+  async function beauty() { const on = !draw.rich; await draw.choose(on); if (draw.refused) refused(); else remember({ rich: on }); screen.pressed('rich', draw.rich); } // выбор запоминается
   const toggle = (key, id = key) => { view[key] = !view[key]; screen.pressed(id, view[key]); };
   screen.on('return', game.returnBall); screen.on('again', game.restart); screen.on('more', () => screen.panel()); screen.on('sandbox', () => { screen.panel(false); game.load(SANDBOX.id); }); screen.on('openAll', () => game.openAll(!game.save.all));
-  screen.on('pause', () => toggle('pause')); screen.on('slow', () => toggle('slow')); screen.on('heat', () => toggle('heat')); screen.on('next', game.next); screen.on('better', game.restart); screen.gpuTip(gpu.windowsBuiltIn);
+  screen.on('pause', () => toggle('pause')); screen.on('slow', () => toggle('slow')); screen.on('heat', () => toggle('heat')); screen.on('rich', beauty); screen.on('next', game.next); screen.on('better', game.restart); screen.gpuTip(gpu.windowsBuiltIn);
   const back = screen.el('back'), hold = on => { holdBack = on; }; back.addEventListener('pointerdown', e => { back.setPointerCapture(e.pointerId); hold(true); }); for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) back.addEventListener(e, () => hold(false));
   back.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); hold(true); } }); back.addEventListener('keyup', () => hold(false)); back.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('keydown', e => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const d = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (d && game.tools[d[1] - 1]) return tools.choose(game.tools[d[1] - 1]);
     if (e.code === 'KeyZ') hold(true); if (screen.isWon()) return; // пока открыт итог, буквы не трогают этап
-    if (e.code === 'KeyR') game.restart(); if (e.code === 'KeyB') game.returnBall(); if (e.code === 'KeyF') toggle('slow'); if (e.code === 'KeyT') toggle('heat'); if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); toggle('pause'); } if (e.code === 'Escape') screen.panel(false);
+    if (e.code === 'KeyR') game.restart(); if (e.code === 'KeyB') game.returnBall(); if (e.code === 'KeyF') toggle('slow'); if (e.code === 'KeyT') toggle('heat'); if (e.code === 'KeyG' && !screen.el('rich').disabled) beauty(); if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); toggle('pause'); } if (e.code === 'Escape') screen.panel(false);
   });
   addEventListener('click', e => { if (e.detail) document.activeElement?.blur(); }); // после щелчка мышью пробел снова ставит паузу, а не жмёт ту же кнопку
   addEventListener('keyup', e => { if (e.code === 'KeyZ') hold(false); }); addEventListener('blur', () => { hold(false); input.release(); });
 
-  game.load(query.get('stage') || hw.stage || game.first()); if (hw.stage) remember({ stage: undefined }); camera.update(1.6); if (!LIVE) screen.ready();
+  game.load(query.get('stage') || hw.stage || game.first()); if (hw.stage) remember({ stage: undefined }); camera.update(1.6); screen.pressed('rich', draw.rich); if (draw.refused) refused(); if (!LIVE) screen.ready();
   if (TEST) expose({ cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, bus, step, frame, goBack, stopBack, view, setMix: v => { mix = v; } }); if (LIVE) requestAnimationFrame(loop);
 }
 start().catch(e => { console.error(e); createScreen().fail('Игра не запустилась. Обновите страницу, а если не поможет, пришлите мне этот текст: ' + (e && e.message || e)); });

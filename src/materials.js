@@ -2,6 +2,7 @@
 // rho плотность; shear жёсткость на сдвиг (0 = жидкость или газ); mu трение; coh сцепление; bond сцеплено ли при появлении;
 // grav доля притяжения (меньше нуля: поднимается); cond как быстро выравнивает температуру; rest сжатие, при котором нет давления;
 // visc вязкость; thick { at, per } чем холоднее, тем дольше держит форму; grip цепляется за землю; gas газ; burns сжигает шар;
+// look: цвет между a и b, shape капля или облачко, glow светится раскалённым, gloss блеск, loose как вразнобой лежит, flow течёт огненными реками;
 // cool теряет градусов за шаг; life живёт столько шагов; fuel горит; turns превращения: over/under порог, latent скрытая теплота, to во что.
 export const GONE = 9000; // номер пустого места в списке кубиков
 
@@ -10,18 +11,18 @@ export const MATERIALS = [
     look: { a: [.07, .38, .80], b: [.18, .56, .94], shape: 'drop', foam: 1 },
     turns: [{ over: 100, latent: 330, to: 'steam', T: 135, phi: 1.3 }, { under: 0, latent: 60, to: 'ice', T: -8, bond: 1, phi: 1 }] },
   { key: 'lava', name: 'Лава', rho: 2.30, shear: .22, coh: .60, bond: 1, grav: 1, cond: .10, grip: 1, burns: 1, thick: { at: 1150, per: 85 },
-    look: { a: [.16, .09, .08], b: [.26, .143, .13], glow: 1 }, turns: [{ under: 880, to: 'rock', bond: 1, phi: 1 }] },
+    look: { a: [.16, .09, .08], b: [.26, .143, .13], glow: 1, flow: 1, gloss: .3 }, turns: [{ under: 880, to: 'rock', bond: 1, phi: 1 }] },
   { key: 'sand', name: 'Песок', rho: 1.60, shear: .40, mu: .80, grav: 1, cond: .04, grip: 1,
-    look: { a: [.80, .67, .42], b: [.95, .84, .60], glow: 1 }, turns: [{ over: 1450, to: 'lava', T: 1200, bond: 1 }] },
+    look: { a: [.80, .67, .42], b: [.95, .84, .60], glow: 1, loose: .38 }, turns: [{ over: 1450, to: 'lava', T: 1200, bond: 1 }] },
   { key: 'rock', name: 'Каменная крошка', rho: 2.30, shear: .45, mu: .95, coh: .28, grav: 1, cond: .06, grip: 1,
-    look: { a: [.33, .32, .36], b: [.50, .49, .53], glow: 1 }, turns: [{ over: 1120, to: 'lava', bond: 1 }] },
+    look: { a: [.33, .32, .36], b: [.50, .49, .53], glow: 1, loose: .9, gloss: .2 }, turns: [{ over: 1120, to: 'lava', bond: 1 }] },
   { key: 'ice', name: 'Ледяная крошка', rho: .92, shear: .45, mu: .45, coh: .30, bond: 1, grav: 1, cond: .08,
-    look: { a: [.62, .85, .97], b: [.86, .96, 1] }, turns: [{ over: 0, latent: 60, to: 'water', T: 2, phi: 1 }] },
+    look: { a: [.62, .85, .97], b: [.86, .96, 1], loose: .8, gloss: .85 }, turns: [{ over: 0, latent: 60, to: 'water', T: 2, phi: 1 }] },
   { key: 'steam', name: 'Пар', rho: .10, grav: -.35, cond: .12, rest: .6, gas: 1, cool: .32,
     look: { a: [.83, .865, .892], b: [.918, .959, .989], shape: 'puff' }, turns: [{ under: 48, spread: 45, to: 'water', T: 38 }] },
   { key: 'smoke', name: 'Дым', rho: .08, grav: -.45, cond: .02, rest: .6, gas: 1, cool: 5, life: 150, look: { a: [.192, .184, .192], b: [.288, .276, .288], shape: 'fade', glow: 1 } },
   { key: 'chips', name: 'Щепки', rho: .55, shear: .35, mu: .80, grav: 1, cond: .05,
-    look: { a: [.55, .38, .20], b: [.74, .55, .33], glow: 1 }, fuel: { over: 300, heat: 9, steps: 70, to: 'smoke', T: 900 } }
+    look: { a: [.55, .38, .20], b: [.74, .55, .33], glow: 1, loose: 1.4 }, fuel: { over: 300, heat: 9, steps: 70, to: 'smoke', T: 900 } }
 ];
 export const M = Object.fromEntries(MATERIALS.map((m, i) => [m.key, i]));
 
@@ -30,7 +31,7 @@ const f = x => { const s = String(+x); return /[.e]/.test(s) ? s : s + '.0'; }, 
 const PROPS = {
   rhoOf: m => m.rho, shearOf: m => m.shear || 0, muOf: m => m.mu || 0, cohOf: m => m.coh || 0, bondOf: m => m.bond || 0, gravOf: m => m.grav, condOf: m => m.cond,
   restOf: m => m.rest ?? 1, viscOf: m => m.visc || 0, thickAt: m => m.thick ? m.thick.at : 0, thickPer: m => m.thick ? m.thick.per : 0, gripOf: m => m.grip || 0,
-  gasOf: m => m.gas || 0, burnsOf: m => m.burns || 0, lifeOf: m => m.life || 0, foamOf: m => m.look.foam || 0, dropOf: m => m.look.shape === 'drop' ? 1 : 0
+  gasOf: m => m.gas || 0, looseOf: m => m.look.loose || 0, glossOf: m => m.look.gloss ?? .15, flowOf: m => m.look.flow || 0, burnsOf: m => m.burns || 0, lifeOf: m => m.life || 0, foamOf: m => m.look.foam || 0, dropOf: m => m.look.shape === 'drop' ? 1 : 0
 };
 export const idsWGSL = (list = MATERIALS) => list.map((m, i) => `const ${ID(m.key)}=${i}u;`).join(' ') + ` const DEAD=${GONE}u;`;
 export const propsWGSL = (list = MATERIALS) => Object.entries(PROPS).map(([name, get]) => `fn ${name}(m:u32)->f32{ var a=array<f32,${list.length}>(${list.map(m => f(get(m))).join(',')}); return a[m]; }`).join('\n') + '\n';

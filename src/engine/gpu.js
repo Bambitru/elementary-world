@@ -23,6 +23,13 @@ export async function openGPU() {
       return m;
     }
   };
+  // Программы видеокарты собираются все сразу и параллельно. attempt ждёт их и бросает ошибку, если хоть одна не подошла
+  const waiting = []; let done = 0, all = 0;
+  gpu.pipeline = (kind, desc) => { const h = { p: null }; all++; waiting.push(dev[kind === 'compute' ? 'createComputePipelineAsync' : 'createRenderPipelineAsync'](desc).then(p => { h.p = p; done++; if (gpu.progress) gpu.progress(done / all); })); return h; };
+  gpu.attempt = async build => {
+    dev.pushErrorScope('validation'); let made = null, bad = null; try { made = build(); await Promise.all(waiting.splice(0)); } catch (e) { bad = e; for (const w of waiting.splice(0)) w.catch(() => { }); }
+    const e = await dev.popErrorScope(); if (bad || e) throw new Error((e || bad).message || String(bad)); return made;
+  };
   dev.addEventListener('uncapturederror', e => { if (!gpu.error) { gpu.error = e.error.message; console.error('GPU', gpu.error); } });
   return gpu;
 }

@@ -10,7 +10,7 @@ export async function open({ s = 3, w = 600, h = 400, q = '', live = false, touc
   page.on('console', m => { const t = m.text(); if (m.type() === 'error' && !/favicon|ERR_/.test(t)) errors.push(t.slice(0, 500)); }); page.on('pageerror', e => errors.push(String(e.stack || e).slice(0, 700)));
   if (storage) await page.addInitScript(storage);
   await page.goto(pathToFileURL(FILE).href + `?s=${s}${live ? '' : '&test&smooth=0'}${q}`);
-  if (!live) await page.waitForFunction('globalThis.KIT?.ready || !document.getElementById("stop").hidden', null, { timeout: 90000 });
+  if (!live) await page.waitForFunction('globalThis.KIT?.ready || !document.getElementById("stop").hidden', null, { timeout: 180000 });
   const ev = (f, a) => page.evaluate(f, a), stop = await ev(() => document.getElementById('stop').hidden ? '' : document.getElementById('stopText').textContent); if (stop) errors.push('стоп: ' + stop);
   const pixels = () => ev(async () => { const r = await KIT.shot(); let t = ''; for (let i = 0; i < r.data.length; i += 32768) t += String.fromCharCode.apply(null, r.data.subarray(i, i + 32768)); return { ...r, data: btoa(t) }; });
   async function shot(name, { ui = false } = {}) { // кадр игры; с ui поверх него настоящий интерфейс

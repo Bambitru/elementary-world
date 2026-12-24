@@ -62,6 +62,7 @@ export function createScreen() {
   me.rewind = sec => { $('rewind').hidden = sec === null; if (sec !== null) $('rewindTime').textContent = sec.toFixed(1).replace('.', ',') + ' с'; };
   me.canRewind = on => { $('back').disabled = !on; };
   me.fps = v => { $('fps').textContent = Math.round(v); }; me.info = t => { $('info').textContent = t; }; me.gpuTip = on => { $('gpuTip').hidden = !on; };
+  me.loading = part => { $('load').lastElementChild.textContent = `Собираю остров… ${Math.round(part * 100)}%`; };
   me.clearFx = () => { $('fx').textContent = ''; }; me.ready = () => { $('load').hidden = true; };
   me.fail = (text, title = 'Не получилось') => { $('load').hidden = true; $('stop').hidden = false; $('stop').firstElementChild.textContent = title; $('stopText').textContent = text; };
   me.on = (id, fn) => { $(id).onclick = fn; }; me.el = $;

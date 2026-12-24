@@ -25,12 +25,12 @@ export function createMatter(gpu, cfg) {
 
   // Проход: шейдер и его буферы. Параметры шага меняются внутри кадра, поэтому берутся со смещением
   function pass(code, label, list, usesPar) {
-    const pipe = dev.createComputePipeline({ layout: 'auto', label, compute: { module: gpu.module(code(cfg), label), entryPoint: 'main' } }), cache = [];
-    const group = slot => cache[slot] ||= dev.createBindGroup({
-      layout: pipe.getBindGroupLayout(0),
+    const h = gpu.pipeline('compute', { layout: 'auto', label, compute: { module: gpu.module(code(cfg), label), entryPoint: 'main' } }), cache = [];
+    h.group = slot => cache[slot] ||= dev.createBindGroup({
+      layout: h.p.getBindGroupLayout(0),
       entries: [...(usesPar ? [{ binding: 0, resource: { buffer: buf.par, offset: slot * PAR, size: PAR } }] : []), ...list.map(([n, r]) => ({ binding: n, resource: r === lightView ? r : { buffer: r } }))]
     });
-    return { pipe, group };
+    return h;
   }
   const P = {
     spawn: pass(LIFE.SPAWN, 'появление', [[1, buf.req], [2, buf.pos], [3, buf.vel], [4, buf.aff], [5, buf.str], [6, buf.cnt], [7, buf.dsp]], true),
@@ -50,7 +50,7 @@ export function createMatter(gpu, cfg) {
     light: pass(VIEW.LIGHT, 'свет', [[1, buf.grid], [2, buf.stat], [3, buf.body], [4, buf.tg], [5, buf.glow], [6, lightView], [7, buf.lum]], true),
     pick: pass(VIEW.PICK, 'курсор', [[1, lightView], [2, buf.pick]], true)
   };
-  const NODES = Math.ceil(NN / 64), runner = p => (c, slot, n) => { p.setPipeline(c.pipe); p.setBindGroup(0, c.group(slot)); if (n === 'cubes') p.dispatchWorkgroupsIndirect(buf.args, 0); else if (n === 'blocks') p.dispatchWorkgroupsIndirect(buf.qargs, 0); else p.dispatchWorkgroups(n); };
+  const NODES = Math.ceil(NN / 64), runner = p => (c, slot, n) => { p.setPipeline(c.p); p.setBindGroup(0, c.group(slot)); if (n === 'cubes') p.dispatchWorkgroupsIndirect(buf.args, 0); else if (n === 'blocks') p.dispatchWorkgroupsIndirect(buf.qargs, 0); else p.dispatchWorkgroups(n); };
   const write = (b, a, off = 0) => dev.queue.writeBuffer(b, off, a);
 
   // ---------- очередь на появление ----------
@@ -105,8 +105,8 @@ export function createMatter(gpu, cfg) {
   // Свет и курсор перед рисованием кадра
   me.light = (en, { nb, blend, eye, dir }) => {
     const f = new Float32Array(PAR / 4), u = new Uint32Array(f.buffer); u[5] = nb; f[9] = fresh > 0 ? 1 : blend; if (fresh > 0) fresh--; f.set([...eye, 0, ...dir, 0], 16); write(buf.par, f, SLOT_VIEW * PAR);
-    const p = en.beginComputePass(stamp(2, null)); p.setPipeline(P.light.pipe); p.setBindGroup(0, P.light.group(SLOT_VIEW)); p.dispatchWorkgroups(Math.ceil((NX + (NY >> 1)) / 8), Math.ceil((NZ + (NY >> 2)) / 8));
-    p.setPipeline(P.pick.pipe); p.setBindGroup(0, P.pick.group(SLOT_VIEW)); p.dispatchWorkgroups(1); p.end();
+    const p = en.beginComputePass(stamp(2, null)); p.setPipeline(P.light.p); p.setBindGroup(0, P.light.group(SLOT_VIEW)); p.dispatchWorkgroups(Math.ceil((NX + (NY >> 1)) / 8), Math.ceil((NZ + (NY >> 2)) / 8));
+    p.setPipeline(P.pick.p); p.setBindGroup(0, P.pick.group(SLOT_VIEW)); p.dispatchWorkgroups(1); p.end();
   };
 
   // ---------- перемотка ----------
