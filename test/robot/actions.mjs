@@ -1,7 +1,8 @@
 // Движения игрока для робота: толкнуть, налить, унести, ударить, нагреть. Координаты в блоках
 export function player(g) {
   const { ev } = g, P = {};
-  P.load = id => ev(id => { KIT.game.save.all = true; KIT.game.load(id); }, id); P.wait = n => g.run(n); P.ball = () => ev(() => KIT.ball()); P.won = () => ev(() => KIT.screen.isWon());
+  P.load = id => ev(id => { KIT.game.save.all = true; KIT.game.load(id); }, id);
+  P.lag = n => ev(n => { const m = KIT.matter, take = m.takeReact, line = []; m.takeReact = () => { line.push(take()); return line.length > n ? line.shift() : null; }; }, n); // на живой видеокарте ответ про силы приходит на 1–3 кадра позже P.wait = n => g.run(n); P.ball = () => ev(() => KIT.ball()); P.won = () => ev(() => KIT.screen.isWon());
   P.state = () => ev(() => { const b = KIT.ball(), k = KIT.game; return `шар ${b.x.toFixed(2)},${b.y.toFixed(2)},${b.z.toFixed(2)} v${b.v.toFixed(2)} очки ${k.points()} толчков ${k.kicks} расход ${JSON.stringify(Object.fromEntries(Object.entries(k.spent).map(([a, c]) => [a, Math.round(c)])))} касания ${Object.values(KIT.matter.touch).map(Math.round)}`; });
   P.kick = (dx, dz) => ev(async ([dx, dz]) => { const b = KIT.ball(); KIT.aim(b.x, b.y + .3, b.z); await KIT.run(1); KIT.down(); await KIT.run(1); const c = KIT.ball(); KIT.aim(c.x + dx, c.y, c.z + dz); await KIT.run(2); KIT.up(); await KIT.run(1); }, [dx, dz]);
   P.use = (id, points, n) => ev(async ([id, pts, n]) => { KIT.tools.choose(id, true); KIT.aim(...pts[0]); await KIT.run(1); KIT.input.down = true; for (const p of pts) { KIT.aim(...p); await KIT.run(n); } KIT.up(); await KIT.run(1); }, [id, points, n]);

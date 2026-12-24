@@ -1,3 +1,4 @@
+// LAG=2 добавляет задержку ответа, как на настоящей видеокарте.
 // Все одиннадцать способов пройти этапы, каждый на три звезды: так подобраны цены. node test/robot/ways.mjs [3|4] [часть названия]
 import { open, suite, must } from './robot.mjs'; import { player } from './actions.mjs';
 const S = process.argv.includes('--fine') ? 4 : 3, GATE = [6.4, 8.6, 6.5, 10];
@@ -16,5 +17,5 @@ const WAYS = {
 };
 process.argv = process.argv.filter(a => a !== '--fine');
 await suite(Object.entries(WAYS).map(([name, [stage, way, play]]) => [name, async () => {
-  const g = await open({ s: S, w: 480, h: 320 }), P = player(g); try { await P.load(stage); await P.wait(4); await play(P); const r = await P.result(); must(!g.errors.length, g.errors.join(' | ')); if (process.env.SHOTS) await g.shot('way-' + name.replace(/[: ]+/g, '-')); must(r.ok, 'не дошёл: ' + r.text); must(r.w === way, `способ ${r.w}, а ждали ${way}`); must(r.s === 3, 'мало звёзд: ' + r.text); return r.text; } finally { await g.close(); }
+  const g = await open({ s: S, w: 480, h: 320 }), P = player(g); try { await P.load(stage); if (process.env.LAG) await P.lag(+process.env.LAG); await P.wait(4); await play(P); const r = await P.result(); must(!g.errors.length, g.errors.join(' | ')); if (process.env.SHOTS) await g.shot('way-' + name.replace(/[: ]+/g, '-')); must(r.ok, 'не дошёл: ' + r.text); must(r.w === way, `способ ${r.w}, а ждали ${way}`); must(r.s === 3, 'мало звёзд: ' + r.text); return r.text; } finally { await g.close(); }
 }]));

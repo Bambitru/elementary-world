@@ -5,8 +5,8 @@ import { groundMesh } from '../engine/ground.js';
 export const MARKS = 64;
 const CUBE = [0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7, 8, 9, 10, 10, 9, 11], DISC = [0, 4, 8, 0, 2, 4, 4, 6, 8, 8, 10, 0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 0]; // три видимые грани и круглая капля
 
-export function createDraw(gpu, cfg, matter, canvas, { offscreen = false, smooth = true } = {}) {
-  const { dev } = gpu, { S, VSLOT } = cfg, B = gpu.buffer, U = GPUBufferUsage, ctx = canvas.getContext('webgpu'), fmt = navigator.gpu.getPreferredCanvasFormat(), DF = 'depth24plus', MS = smooth && !gpu.weak ? 4 : 1;
+export function createDraw(gpu, cfg, matter, canvas, { offscreen = false, smooth = !gpu.weak } = {}) {
+  const { dev } = gpu, { S, VSLOT } = cfg, B = gpu.buffer, U = GPUBufferUsage, ctx = canvas.getContext('webgpu'), fmt = navigator.gpu.getPreferredCanvasFormat(), DF = 'depth24plus', MS = smooth ? 4 : 1;
   ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque' });
   const cam = B(256, U.UNIFORM | U.COPY_DST), marks = B(MARKS * 32, U.STORAGE | U.COPY_DST), idx = B(96, U.INDEX | U.COPY_DST), samp = dev.createSampler({ magFilter: 'linear', minFilter: 'linear' });
   dev.queue.writeBuffer(idx, 0, new Uint16Array([...CUBE, ...DISC]));
