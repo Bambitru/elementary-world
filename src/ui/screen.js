@@ -29,7 +29,7 @@ export function createScreen() {
   me.toolbar = (tools, price, onPick) => {
     const bar = $('bar'); bar.textContent = ''; bar.className = 'box' + (tools.length <= 3 ? ' big' : ''); bar.hidden = !tools.length;
     tools.forEach((id, i) => {
-      const b = document.createElement('button'), name = document.createElement('span'), key = document.createElement('kbd'), cost = document.createElement('em'); b.type = 'button'; b.dataset.tool = id; name.textContent = TOOLS[id][0]; key.textContent = i < 9 ? i + 1 : ''; cost.textContent = price[id] ? '−' + price[id] : '';
+      const b = document.createElement('button'), name = document.createElement('span'), key = document.createElement('kbd'), cost = document.createElement('em'); b.type = 'button'; b.dataset.tool = id; name.textContent = TOOLS[id][0]; key.textContent = i < 9 ? i + 1 : ''; cost.textContent = price[id] ? '-' + price[id] : '';
       if (price[id]) b.title = `${TOOLS[id][2]} ${price[id]}`; b.append(icon(id), name, key, cost); b.onclick = () => onPick(id); bar.append(b);
     });
   };

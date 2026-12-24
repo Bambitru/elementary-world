@@ -17,22 +17,22 @@ import { SANDBOX } from './stages.js';
 import { readSave } from './score.js';
 import { expose } from './testkit.js';
 
-const query = new URLSearchParams(location.search), TEST = query.has('test'), SAVE = 'elementary-world', HARDWARE = 'elementary-world-gpu';
+const query = new URLSearchParams(location.search), TEST = query.has('test'), LIVE = !TEST || query.get('test') === 'live', SAVE = 'elementary-world', HARDWARE = 'elementary-world-gpu';
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* сохранение закрыто: играем без него */ } } };
 const hardware = () => { try { const h = JSON.parse(store.get(HARDWARE)); return h && typeof h === 'object' ? h : {}; } catch { return {}; } };
 
 async function start() {
   const screen = createScreen(); let gpu; try { gpu = await openGPU(); } catch (e) { return screen.fail(e.message); }
   const quiet = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = quiet; // Rapier ругается на собственный запуск
-  const hw = hardware(), S = +query.get('s') || (gpu.weak || hw.coarse ? 3 : 4), cfg = makeConfig(S === 4 ? 4 : 3), canvas = screen.el('view'), bus = createBus(), camera = createCamera();
-  const matter = createMatter(gpu, cfg), draw = createDraw(gpu, cfg, matter, canvas, { offscreen: TEST, smooth: query.get('smooth') !== '0' });
+  const hw = hardware(), S = hw.coarse ? 3 : +query.get('s') || (gpu.weak ? 3 : 4), cfg = makeConfig(S === 4 ? 4 : 3), canvas = screen.el('view'), bus = createBus(), camera = createCamera();
+  const matter = createMatter(gpu, cfg), draw = createDraw(gpu, cfg, matter, canvas, { offscreen: !LIVE, smooth: query.get('smooth') !== '0' });
   const bodies = createBodies({ RAPIER, cfg, spit: matter.add, bus }), input = createInput(canvas, camera);
-  const game = createGame({ cfg, matter, bodies, draw, camera, screen, bus, save: TEST ? undefined : readSave(store.get(SAVE)), onSave: s => { if (!TEST) store.set(SAVE, JSON.stringify(s)); } });
+  const game = createGame({ cfg, matter, bodies, draw, camera, screen, bus, save: LIVE ? readSave(store.get(SAVE)) : undefined, onSave: s => { if (LIVE) store.set(SAVE, JSON.stringify(s)); } });
   const tools = createTools({ cfg, matter, bodies, camera, input, game, screen, bus }), pace = createPace(), rewind = createRewind({ matter, bodies, snap: cfg.snap, meta: { get: game.meta, set: game.setMeta } });
   matter.budget = Math.max(FLOOR, Math.min(LIMIT, +query.get('budget') || hw.budget || LIMIT));
 
   // ---------- сбой или слабая видеокарта: запомнить, на каком этапе были, и начать полегче ----------
-  let dead = false; const remember = o => store.set(HARDWARE, JSON.stringify({ ...hardware(), ...o })), reload = ms => { if (!TEST) setTimeout(() => location.reload(), ms); };
+  let dead = false; const remember = o => store.set(HARDWARE, JSON.stringify({ ...hardware(), ...o })), reload = ms => { if (LIVE) setTimeout(() => location.reload(), ms); };
   function rescue(why, lighter) {
     if (dead) return; dead = true; console.error('сбой', why); const now = Date.now(), again = now - (hardware().crash || 0) < 20000; remember({ crash: now, stage: game.stage && game.stage.id, ...(lighter ? { budget: Math.max(FLOOR, Math.round(matter.budget * .6)) } : {}) });
     if (again) return screen.fail('Игра дважды подряд не выдержала. Обновите страницу, а если повторится, пришлите мне этот текст: ' + why); screen.fail(lighter ? 'Видеокарта не справилась. Перезапускаю игру полегче…' : 'Игра споткнулась. Перезапускаю…', 'Минутку'); reload(1300);
@@ -93,6 +93,6 @@ async function start() {
   addEventListener('keyup', e => { if (e.code === 'KeyZ') hold(false); }); addEventListener('blur', () => { hold(false); input.release(); });
 
   game.load(query.get('stage') || hw.stage || game.first()); if (hw.stage) remember({ stage: undefined }); camera.update(1.6); screen.ready();
-  if (TEST) expose({ cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, bus, step, frame, goBack, stopBack, view, setMix: v => { mix = v; } }); else requestAnimationFrame(loop);
+  if (TEST) expose({ cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, bus, step, frame, goBack, stopBack, view, setMix: v => { mix = v; } }); if (LIVE) requestAnimationFrame(loop);
 }
 start();

@@ -30,7 +30,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
         const deep = ball.wet > 1.2, grain = game.poured.sand > game.poured.water || matter.touch.grain > 6, { max, up } = game.stage.kick, m = ball.rb.mass(), w = ball.rb.linvel();
         const v = max * (.3 + .7 * Math.min(1, kick.pull / PULL)) * (grain ? 1.15 : deep ? 1.1 : 1), lift = Math.max(up, grain ? (deep ? .75 : .38) : deep ? .5 : 0); // из песка и воды шар подпрыгивает
         ball.rb.setLinvel({ x: w.x * .3, y: Math.min(w.y, 0) * .3, z: w.z * .3 }, true); ball.rb.applyImpulse({ x: kick.dir[0] * v * m, y: lift * v * m, z: kick.dir[1] * v * m }, true);
-        game.kicks++; game.stuck = 0; bus.emit('kick', { ...b, power: v }); if (!game.free) screen.pop('−10%', camera.project(b));
+        game.kicks++; game.stuck = 0; bus.emit('kick', { ...b, power: v }); if (!game.free) screen.pop('-10%', camera.project(b));
       } else screen.hint('Потяните шар в сторону, куда он должен покатиться, и отпустите', 4000);
       kick = null;
     } else if (!input.down) kick = null;
