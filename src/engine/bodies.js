@@ -60,7 +60,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function strike(p, R, dust) { // молот бьёт по площади: крошит всё хрупкое рядом с местом удара
     let got = 0; for (const o of [...me.list]) {
       if (!o || o.K.breaks > 1e8) continue; const l = local(o, p); if (Math.max(...l.map(Math.abs)) > .5 + R) continue;
-      const q = o.rb.translation(), n = norm3([q.x - p.x, 0, q.z - p.z]); got += chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < R + Math.random() * .14, { push: [n[0] * 2.4, 1.6, n[2] * 2.4], dust });
+      const q = o.rb.translation(), n = norm3([q.x - p.x, 0, q.z - p.z]); got += chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < R + Math.random() * .14, { push: [n[0] * 2.4, 1.6, n[2] * 2.4], dust: Math.max(dust, o.K.dust || 0) });
     }
     if (got) bus.emit('crack', { ...p, power: got, kind: 'hammer' }); return got;
   }

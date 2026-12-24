@@ -91,3 +91,7 @@ test('земля и обломок собираются в коробки без
   for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) assert.equal(seen[x + n * (y + n * z)], has(x, y, z) ? 1 : 0);
   assert.equal(boxesOf(4, 4, 4, () => true).length, 1);
 });
+test('разбитый лёд почти не оставляет крошки, камень оставляет меньше половины', () => { // иначе шар вязнет в проходе
+  const left = kind => { let all = 0, crumbs = 0; for (let k = 0; k < 12; k++) { const { b, crumbs: dropped } = world(); all += count(b.make(kind, 5, 6, 4)); for (let n = 0, o; (o = b.list.find(o => o && o.kind === kind)) && n < 10; n++) b.strike(topOf(o), .62, .6); crumbs += dropped.length; } return crumbs / all; };
+  const ice = left('ice'), stone = left('stone'); assert.ok(ice < .2, `льда ${ice.toFixed(2)}`); assert.ok(stone > .2 && stone < .5, `камня ${stone.toFixed(2)}`);
+});
