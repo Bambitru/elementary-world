@@ -12,6 +12,6 @@ export function makeConfig(S) {
     S, SUB: S, VB: 2 * S, BX, BY, BZ, NX, NY, NZ, NN: NX * NY * NZ,
     QX: Math.ceil(NX / 4), QY: Math.ceil(NY / 4), QZ: Math.ceil(NZ / 4), NQ: Math.ceil(NX / 4) * Math.ceil(NY / 4) * Math.ceil(NZ / 4),
     KK: 560 * S * S, MAXP, MAXB, VSLOT,
-    snap: { every: 10, count: S > 3 ? 60 : 30, cap: 52000 } // лента перемотки: 6 снимков в секунду
+    snap: { every: 10, count: S > 3 ? 60 : 30, cap: 60000 } // лента перемотки: 6 снимков в секунду
   };
 }

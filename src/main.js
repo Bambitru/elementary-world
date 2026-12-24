@@ -1,0 +1,93 @@
+// Запуск: собирает части вместе и крутит кадры
+import RAPIER from '@dimforge/rapier3d-compat';
+import { DT, FLOOR, LIMIT, makeConfig } from './config.js';
+import { createBus } from './bus.js';
+import { openGPU } from './engine/gpu.js';
+import { createMatter, TOOL } from './engine/matter.js';
+import { createBodies } from './engine/bodies.js';
+import { createRewind } from './engine/rewind.js';
+import { createCamera } from './view/camera.js';
+import { createDraw } from './view/draw.js';
+import { createScreen } from './ui/screen.js';
+import { createInput } from './play/input.js';
+import { createGame } from './play/game.js';
+import { createTools } from './play/tools.js';
+import { SANDBOX } from './stages.js';
+import { readSave } from './score.js';
+import { expose } from './testkit.js';
+
+const query = new URLSearchParams(location.search), TEST = query.has('test'), SAVE = 'elementary-world', HARDWARE = 'elementary-world-gpu';
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* сохранение закрыто: играем без него */ } } };
+const hardware = () => { try { const h = JSON.parse(store.get(HARDWARE)); return h && typeof h === 'object' ? h : {}; } catch { return {}; } };
+
+async function start() {
+  const screen = createScreen(); let gpu; try { gpu = await openGPU(); } catch (e) { return screen.fail(e.message); }
+  const quiet = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = quiet; // Rapier ругается на собственный запуск
+  const S = +query.get('s') || (gpu.weak ? 3 : 4), cfg = makeConfig(S === 4 ? 4 : 3), canvas = screen.el('view'), bus = createBus(), camera = createCamera();
+  const matter = createMatter(gpu, cfg), draw = createDraw(gpu, cfg, matter, canvas, { offscreen: TEST, smooth: query.get('smooth') !== '0' });
+  const bodies = createBodies({ RAPIER, cfg, spit: matter.add, bus }), input = createInput(canvas, camera);
+  const game = createGame({ cfg, matter, bodies, draw, camera, screen, bus, save: TEST ? undefined : readSave(store.get(SAVE)), onSave: s => { if (!TEST) store.set(SAVE, JSON.stringify(s)); } });
+  const tools = createTools({ cfg, matter, bodies, camera, input, game, screen, bus }), rewind = createRewind({ matter, bodies, snap: cfg.snap, meta: { get: game.meta, set: game.setMeta } });
+  matter.budget = Math.max(FLOOR, Math.min(LIMIT, +query.get('budget') || hardware().budget || LIMIT));
+
+  // ---------- сбой: запомнить и начать заново, полегче ----------
+  let dead = false;
+  function rescue(why, lighter) {
+    if (dead) return; dead = true; console.error('сбой', why); const h = hardware(), now = Date.now(), again = now - (h.crash || 0) < 20000; store.set(HARDWARE, JSON.stringify({ ...h, crash: now, budget: lighter ? Math.max(FLOOR, Math.round(matter.budget * .6)) : h.budget }));
+    if (again) return screen.fail('Игра дважды подряд не выдержала. Обновите страницу, а если повторится, пришлите мне этот текст: ' + why); screen.fail(lighter ? 'Видеокарта не справилась. Перезапускаю игру полегче…' : 'Игра споткнулась. Перезапускаю…'); if (!TEST) setTimeout(() => location.reload(), 1300);
+  }
+  gpu.dev.lost.then(i => { if (i.reason !== 'destroyed') rescue(i.message || 'видеокарта сбросилась', true); });
+
+  // ---------- шаг и кадр ----------
+  const view = { pause: false, slow: false, heat: false }; let mix = 1, holdBack = false;
+  game.onLoad = toolsOnly => { if (!toolsOnly) { rewind.clear(); tools.reset(); } screen.toolbar(game.tools, game.stage.price, tools.choose); if (game.tools.length && !(toolsOnly && game.tools.includes(tools.id))) tools.choose(game.tools.includes(tools.id) && !toolsOnly && tools.stage === game.stage ? tools.id : game.tools[0], true); else screen.picked(tools.id); tools.stage = game.stage; };
+  function step(now, speed) {
+    const dt = DT * speed, react = matter.takeReact(); if (react) bodies.push(react); tools.step(now, dt);
+    if (game.caught) { bodies.ball.rb.setLinearDamping(5); bodies.ball.rb.setAngularDamping(5); } if (bodies.step(dt)) game.lostBall(); game.watch(dt);
+    bodies.flush((slot, data) => matter.write(matter.buf.vox, data, slot * cfg.VSLOT * 8)); const { data, nb } = bodies.pack(), act = tools.act; if (act.tool === TOOL.FIRE || act.tool === TOOL.COLD) act.power *= speed;
+    matter.step({ dt, bodies: data, nb, act }); rewind.tick();
+  }
+  function frame(now, seconds, opt) {
+    draw.resize(); camera.update(draw.aspect); bodies.flush((slot, data) => matter.write(matter.buf.vox, data, slot * cfg.VSLOT * 8));
+    draw.frame({ uniform: camera.uniform(S, { theme: game.stage.theme, time: matter.clock, mix, heat: view.heat }), bodies: bodies.pack(mix), eye: camera.eye, dir: input.over ? camera.ray(input.x, input.y) : [0, 1, 0], blend: 1 - Math.exp(-seconds / .09), marks: rewind.active ? [] : tools.marks(now) }, opt);
+  }
+  function goBack(seconds) { const p = rewind.back(seconds); if (!p) return false; tools.reset(); input.release(); mix = p.mix; screen.rewind(p.left); return true; }
+  function stopBack() { if (rewind.active) { rewind.release(); tools.reset(); mix = 1; } screen.rewind(null); }
+
+  let last = 0, acc = 0, fpsAt = 0, frames = 0;
+  function loop(now) {
+    requestAnimationFrame(loop); if (document.hidden || dead) { last = now; return; } if (matter.busy()) return; // видеокарта не успевает: не копим очередь
+    const seconds = Math.min(.1, (now - last) / 1000 || 0); last = now; frames++;
+    try {
+      if (holdBack && !screen.isWon() && goBack(seconds)) acc = 0; else {
+        if (rewind.active) stopBack(); if (view.pause) { acc = 0; input.used(); } else { acc += seconds; let n = 0; while (acc >= DT - .0008 && n < 2) { step(now, view.slow ? .2 : 1); acc -= DT; n++; } if (n === 2) acc = Math.min(acc, DT); }
+        mix = view.pause ? 1 : Math.min(1, Math.max(0, acc / DT));
+      }
+      frame(now, seconds);
+    } catch (e) { return rescue(String(e && e.message || e), false); }
+    screen.tick(now); if (now - fpsAt > 500) { const fps = frames * 1000 / (now - fpsAt); fpsAt = now; frames = 0; every(now, fps); }
+  }
+  let tipped = false;
+  function every(now, fps) { // дважды в секунду
+    screen.fps(fps); draw.tune(now, fps); screen.canRewind(rewind.length > 1 || rewind.active); if (!view.pause && !view.slow && now > 6000 && matter.pace(fps)) store.set(HARDWARE, JSON.stringify({ ...hardware(), budget: Math.round(matter.budget) }));
+    const t = matter.time, n = v => Math.round(v).toLocaleString('ru-RU'); screen.info(gpu.error ? 'Ошибка: ' + gpu.error.slice(0, 120) : `Кубиков: ${n(matter.alive())} из ${n(matter.budget)}\nПредметов: ${bodies.list.filter(Boolean).length}\n${t.sim ? `Физика ${t.sim.toFixed(1)} мс, картинка ${t.draw.toFixed(1)} мс\n` : ''}Видеокарта: ${gpu.name}`);
+    if (!tipped && gpu.windowsBuiltIn && fps < 45 && now > 12000) { tipped = true; screen.hint('Игра идёт на встроенной видеокарте. Как включить мощную, написано в меню «Ещё»', 9000); }
+  }
+
+  // ---------- кнопки и клавиши ----------
+  const toggle = (key, id = key) => { view[key] = !view[key]; screen.pressed(id, view[key]); };
+  screen.on('return', game.returnBall); screen.on('again', game.restart); screen.on('more', () => screen.panel()); screen.on('sandbox', () => { screen.panel(false); game.load(SANDBOX.id); }); screen.on('openAll', () => game.openAll(!game.save.all));
+  screen.on('pause', () => toggle('pause')); screen.on('slow', () => toggle('slow')); screen.on('heat', () => toggle('heat')); screen.on('next', game.next); screen.on('better', game.restart); screen.gpuTip(gpu.windowsBuiltIn);
+  const back = screen.el('back'), hold = on => { holdBack = on; }; back.addEventListener('pointerdown', e => { back.setPointerCapture(e.pointerId); hold(true); }); for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) back.addEventListener(e, () => hold(false));
+  back.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); hold(true); } }); back.addEventListener('keyup', () => hold(false)); back.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('keydown', e => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const d = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (d && game.tools[d[1] - 1]) return tools.choose(game.tools[d[1] - 1]);
+    if (e.code === 'KeyZ') hold(true); if (screen.isWon()) return; // пока открыт итог, буквы не трогают этап
+    if (e.code === 'KeyR') game.restart(); if (e.code === 'KeyB') game.returnBall(); if (e.code === 'KeyF') toggle('slow'); if (e.code === 'KeyT') toggle('heat'); if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); toggle('pause'); } if (e.code === 'Escape') screen.panel(false);
+  });
+  addEventListener('keyup', e => { if (e.code === 'KeyZ') hold(false); }); addEventListener('blur', () => { hold(false); input.release(); });
+
+  game.load(query.get('stage') || game.first()); camera.update(1.6); screen.ready();
+  if (TEST) expose({ cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, bus, step, frame, goBack, stopBack, view, setMix: v => { mix = v; } }); else requestAnimationFrame(loop);
+}
+start();

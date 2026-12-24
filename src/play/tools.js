@@ -1,0 +1,88 @@
+// Инструменты: что делает рука игрока с миром. Толчок шара работает с любым инструментом
+import { G } from '../config.js';
+import { M } from '../materials.js';
+import { TOOL } from '../engine/matter.js';
+import { dot, jitter } from '../math.js';
+
+const POUR = { water: [M.water, 20], sand: [M.sand, 20], lava: [M.lava, 1250] }, PLACE = { stone: 'stone', crate: 'crate', ice: 'ice', iron: 'iron' };
+const RING = { hand: [1, 1, 1, .8], hammer: [1, 1, 1, .9], fire: [1, .55, .1, .95], cold: [.55, .9, 1, .95], water: [.4, .75, 1, .9], sand: [1, .88, .55, .9], lava: [1, .5, .15, .9] }, PALE = [.85, .85, .9, .9];
+const PULL = 3.4, MIN_PULL = .45; // на сколько блоков тянут для полного толчка и меньше чего толчок не считается
+
+export function createTools({ cfg, matter, bodies, camera, input, game, screen, bus }) {
+  const { S, NY } = cfg, me = { id: '', act: { tool: 0, power: 0, radius: S, dir: [0, 0, 0] } }; let hold = null, kick = null, cursor = null, sweep = null, lastHit = -1e9, pourY = 4, drip = 0;
+  me.choose = (id, quiet) => { me.id = id; drop(); screen.picked(id); if (!quiet) screen.hint(screen.toolPrice(id, game.priceOf(id))); };
+  me.reset = () => { hold = null; kick = null; cursor = null; sweep = null; pourY = game.stage.pour ? game.stage.pour.y : 4; bodies.held = null; };
+  input.onWheel = dy => { if (!hold) return false; hold.h = Math.max(.2, Math.min(5, hold.h - dy * .003)); return true; };
+
+  function drop() { if (!hold) return; const rb = hold.o.rb, v = rb.linvel(), l = Math.hypot(v.x, v.y, v.z); if (l > 20) rb.setLinvel({ x: v.x * 20 / l, y: v.y * 20 / l, z: v.z * 20 / l }, true); rb.setAngularDamping(.25); hold = null; bodies.held = null; }
+  function carry(o, d, at, dt) { // предмет едет к точке под курсором: сначала вверх, потом вбок, далеко несём дугой
+    const pt = matter.pick ? dot(matter.pick.map((v, i) => v / S - o[i]), d) : 1e9, q = bodies.ray(o, d, hold.o), qt = q ? q.t : 1e9, near = Math.min(pt, qt); let a;
+    if (near < 1e8) { const p = at(near), n = near === qt ? q.normal : { x: 0, y: 1, z: 0 }; a = [p.x + n.x * .8, p.y + Math.max(0, n.y) * .5 + hold.h, p.z + n.z * .8]; hold.y = a[1]; } else { const p = at(Math.min(Math.max((hold.y - o[1]) / (d[1] || -1e-3), 4), 34)); a = [p.x, hold.y, p.z]; }
+    const rb = hold.o.rb, t = rb.translation(), v = rb.linvel(); a[1] += Math.min(2.6, Math.max(0, Math.hypot(a[0] - t.x, a[2] - t.z) - .4) * .8);
+    const g = [a[0] - t.x, a[1] - t.y, a[2] - t.z], side = g[1] > .35 ? Math.max(0, 1 - (g[1] - .35) * 1.4) : 1; g[0] *= side; g[2] *= side;
+    const l = Math.hypot(...g), k = Math.min(11, 17 / Math.max(l, .001)), f = .32; rb.setLinvel({ x: v.x + (g[0] * k - v.x) * f, y: v.y + (g[1] * k - v.y) * f + G * dt, z: v.z + (g[2] * k - v.z) * f }, true); hold.at = a;
+    if (!input.down) drop();
+  }
+  function aimKick(o, d, at) { // нажали на шар: тянем стрелку, отпускаем
+    const ball = bodies.ball, b = ball.rb.translation(), k = (b.y - o[1]) / (d[1] || -1e-3), q = at(k > 0 && k < 60 ? k : 60), x = q.x - b.x, z = q.z - b.z, l = Math.hypot(x, z); kick.dir = [x / (l || 1), z / (l || 1)]; kick.pull = Math.min(l, 4);
+    if (input.up) {
+      if (kick.pull > MIN_PULL) {
+        const deep = ball.wet > 1.2, grain = game.poured.sand > game.poured.water || matter.touch.grain > 6, { max, up } = game.stage.kick, m = ball.rb.mass(), w = ball.rb.linvel();
+        const v = max * (.3 + .7 * Math.min(1, kick.pull / PULL)) * (grain ? 1.15 : deep ? 1.1 : 1), lift = Math.max(up, grain ? (deep ? .75 : .38) : deep ? .5 : 0); // из песка и воды шар подпрыгивает
+        ball.rb.setLinvel({ x: w.x * .3, y: Math.min(w.y, 0) * .3, z: w.z * .3 }, true); ball.rb.applyImpulse({ x: kick.dir[0] * v * m, y: lift * v * m, z: kick.dir[1] * v * m }, true);
+        game.kicks++; game.stuck = 0; bus.emit('kick', { ...b, power: v }); if (!game.free) screen.pop('−10%', camera.project(b));
+      } else screen.hint('Потяните шар в сторону, куда он должен покатиться, и отпустите', 4000);
+      kick = null;
+    } else if (!input.down) kick = null;
+  }
+
+  me.step = (now, dt) => {
+    const act = me.act; act.tool = TOOL.NONE; act.power = 0; act.radius = S; act.dir = [0, 0, 0];
+    const o = camera.eye, d = camera.ray(input.x, input.y), at = t => ({ x: o[0] + d[0] * t, y: o[1] + d[1] * t, z: o[2] + d[2] * t }), hit = bodies.ray(o, d), ht = hit ? hit.t : 1e9;
+    const pick = matter.pick, pt = pick ? dot(pick.map((v, i) => v / S - o[i]), d) : 1e9, near = Math.min(ht, pt), body = hit && hit.body && ht < pt + .45 ? hit.body : null; cursor = near < 1e8 ? at(near) : null;
+    if (hold) carry(o, d, at, dt); if (game.stage.pad && game.won) { drop(); kick = null; game.aiming = false; input.used(); return; } // шар на площадке: лишнего не тратим
+    if (input.start) { const b = bodies.ball.rb.translation(), r = [b.x - o[0], b.y - o[1], b.z - o[2]], t = dot(r, d), miss = Math.hypot(r[0] - d[0] * t, r[1] - d[1] * t, r[2] - d[2] * t); kick = miss < (input.touch ? 1.15 : .85) && t < near + 1.6 ? { dir: [0, 0], pull: 0 } : null; }
+    game.aiming = !!kick; if (kick) { aimKick(o, d, at); input.used(); return; }
+
+    const id = me.id, hp = hit ? at(ht) : null;
+    if (id === 'hand') {
+      if (input.start && body) { if (!body.isBall) game.pay('hand', 1); hold = { o: body, h: 1.1, y: hp.y + 1, at: null }; bodies.held = body; body.rb.setAngularDamping(6); }
+      if (input.down && !hold && !body) { // рука гребёт вещество
+        act.tool = TOOL.SWEEP; act.radius = 1.1 * S; if (pick && sweep) { let v = pick.map((p, i) => (p - sweep[i]) / Math.max(dt, .004)); const l = Math.hypot(...v), top = 14 * S; if (l > top) v = v.map(q => q * top / l); act.dir = v; } sweep = pick && [...pick];
+      } else sweep = null;
+    }
+    if (id === 'hammer' && input.down && now - lastHit > 260) {
+      lastHit = now; if (body && body.K.breaks > 1e8) screen.hint(body.isBall ? 'Шар молотом не разбить' : 'Железо крепче молота', 2500);
+      else if (cursor) { const got = bodies.strike(body ? hp : cursor, game.free ? .42 : .62, .6); if (pick) { act.tool = TOOL.HAMMER; act.power = 7 * S; act.radius = .9 * S; } if (got || pick) game.pay('hammer', 1); }
+    }
+    if ((id === 'fire' || id === 'cold') && input.down) {
+      if (body || pick) game.pay(id, dt); if (body) bodies.heat(body, hp, dt, id);
+      if (pick && (!body || pt < ht + .6)) { act.tool = id === 'fire' ? TOOL.FIRE : TOOL.COLD; act.power = id === 'fire' ? 26 : .10; act.radius = 1.15 * S; }
+      if (id === 'fire' && cursor) for (let i = 0; i < 2; i++) matter.add((cursor.x + jitter(.5)) * S, (cursor.y + .2 + jitter(.2)) * S, (cursor.z + jitter(.5)) * S, M.smoke, 0, 3 * S, 0, 1050);
+    }
+    if (POUR[id]) pour(id, o, d, at, hp, dt);
+    if (PLACE[id] && input.start && hp) { const n = hit.normal; if (!bodies.make(PLACE[id], hp.x + n.x * .55, hp.y + n.y * .55 + .05, hp.z + n.z * .55)) screen.hint('Больше 48 предметов не помещается', 2500); }
+    input.used();
+  };
+  function pour(id, o, d, at, hp, dt) { // широкая спокойная струя с высоты 2,5 блока
+    const P = game.stage.pour; if (input.start) pourY = P ? P.y : hp ? hp.y : cursor ? cursor.y : 4; if (!input.down) return;
+    if (matter.alive() > matter.budget * 1.3) { if (!screen.hinting()) screen.hint('Кубиков слишком много, кран закрыт. Сейчас они склеятся', 2500); return; }
+    if (d[1] >= -.02 && !cursor) return; const q = d[1] < -.02 ? at(Math.min(60, (pourY - o[1]) / d[1])) : { ...cursor }, [m, temp] = POUR[id], r = .8 * S, sp = 3.4 * S;
+    if (P) { q.x = Math.max(P.x[0], Math.min(P.x[1], q.x)); q.z = Math.max(P.z[0], Math.min(P.z[1], q.z)); } const y = Math.min((pourY + 2.5) * S, NY - 4); let n = 0;
+    drip += sp * dt; if (drip < .5) return; drip = Math.min(drip - .5, .5);
+    for (let a = -r; a <= r; a += .5) for (let c = -r; c <= r; c += .5) if (a * a + c * c <= r * r) { matter.add(q.x * S + a + jitter(.08), y + jitter(.08), q.z * S + c + jitter(.08), m, 0, -sp, 0, temp); n++; }
+    if (id in game.poured) game.poured[id] += n; game.pay(id, n / (8 * S ** 3));
+  }
+
+  // Значки в мире: отвес под ношей, стрелка толчка, подсказка первого толчка, кольцо курсора
+  me.marks = now => {
+    const out = [], put = (x, y, z, k, c) => out.push([x, y, z, k, c]);
+    if (hold && hold.at) { const t = hold.o.rb.translation(), q = bodies.ray([t.x, t.y, t.z], [0, -1, 0], hold.o), l = q ? q.t : 6; for (let y = .7; y < l; y += .3) put(t.x, t.y - y, t.z, .09, [1, 1, 1, .75]); if (q) for (const [a, c] of [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]) put(t.x + a, t.y - l + .06, t.z + c, .16, [1, 1, 1, .9]); }
+    else if (kick && kick.pull > .3) { const t = bodies.ball.s1 ? bodies.ball.s1.t : bodies.ball.rb.translation(), c = Math.min(1, kick.pull / PULL), n = Math.max(3, Math.round(kick.pull * 3)); for (let i = 1; i <= n; i++) { const s = .7 + i / n * kick.pull; put(t.x + kick.dir[0] * s, t.y + .1, t.z + kick.dir[1] * s, .09 + .17 * c * i / n, [1, .92 - .5 * c, .25, .95]); } }
+    else if (game.stage.n === 1 && !game.kicks && !game.save.best[game.stage.id]) { const t = bodies.ball.rb.translation(), f = now / 900 % 1; for (let i = 0; i < 6; i++) { const s = (i + f) / 6; put(t.x + 1 + s * 2.4, t.y, t.z, .10 + .10 * s, [1, .88, .25, Math.sin(s * Math.PI) * .95]); } }
+    else if (cursor && input.over && !kick) { const c = RING[me.id] || PALE, { r, u, f } = camera; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, p = [cursor.x, cursor.y, cursor.z].map((v, k) => v + (r[k] * Math.cos(a) + u[k] * Math.sin(a)) * .28 - f[k] * .15); put(...p, .14, c); } }
+    return out;
+  };
+  me.holding = () => hold ? hold.o : null; me.kicking = () => !!kick;
+  return me;
+}

@@ -162,10 +162,10 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function save() {
     return { bytes: world.takeSnapshot(), list: me.list.map(o => { if (!o) return null; o.shared = true; const { K, rb, Js, Ls, born, ...rest } = o; return { ...rest, handle: rb.handle, pose: poseOf(o) }; }) };
   }
-  function load(state) {
+  function load(state, next) { // next: более поздний снимок, на экране предмет стоит между ними
     if (world) world.free(); world = RAPIER.World.restoreSnapshot(state.bytes); byCollider = new Map(); me.held = null; const old = me.list;
     me.list = state.list.map((s, i) => {
-      if (!s) { if (old[i]) gone.push(i); return null; } const { handle, pose, ...rest } = s, o = { ...rest, K: KINDS[s.kind], rb: world.getRigidBody(handle), dirty: !old[i] || old[i].vox !== s.vox || old[i].T !== s.T, s0: pose, s1: pose, shared: true, Js: null, Ls: null, born: frame };
+      if (!s) { if (old[i]) gone.push(i); return null; } const { handle, pose, ...rest } = s, o = { ...rest, K: KINDS[s.kind], rb: world.getRigidBody(handle), dirty: !old[i] || old[i].vox !== s.vox || old[i].T !== s.T, s0: pose, s1: next && next.list[i] && next.list[i].kind === s.kind && Math.hypot(next.list[i].pose.t.x - pose.t.x, next.list[i].pose.t.y - pose.t.y, next.list[i].pose.t.z - pose.t.z) < 3 ? next.list[i].pose : pose, shared: true, Js: null, Ls: null, born: frame };
       for (let c = 0; c < o.rb.numColliders(); c++) byCollider.set(o.rb.collider(c).handle, o); o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); return o;
     });
     me.ball = me.list[0];

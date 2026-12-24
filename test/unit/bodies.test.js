@@ -25,10 +25,12 @@ test('сколотое не исчезает: уцелевшие кубики и
   b.chip(s, (x, y, z) => Math.hypot(x, y - .5, z) < .4);
   assert.ok(crumbs.length > 10); assert.equal(count(s) + crumbs.length, 216); assert.ok(crumbs.every(c => c[3] === M.rock));
 });
+const topOf = o => { // середина верха уцелевшей части: туда и целится игрок
+  let sx = 0, sz = 0, n = 0, top = -1; const d = o.dim, t = o.rb.translation(); for (let k = 0, z = 0; z < d; z++) for (let y = 0; y < d; y++) for (let x = 0; x < d; x++, k++) if (o.vox[k]) { sx += x; sz += z; n++; top = Math.max(top, y); }
+  return { x: t.x + (sx / n + .5) / d - .5, y: t.y + (top + 1) / d - .5, z: t.z + (sz / n + .5) / d - .5 };
+};
 test('молот раскалывает камень не больше чем за три удара по верху', () => {
-  const { b } = world(), s = b.make('stone', 5, 6, 4); let n = 0;
-  while (b.list.some(o => o && o.kind === 'stone') && n < 10) { const o = b.list.find(o => o && o.kind === 'stone'), t = o.rb.translation(); b.strike({ x: t.x, y: t.y + .5, z: t.z }, .62, .6); n++; }
-  assert.ok(n <= 3, `ударов ${n}`);
+  for (let k = 0; k < 20; k++) { const { b } = world(); b.make('stone', 5, 6, 4); let n = 0; for (let o; (o = b.list.find(o => o && o.kind === 'stone')) && n < 10; n++) b.strike(topOf(o), .62, .6); assert.ok(n <= 3, `ударов ${n}`); }
 });
 test('разрезанный пополам камень становится двумя предметами', () => {
   const { b, crumbs } = world(), s = b.make('stone', 5, 6, 4);

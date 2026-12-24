@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Элементарный мир</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="view" aria-label="Остров: игровое поле"></canvas>
+<div id="stats" class="box"><b id="fps">0</b><small>fps</small></div>
+<div id="score" class="box" hidden><div><b id="points">1000</b><small>очков</small></div><div><small>Толчки</small><b id="kicks">0</b></div><div id="ways"></div></div>
+<div id="menu">
+  <button class="btn icon" id="back" type="button" title="Держите, чтобы перемотать назад (Z)" aria-label="Перемотать назад: держать"><canvas aria-hidden="true"></canvas></button>
+  <button class="btn" id="return" type="button" title="B">Вернуть шар</button>
+  <button class="btn" id="again" type="button" title="R">Заново</button>
+  <button class="btn" id="more" type="button" aria-expanded="false" aria-controls="panel">Ещё</button>
+</div>
+<div id="rewind" class="box" hidden><canvas aria-hidden="true"></canvas><b id="rewindTime">0,0 с</b></div>
+<div id="panel" class="box" hidden>
+  <h1>Элементарный мир</h1>
+  <div id="stages" role="group" aria-label="Этапы"></div>
+  <button class="btn" id="sandbox" type="button" aria-pressed="false">Песочница</button>
+  <p id="rating"></p>
+  <button class="btn" id="openAll" type="button" aria-pressed="false">Открыть всё</button>
+  <button class="btn" id="pause" type="button" aria-pressed="false" title="Пробел">Пауза</button>
+  <button class="btn" id="slow" type="button" aria-pressed="false" title="F">Медленно</button>
+  <button class="btn" id="heat" type="button" aria-pressed="false" title="T">Тепло</button>
+  <p id="info"></p>
+  <p id="gpuTip" hidden>Игра идёт на встроенной видеокарте. Чтобы включить мощную, откройте в Windows «Система», «Дисплей», «Графика», добавьте браузер и выберите «Высокая производительность».</p>
+</div>
+<p id="how">Правая кнопка мыши: повернуть<br>Колесо: ближе и дальше<br>Z: перемотать назад</p>
+<div id="hint" class="box" role="status"></div>
+<div id="bar" class="box" role="toolbar" aria-label="Инструменты"></div>
+<div id="fx" aria-hidden="true"></div>
+<div id="won" class="box dlg" role="dialog" aria-labelledby="wonTitle" hidden>
+  <h2 id="wonTitle">Получилось!</h2>
+  <div id="stars"><canvas></canvas><canvas></canvas><canvas></canvas></div>
+  <div id="sum"></div>
+  <p id="gift" hidden></p>
+  <p id="wonText"></p>
+  <div class="go"><button class="btn main" id="next" type="button">Дальше</button><button class="btn" id="better" type="button">Улучшить</button></div>
+</div>
+<div id="load"><b>Элементарный мир</b><span>Собираю остров…</span></div>
+<div id="stop" class="box dlg" role="alert" hidden><h2>Не получилось</h2><p id="stopText"></p></div>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

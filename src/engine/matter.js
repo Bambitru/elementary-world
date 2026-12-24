@@ -5,11 +5,12 @@ import * as BINS from './wgsl/bins.js';
 import * as FLOW from './wgsl/flow.js';
 import * as HEAT from './wgsl/heat.js';
 import * as LIFE from './wgsl/life.js';
+import * as TAPE from './wgsl/rewind.js';
 import * as VIEW from '../view/wgsl.js';
 import { groundNodes } from './ground.js';
 
 export const TOOL = { NONE: 0, SWEEP: 1, HAMMER: 2, FIRE: 3, COLD: 4 };
-const PAR = 256, SLOT_GROUP = 14, SLOT_VIEW = 15, REQ = 65536; // параметры: 0..SUB дробные шаги, 14 склейка, 15 свет и курсор
+const PAR = 256, SLOT_FIELDS = 12, SLOT_TAPE = 13, SLOT_GROUP = 14, SLOT_VIEW = 15, REQ = 65536; // параметры: 0..SUB дробные шаги, потом перемотка, склейка, свет с курсором
 
 export function createMatter(gpu, cfg) {
   const { dev } = gpu, { S, SUB, NX, NY, NZ, NN, NQ, KK, MAXP, MAXB, VSLOT } = cfg, U = GPUBufferUsage, ST = U.STORAGE | U.COPY_DST, OUT = U.COPY_SRC, B = gpu.buffer;
@@ -17,7 +18,8 @@ export function createMatter(gpu, cfg) {
     pos: B(MAXP * 16, ST | OUT), vel: B(MAXP * 16, ST | OUT), aff: B(MAXP * 48, ST | OUT), str: B(MAXP * 32, ST), dsp: B(MAXP * 32, ST | OUT),
     grid: B(NN * 20, ST), gv: B(NN * 16, ST), hg: B(NN * 8, ST), tg: B(NN * 8, ST), glow: B(NN * 4, ST), lum: B(NN * 16, ST), stat: B((NN + cfg.BX * cfg.BY * cfg.BZ) * 4, ST),
     blk: B((NQ * 3 + 1) * 4, ST), order: B(MAXP * 4, ST), qargs: B(16, ST | U.INDIRECT), args: B(64, ST | U.INDIRECT), cnt: B((MAXP + 16) * 4, ST | OUT), req: B(REQ * 32, ST),
-    body: B(MAXB * 144, ST), react: B(MAXB * 64, ST | OUT), vox: B(MAXB * VSLOT * 8, ST), pick: B(32, ST | OUT), par: B(PAR * 16, U.UNIFORM | U.COPY_DST)
+    body: B(MAXB * 144, ST), react: B(MAXB * 64, ST | OUT), vox: B(MAXB * VSLOT * 8, ST), pick: B(32, ST | OUT), par: B(PAR * 16, U.UNIFORM | U.COPY_DST),
+    tape: B(cfg.snap.cap * 32 * cfg.snap.count, ST), many: B(cfg.snap.count * 16, ST | OUT)
   };
   const lightTex = dev.createTexture({ size: [NX, NY, NZ], dimension: '3d', format: 'rgba8unorm', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }), lightView = lightTex.createView();
 
@@ -43,6 +45,8 @@ export function createMatter(gpu, cfg) {
     grid: pass(FLOW.GRID, 'узлы', [[1, buf.grid], [2, buf.stat], [3, buf.body], [4, buf.react], [5, buf.pick], [6, buf.gv]], true),
     g2p: pass(FLOW.G2P, 'с сетки', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.gv], [6, buf.stat], [7, buf.body], [8, buf.cnt]], true),
     show: pass(LIFE.SHOW, 'показ', [[0, buf.pos], [1, buf.vel], [2, buf.aff], [3, buf.cnt], [4, buf.dsp], [5, buf.body], [6, buf.react]]),
+    snap: pass(TAPE.SNAP, 'снимок', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.cnt], [6, buf.tape]], true),
+    restore: pass(TAPE.RESTORE, 'возврат', [[1, buf.tape], [2, buf.many], [3, buf.pos], [4, buf.vel], [5, buf.aff], [6, buf.str], [7, buf.dsp], [8, buf.cnt]], true),
     light: pass(VIEW.LIGHT, 'свет', [[1, buf.grid], [2, buf.stat], [3, buf.body], [4, buf.tg], [5, buf.glow], [6, lightView], [7, buf.lum]], true),
     pick: pass(VIEW.PICK, 'курсор', [[1, lightView], [2, buf.pick]], true)
   };
@@ -105,6 +109,20 @@ export function createMatter(gpu, cfg) {
     p.setPipeline(P.pick.pipe); p.setBindGroup(0, P.pick.group(SLOT_VIEW)); p.dispatchWorkgroups(1); p.end();
   };
 
+  // ---------- перемотка ----------
+  me.canSnap = () => seen.n + reqN <= cfg.snap.cap;
+  me.snap = slot => {
+    write(buf.par, new Uint32Array([slot, 0]), SLOT_TAPE * PAR + 20); const en = dev.createCommandEncoder(), p = en.beginComputePass(); runner(p)(P.snap, SLOT_TAPE, 'cubes'); p.end();
+    en.copyBufferToBuffer(buf.cnt, 0, buf.many, slot * 16, 16); dev.queue.submit([en.finish()]);
+  };
+  me.restore = (a, b) => { // мир становится снимком a, кубики на экране между a и b; сетку пересчитываем для света и курсора
+    epoch++; steps = 0; me.react = null; me.touch = { burn: 0, grain: 0, wet: 0 }; reqN = 0; backlog.length = 0;
+    write(buf.par, new Uint32Array([a, b]), SLOT_TAPE * PAR + 20); write(buf.par, new Float32Array([1e-4, 0, 0, KK, me.clock]), SLOT_FIELDS * PAR); write(buf.par, new Uint32Array(8), SLOT_FIELDS * PAR + 20);
+    write(buf.cnt, new Uint32Array(4)); write(buf.react, new Uint32Array(MAXB * 16)); const en = dev.createCommandEncoder(); en.copyBufferToBuffer(buf.many, a * 16, buf.cnt, 0, 4);
+    const p = en.beginComputePass(), run = runner(p); run(P.restore, SLOT_TAPE, Math.ceil(cfg.snap.cap / 64)); run(P.commit, SLOT_FIELDS, 1); layout(run);
+    run(P.clear, 0, Math.ceil(NN * 5 / 4 / 64)); run(P.p2g, SLOT_FIELDS, 'blocks'); run(P.hclear, 0, Math.ceil(NN * 2 / 4 / 64)); run(P.hp2g, 0, 'blocks'); run(P.hgrid, 0, NODES); run(P.hdiff, SLOT_FIELDS, NODES); p.end(); dev.queue.submit([en.finish()]);
+  };
+
   // ---------- ответ процессору ----------
   const RB = MAXB * 64, SIZE = RB + 16 + 16 + 32, ring = [0, 1, 2, 3].map(() => ({ b: B(SIZE, U.MAP_READ | U.COPY_DST), busy: false }));
   const qs = gpu.timing ? dev.createQuerySet({ type: 'timestamp', count: 4 }) : null, qres = qs ? B(32, U.QUERY_RESOLVE | U.COPY_SRC) : null;
@@ -133,6 +151,6 @@ export function createMatter(gpu, cfg) {
     else { slow = 0; if (fps > 56 && me.budget < LIMIT) { me.budget = Math.min(LIMIT, me.budget * 1.02); return true; } }
     return false;
   };
-  me.layout = layout; me.runner = runner; me.passes = P; me.write = write; me.seen = seen; me.refresh = () => { fresh = Math.max(fresh, 1); };
+  me.write = write; me.seen = seen;
   return me;
 }

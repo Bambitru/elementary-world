@@ -1,0 +1,24 @@
+// Мышь, пальцы и клавиши. Левая кнопка и один палец это рука, правая кнопка и два пальца вращают остров
+export function createInput(canvas, camera) {
+  const me = { x: 0, y: 0, down: false, up: false, start: false, over: false, touch: false, onWheel: null }, fingers = new Map(); let pinch = null, orbit = null;
+  const place = e => { const r = canvas.getBoundingClientRect(); me.x = (e.clientX - r.left) / r.width * 2 - 1; me.y = 1 - (e.clientY - r.top) / r.height * 2; me.over = true; };
+  me.used = () => { me.start = false; me.up = false; }; me.release = () => { me.down = false; me.start = false; me.up = false; };
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId); me.touch = e.pointerType === 'touch';
+    if (me.touch) { fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size > 1) { me.release(); pinch = null; return; } }
+    if (e.button === 1 || e.button === 2 || (e.button === 0 && e.shiftKey)) { orbit = [e.clientX, e.clientY]; return; }
+    place(e); me.down = true; me.start = true;
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (fingers.has(e.pointerId)) {
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (fingers.size > 1) { const [p, q] = [...fingers.values()], g = { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, d: Math.hypot(p[0] - q[0], p[1] - q[1]) }; if (pinch) { camera.turn(g.x - pinch.x, g.y - pinch.y); camera.zoom(pinch.d / Math.max(g.d, 1)); } pinch = g; return; }
+    }
+    if (orbit) { camera.turn(e.clientX - orbit[0], e.clientY - orbit[1]); orbit = [e.clientX, e.clientY]; return; } place(e);
+  });
+  const end = e => { const many = fingers.size > 1; fingers.delete(e.pointerId); if (many) { pinch = null; return; } if (orbit) { orbit = null; return; } if (me.down) { me.down = false; me.up = true; } if (e.pointerType === 'touch') me.over = false; };
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); canvas.addEventListener('pointerleave', () => { if (!me.down) me.over = false; });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); if (!(me.onWheel && me.onWheel(e.deltaY))) camera.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
+  return me;
+}
