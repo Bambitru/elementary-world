@@ -1,0 +1,41 @@
+// Правила счёта, рейтинг, награды и сохранение. Ни экрана, ни видеокарты здесь нет
+import { STAGES } from './stages.js';
+
+export const START = 1000, KICK = .9, STAR3 = 600, STAR2 = 400;
+export const TOOL_ORDER = ['hand', 'hammer', 'fire', 'cold', 'water', 'sand', 'lava', 'stone', 'crate', 'ice', 'iron'];
+export const WAYS_TOTAL = STAGES.reduce((a, s) => a + s.tools.length, 0);
+
+export const spentAll = spent => Object.values(spent).reduce((a, v) => a + v, 0);
+export const points = (spent, kicks) => Math.max(1, Math.round(Math.max(0, START - spentAll(spent)) * KICK ** kicks));
+export const stars = p => !p ? 0 : p >= STAR3 ? 3 : p >= STAR2 ? 2 : 1;
+export function mainWay(spent) { let best = null; for (const [k, v] of Object.entries(spent)) if (v > 0 && (!best || v > spent[best])) best = k; return best; }
+
+export const emptySave = () => ({ v: 1, best: {}, ways: {}, all: false });
+export const rating = save => STAGES.reduce((a, s) => a + (save.best[s.id] || 0), 0);
+export const waysFound = save => STAGES.reduce((a, s) => a + (save.ways[s.id] || []).length, 0);
+export const isOpen = (save, id) => { const i = STAGES.findIndex(s => s.id === id); return save.all || i <= 0 || !!save.best[STAGES[i - 1].id]; };
+export function openTools(save) { // что уже заработано для песочницы
+  const got = new Set(); for (const s of STAGES) if (save.all || save.best[s.id]) s.gives.forEach(t => got.add(t));
+  if (save.all || waysFound(save) >= WAYS_TOTAL) got.add('iron');
+  return TOOL_ORDER.filter(t => got.has(t));
+}
+
+// Итог этапа. Возвращает новое сохранение, старое не меняет
+export function finish(save, id, spent, kicks) {
+  const p = points(spent, kicks), way = mainWay(spent), before = save.best[id] || 0, had = openTools(save), ways = new Set(save.ways[id] || []); if (way) ways.add(way);
+  const next = { ...save, best: { ...save.best, [id]: Math.max(before, p) }, ways: way ? { ...save.ways, [id]: [...ways] } : save.ways };
+  return { save: next, points: p, stars: stars(p), way, before, rewards: openTools(next).filter(t => !had.includes(t)) };
+}
+
+const plain = o => o && typeof o === 'object' && !Array.isArray(o);
+export function readSave(text) { // чужое, старое и испорченное молча превращается в чистое
+  let d; try { d = JSON.parse(text); } catch { return emptySave(); }
+  if (!plain(d) || !plain(d.best) || !plain(d.ways)) return emptySave();
+  const s = emptySave(); s.all = d.all === true;
+  for (const { id, tools } of STAGES) {
+    const p = d.best[id], w = d.ways[id];
+    if (Number.isFinite(p) && p > 0) s.best[id] = Math.min(START, Math.round(p));
+    if (Array.isArray(w)) { const ok = tools.filter(t => w.includes(t)); if (ok.length) s.ways[id] = w.filter((t, i) => ok.includes(t) && w.indexOf(t) === i); }
+  }
+  return s;
+}
