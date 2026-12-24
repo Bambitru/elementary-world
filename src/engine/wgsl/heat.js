@@ -1,0 +1,102 @@
+// Тепло: кубики -> сетка, растекание, обмен с воздухом и предметами, сетка -> кубики и превращения веществ
+import { common, bodyFns } from './common.js';
+import { propsWGSL, changesWGSL } from '../../materials.js';
+
+export const HP2G = c => common(c) + `
+@group(0) @binding(0) var<storage,read> pos:array<vec4f>;
+@group(0) @binding(1) var<storage,read> vel:array<vec4f>;
+@group(0) @binding(2) var<storage,read_write> hg:array<atomic<i32>>;
+@group(0) @binding(3) var<storage,read> blk:array<u32>;
+@group(0) @binding(4) var<storage,read> idx:array<u32>;
+var<workgroup> L:array<atomic<i32>,1458>;
+@compute @workgroup_size(64) fn main(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation_index) li:u32){
+  let bl=blk[QA+wid.x]; let st=blk[QS+bl]; let ct=blk[QS+bl+1u]-st; let q=i32(bl);
+  let o=vec3i(q%QX,(q/QX)%QY,q/(QX*QY))*4-2;
+  for(var j=li;j<ct;j+=64u){
+    let i=idx[st+j]; let P=pos[i]; if(u32(P.w+0.5)>=DEAD){continue;} let VP=V0*numOf(P.w);
+    let T=vel[i].w; let x=P.xyz; let b=vec3i(floor(x-0.5)); let fx=x-vec3f(b); let lb=b-o; let near=all(lb>=vec3i(0))&&all(lb<=vec3i(6));
+    var W=array<vec3f,3>(0.5*(1.5-fx)*(1.5-fx),0.75-(fx-1.0)*(fx-1.0),0.5*(fx-0.5)*(fx-0.5));
+    for(var kz=0;kz<3;kz++){ for(var ky=0;ky<3;ky++){ for(var kx=0;kx<3;kx++){
+      let w=W[kx].x*W[ky].y*W[kz].z*VP; let a=i32(w*SM); let t=i32(w*T*ST);
+      if(near){ let n=((lb.x+kx)+9*((lb.y+ky)+9*(lb.z+kz)))*2; atomicAdd(&L[n],a); atomicAdd(&L[n+1],t); }
+      else { let n=nid(b.x+kx,b.y+ky,b.z+kz)*2; atomicAdd(&hg[n],a); atomicAdd(&hg[n+1],t); }
+    }}}
+  }
+  workgroupBarrier();
+  for(var n=i32(li);n<729;n+=64){ let a=atomicLoad(&L[n*2]); if(a==0){continue;} let e=o+vec3i(n%9,(n/9)%9,n/81); let t=nid(e.x,e.y,e.z)*2; atomicAdd(&hg[t],a); atomicAdd(&hg[t+1],atomicLoad(&L[n*2+1])); }
+}`;
+
+export const HGRID = c => common(c) + `
+@group(0) @binding(0) var<uniform> U:Par;
+@group(0) @binding(1) var<storage,read> hg:array<i32>;
+@group(0) @binding(2) var<storage,read_write> tg:array<f32>;
+fn at(n:i32)->vec2f{ let w=f32(hg[n*2])/SM; if(w<0.0005){return vec2f(0.0,AMB);} return vec2f(w,f32(hg[n*2+1])/(ST*w)); }
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u,@builtin(num_workgroups) nw:vec3u){
+  let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;} let n=i32(ni); tg[n]=at(n).y;
+}`;
+
+export const HDIFF = c => common(c) + `
+@group(0) @binding(0) var<uniform> U:Par;
+@group(0) @binding(1) var<storage,read> hg:array<i32>;
+@group(0) @binding(2) var<storage,read_write> tg:array<f32>;
+@group(0) @binding(3) var<storage,read> stat:array<u32>;
+@group(0) @binding(4) var<storage,read> B:array<Body>;
+@group(0) @binding(5) var<storage,read_write> react:array<atomic<i32>>;
+@group(0) @binding(6) var<storage,read> pick:array<vec4f>;
+` + bodyFns + `
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u,@builtin(num_workgroups) nw:vec3u){
+  let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;} let n=i32(ni);
+  let w=f32(hg[n*2])/SM; let T0=tg[n];
+  if(w<0.0005){ tg[NN+n]=AMB; return; }
+  let ip=vec3i(n%NX,(n/NX)%NY,n/(NX*NY)); let x=vec3f(ip);
+  var T=T0;
+  if(all(ip>vec3i(0)) && ip.x<NX-1 && ip.y<NY-1 && ip.z<NZ-1){
+    var o=array<i32,6>(1,-1,NX,-NX,NX*NY,-NX*NY); var s=0.0;
+    for(var k=0;k<6;k++){ let q=n+o[k]; let wq=f32(hg[q*2])/SM; if(wq>0.02){ s+=(tg[q]-T0)*min(wq,1.0); } }
+    T+=0.10*s;
+  }
+  // остывание на воздухе: чем меньше вещества вокруг, тем быстрее
+  T-=(T0-AMB)*(1.0-clamp(w,0.0,1.0))*select(0.012,0.0005,T0<45.0);
+  if((stat[n]&128u)!=0u){ T=mix(T,1280.0,0.10); }          // горячее дно
+  if(U.tool==3u && pick[0].w>0.5){ let d=length(x-pick[0].xyz); T+=U.power*(1.0-smoothstep(U.radius*0.3,U.radius,d)); }
+  if(U.tool==4u && pick[0].w>0.5){ let d=length(x-pick[0].xyz); let k=1.0-smoothstep(U.radius*0.3,U.radius,d); T=mix(T,-160.0,k*U.power); }
+  for(var b=0u;b<U.nb;b++){
+    let bp=B[b].p; if(bp.w<=0.0){continue;} let d=x-bp.xyz; if(any(abs(d)>vec3f(bp.w))){continue;}
+    var ins=false; if(B[b].e.w>0.5){ ins=length(d)<B[b].e.x+0.3; } else { ins=occ(b,qrot(qinv(B[b].q),d)); }
+    if(!ins){continue;}
+    let q=(T-B[b].w.w)*0.06; T-=q; let r=b*16u;
+    atomicAdd(&react[r+7u],i32(clamp(q*w,-1e3,1e3)*100.0));
+    let a=min(abs(q*w)*20.0,4000.0);
+    atomicAdd(&react[r+8u],i32(d.x*a)); atomicAdd(&react[r+9u],i32(d.y*a)); atomicAdd(&react[r+10u],i32(d.z*a)); atomicAdd(&react[r+11u],i32(a));
+  }
+  tg[NN+n]=T;
+}`;
+
+export const REACT = c => common(c) + propsWGSL() + changesWGSL() + `
+@group(0) @binding(0) var<uniform> U:Par;
+@group(0) @binding(1) var<storage,read_write> pos:array<vec4f>;
+@group(0) @binding(2) var<storage,read_write> vel:array<vec4f>;
+@group(0) @binding(3) var<storage,read_write> aff:array<vec4f>;
+@group(0) @binding(4) var<storage,read_write> str:array<vec4f>;
+@group(0) @binding(5) var<storage,read> tg:array<f32>;
+@group(0) @binding(6) var<storage,read> pick:array<vec4f>;
+@group(0) @binding(7) var<storage,read_write> cnt:array<atomic<u32>>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u){
+  let i=gid.x; if(i>=atomicLoad(&cnt[0])){return;}
+  let P=pos[i]; if(u32(P.w+0.5)>=DEAD){return;} var m=matOf(P.w); let extra=u32(P.w+0.5)-m;
+  let x=P.xyz; var T=vel[i].w; var bond=aff[i*3u+1u].w; var e=aff[i*3u+2u].w; var phi=aff[i*3u].w;
+  let b=vec3i(floor(x-0.5)); let fx=x-vec3f(b);
+  var W=array<vec3f,3>(0.5*(1.5-fx)*(1.5-fx),0.75-(fx-1.0)*(fx-1.0),0.5*(fx-0.5)*(fx-0.5));
+  var t0=0.0; var t1=0.0;
+  for(var kz=0;kz<3;kz++){ for(var ky=0;ky<3;ky++){ for(var kx=0;kx<3;kx++){
+    let w=W[kx].x*W[ky].y*W[kz].z; let n=nid(b.x+kx,b.y+ky,b.z+kz); t0+=w*tg[n]; t1+=w*tg[NN+n];
+  }}}
+  T+=(t1-t0)+(t1-T)*condOf(m);
+  T=clamp(T,-200.0,1700.0);
+  let was=m; let q=turn(m,T,e,bond,phi,x,i); m=q.m; T=q.T; e=q.e; bond=q.bond; phi=q.phi;
+  // удар молота рвёт сцепление
+  if(U.tool==2u && pick[0].w>0.5){ if(length(x-pick[0].xyz)<U.radius){ bond=0.0; } }
+  if(m==DEAD){ pos[i]=vec4f(0.0,-50.0,0.0,f32(DEAD)); vel[i]=vec4f(0.0); let k=atomicAdd(&cnt[1],1u); if(k<MAXP){ atomicStore(&cnt[16u+k],i); } return; }
+  if(m!=was){ str[i*2u]=vec4f(0.0); str[i*2u+1u]=vec4f(0.0); pos[i].w=f32(m+extra); }
+  vel[i].w=T; aff[i*3u].w=phi; aff[i*3u+1u].w=bond; aff[i*3u+2u].w=e;
+}`;

@@ -1,0 +1,226 @@
+// Движение веществ, метод MLS-MPM: кубики отдают массу и импульс сетке, сетка считает силы, кубики забирают скорость обратно
+import { common, bodyFns } from './common.js';
+import { propsWGSL } from '../../materials.js';
+
+// Группа берёт один блок и копит вклад в местной памяти 9x9x9 узлов, а в общую сетку пишет один раз на узел.
+// Улетевшие дальше окна кубики пишут напрямую
+export const P2G = c => common(c) + propsWGSL() + `
+@group(0) @binding(0) var<uniform> U:Par;
+@group(0) @binding(1) var<storage,read> pos:array<vec4f>;
+@group(0) @binding(2) var<storage,read> vel:array<vec4f>;
+@group(0) @binding(3) var<storage,read> aff:array<vec4f>;
+@group(0) @binding(4) var<storage,read> str:array<vec4f>;
+@group(0) @binding(5) var<storage,read_write> grid:array<atomic<i32>>;
+@group(0) @binding(6) var<storage,read> blk:array<u32>;
+@group(0) @binding(7) var<storage,read> idx:array<u32>;
+var<workgroup> L:array<atomic<i32>,3645>;
+@compute @workgroup_size(64) fn main(@builtin(workgroup_id) wid:vec3u,@builtin(local_invocation_index) li:u32){
+  let bl=blk[QA+wid.x]; let st=blk[QS+bl]; let ct=blk[QS+bl+1u]-st; let q=i32(bl);
+  let o=vec3i(q%QX,(q/QX)%QY,q/(QX*QY))*4-2;
+  for(var j=li;j<ct;j+=64u){
+    let i=idx[st+j]; let P=pos[i]; if(u32(P.w+0.5)>=DEAD){continue;} let m=matOf(P.w); let VP=V0*numOf(P.w);
+    let x=P.xyz; var v=vel[i].xyz;
+    let c0=aff[i*3u]; let c1=aff[i*3u+1u]; let c2=aff[i*3u+2u];
+    var s0=str[i*2u]; var s1=str[i*2u+1u];
+    let rho=rhoOf(m); let mass=rho*VP;
+    let vi=viscOf(m); if(vi>0.0){ let nu=S*S*vi*mix(1.0,0.143,smoothstep(0.5,3.0,length(v)/S)); s0=vec4f(2.0*nu*vec3f(c0.x,c1.y,c2.z),0.0); s1=vec4f(nu*vec3f(c0.y+c1.x,c0.z+c2.x,c1.z+c2.y),0.0); }
+    v.y-=U.g*gravOf(m)*U.dt;
+    let phi=c0.w;
+    // давление: только сжатие, а у сцепленных материалов ещё и небольшое растяжение
+    let ten=cohOf(m)*c1.w*0.5;
+    let pr=U.K*rho*clamp(phi-restOf(m),-ten,1.2);
+    let k=U.dt*4.0*VP/clamp(phi,0.6,3.0);
+    // A = m*C - dt*4*V*sigma, sigma = -p*I + s
+    var r0=mass*c0.xyz+k*vec3f(pr-s0.x,-s1.x,-s1.y);
+    var r1=mass*c1.xyz+k*vec3f(-s1.x,pr-s0.y,-s1.z);
+    var r2=mass*c2.xyz+k*vec3f(-s1.y,-s1.z,pr-s0.z);
+    let lim=mass*0.45/U.dt;
+    r0=clamp(r0,vec3f(-lim),vec3f(lim)); r1=clamp(r1,vec3f(-lim),vec3f(lim)); r2=clamp(r2,vec3f(-lim),vec3f(lim));
+    let b=vec3i(floor(x-0.5)); let fx=x-vec3f(b);
+    var W=array<vec3f,3>(0.5*(1.5-fx)*(1.5-fx),0.75-(fx-1.0)*(fx-1.0),0.5*(fx-0.5)*(fx-0.5));
+    let mv=mass*v; let lb=b-o; let near=all(lb>=vec3i(0))&&all(lb<=vec3i(6));
+    for(var kz=0;kz<3;kz++){ for(var ky=0;ky<3;ky++){ let wyz=W[ky].y*W[kz].z; for(var kx=0;kx<3;kx++){
+      let w=W[kx].x*wyz; let d=vec3f(f32(kx),f32(ky),f32(kz))-fx;
+      let h=w*(mv+vec3f(dot(r0,d),dot(r1,d),dot(r2,d)));
+      let im=i32(w*mass*SM); let ih=vec3i(h*SP); let iv=i32(w*VP*SM);
+      if(near){
+        let n=((lb.x+kx)+9*((lb.y+ky)+9*(lb.z+kz)))*5;
+        atomicAdd(&L[n],im); atomicAdd(&L[n+1],ih.x); atomicAdd(&L[n+2],ih.y); atomicAdd(&L[n+3],ih.z); atomicAdd(&L[n+4],iv);
+      } else {
+        let n=nid(b.x+kx,b.y+ky,b.z+kz)*5;
+        atomicAdd(&grid[n],im); atomicAdd(&grid[n+1],ih.x); atomicAdd(&grid[n+2],ih.y); atomicAdd(&grid[n+3],ih.z); atomicAdd(&grid[n+4],iv);
+      }
+    }}}
+  }
+  workgroupBarrier();
+  for(var n=i32(li);n<729;n+=64){
+    let iv=atomicLoad(&L[n*5+4]); if(iv==0){continue;}
+    let e=o+vec3i(n%9,(n/9)%9,n/81); let t=nid(e.x,e.y,e.z)*5;
+    atomicAdd(&grid[t],atomicLoad(&L[n*5])); atomicAdd(&grid[t+1],atomicLoad(&L[n*5+1])); atomicAdd(&grid[t+2],atomicLoad(&L[n*5+2]));
+    atomicAdd(&grid[t+3],atomicLoad(&L[n*5+3])); atomicAdd(&grid[t+4],iv);
+  }
+}`;
+
+// Сколько места вокруг узла занимает предмет: по этому поправляем плотность у его стенок
+const roomFn = `
+fn bodyRoom(b:u32,d:vec3f,room:ptr<function,f32>){
+  var k=0.0; let iq=qinv(B[b].q);
+  for(var i=0u;i<8u;i++){ let e=d+(vec3f(f32(i&1u),f32((i>>1u)&1u),f32(i>>2u))*2.0-1.0)*0.55;
+    if(B[b].e.w>0.5){ if(length(e)<B[b].e.x){k+=0.125;} } else if(occ(b,qrot(iq,e))){ k+=0.125; } }
+  *room=max(0.0,*room-k);
+}
+`;
+// Узлы сетки: силы инструментов, упор в предметы (и ответный толчок им), неподвижная земля
+export const GRID = c => common(c) + `
+@group(0) @binding(0) var<uniform> U:Par;
+@group(0) @binding(1) var<storage,read> grid:array<i32>;
+@group(0) @binding(2) var<storage,read> stat:array<u32>;
+@group(0) @binding(3) var<storage,read> B:array<Body>;
+@group(0) @binding(4) var<storage,read_write> react:array<atomic<i32>>;
+@group(0) @binding(5) var<storage,read> pick:array<vec4f>;
+@group(0) @binding(6) var<storage,read_write> gv:array<vec4f>;
+` + bodyFns + roomFn + `
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u,@builtin(num_workgroups) nw:vec3u){
+  let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;}
+  let n=i32(ni); let g=n*5;
+  let m=f32(grid[g])/SM; if(m<0.00002){ gv[n]=vec4f(0.0); return; }
+  let ip=vec3i(n%NX,(n/NX)%NY,n/(NX*NY)); let x=vec3f(ip);
+  var v=vec3f(f32(grid[g+1]),f32(grid[g+2]),f32(grid[g+3]))/(SP*m);
+  // инструменты действуют на вещество рядом с точкой под курсором
+  if(U.tool>0u && pick[0].w>0.5){
+    let d=x-pick[0].xyz; let r=length(d); let k=1.0-smoothstep(U.radius*0.35,U.radius,r);
+    if(k>0.0){
+      if(U.tool==1u){ v=mix(v,U.tdir.xyz,k*0.35); }                              // рука гребёт
+      if(U.tool==2u && U.first==1u){ v+=normalize(d+vec3f(0.0,1.2,0.0))*k*U.power; }  // молот
+    }
+  }
+  var vol=f32(grid[g+4])/SM; let s=stat[n]; var room=1.0-f32((s>>16u)&255u)/255.0;
+  // большие предметы: вещество упирается в них, а они получают ответный толчок
+  for(var b=0u;b<U.nb;b++){
+    let bp=B[b].p; if(bp.w<=0.0){continue;}
+    let ctr=bp.xyz+B[b].v.xyz*U.sub; let d=x-ctr;
+    if(any(abs(d)>vec3f(bp.w))){continue;}
+    let ty=B[b].e.w; let vb=B[b].v.xyz+cross(B[b].w.xyz,d); let old=v; let vr=v-vb;
+    if(ty>0.5){
+      let r=length(d); if(r>=B[b].e.x){continue;}
+      if(r<B[b].e.x-1.6){ v=vb; }
+      else { let nrm=d/max(r,0.001); let vn=dot(vr,nrm); if(vn<0.0){ let vt=vr-vn*nrm; let lt=length(vt); v=vb+vt*max(0.0,1.0+0.35*vn/max(lt,0.0001)); } }
+    } else {
+      let iq=qinv(B[b].q); let l=qrot(iq,d); if(!occ(b,l)){continue;}
+      let q=bnormal(b,l);
+      if(dot(q,q)<0.01){ v=vb; }
+      else {
+        var u=qrot(iq,vr); var push=0.0;
+        for(var a=0;a<3;a++){ if(q[a]*u[a]<0.0){ push+=abs(u[a]); u[a]=0.0; } }
+        let lt=length(u); u*=max(0.0,1.0-0.35*push/max(lt,0.0001)); v=vb+qrot(B[b].q,u);
+      }
+    }
+    bodyRoom(b,d,&room);
+    let J=(old-v)*m; let L=cross(d,J); let r=b*16u;
+    atomicAdd(&react[r],i32(J.x*SQ)); atomicAdd(&react[r+1u],i32(J.y*SQ)); atomicAdd(&react[r+2u],i32(J.z*SQ));
+    atomicAdd(&react[r+3u],i32(L.x*SQ*0.1)); atomicAdd(&react[r+4u],i32(L.y*SQ*0.1)); atomicAdd(&react[r+5u],i32(L.z*SQ*0.1));
+    atomicAdd(&react[r+6u],i32(m*SQ));
+  }
+  // неподвижная земля
+  if((s&64u)!=0u){
+    let nn=vec3f(f32(s&3u),f32((s>>2u)&3u),f32((s>>4u)&3u))-1.0;
+    if(dot(nn,nn)<0.5){ v=vec3f(0.0); }
+    else {
+      var push=0.0; for(var a=0;a<3;a++){ if(nn[a]*v[a]<0.0){ push+=abs(v[a]); v[a]=0.0; } }
+      let mean=m/max(f32(grid[g+4])/SM,0.00001); let dry=(mean>1.25)||(mean>0.4&&mean<0.7);
+      let lt=length(v); v*=max(0.0,1.0-select(0.02,0.85,dry)*push/max(lt,0.0001));
+    }
+  }
+  if(room>0.1){ vol/=room; } else { vol=-1.0; }
+  let vm=0.55/U.dt; v=clamp(v,vec3f(-vm),vec3f(vm));
+  gv[n]=vec4f(v,vol);
+}`;
+
+// Сетка -> кубики: скорость, напряжение, трение, шаг со столкновениями
+export const G2P = c => common(c) + propsWGSL() + `
+@group(0) @binding(0) var<uniform> U:Par;
+@group(0) @binding(1) var<storage,read_write> pos:array<vec4f>;
+@group(0) @binding(2) var<storage,read_write> vel:array<vec4f>;
+@group(0) @binding(3) var<storage,read_write> aff:array<vec4f>;
+@group(0) @binding(4) var<storage,read_write> str:array<vec4f>;
+@group(0) @binding(5) var<storage,read> gv:array<vec4f>;
+@group(0) @binding(6) var<storage,read> stat:array<u32>;
+@group(0) @binding(7) var<storage,read> B:array<Body>;
+@group(0) @binding(8) var<storage,read_write> cnt:array<atomic<u32>>;
+` + bodyFns + `
+fn solid(p:vec3f)->bool{ let b=vec3i(floor(p/S)); if(any(b<vec3i(0))||b.x>=BX||b.y>=BY||b.z>=BZ){return false;} return stat[NN+b.x+BX*(b.y+BY*b.z)]!=0u; }
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u){
+  let i=gid.x; if(i>=atomicLoad(&cnt[0])){return;}
+  let P=pos[i]; if(u32(P.w+0.5)>=DEAD){return;} let m=matOf(P.w); let big=pow(numOf(P.w),0.3333);
+  let x=P.xyz; let T=vel[i].w; let old0=aff[i*3u]; let bond0=aff[i*3u+1u].w; let extra=aff[i*3u+2u].w;
+  let b=vec3i(floor(x-0.5)); let fx=x-vec3f(b);
+  let w0=0.5*(1.5-fx)*(1.5-fx); let w1=0.75-(fx-1.0)*(fx-1.0); let w2=0.5*(fx-0.5)*(fx-0.5);
+  var W=array<vec3f,3>(w0,w1,w2);
+  var v=vec3f(0.0); var r0=vec3f(0.0); var r1=vec3f(0.0); var r2=vec3f(0.0); var den=0.0; var free=0.0;
+  for(var kz=0;kz<3;kz++){ for(var ky=0;ky<3;ky++){ let wyz=W[ky].y*W[kz].z; for(var kx=0;kx<3;kx++){
+    let w=W[kx].x*wyz; let d=vec3f(f32(kx),f32(ky),f32(kz))-fx;
+    let g=gv[nid(b.x+kx,b.y+ky,b.z+kz)]; let q=g.xyz*w; v+=q; r0+=q.x*d; r1+=q.y*d; r2+=q.z*d;
+    if(g.w>=0.0){ den+=g.w*w; free+=w; }
+  }}}
+  r0*=4.0; r1*=4.0; r2*=4.0; den/=max(free,0.2);
+  let dt=U.dt; let tr=r0.x+r1.y+r2.z; let rho=rhoOf(m);
+  var phi:f32; var bond=bond0;
+  var s0=str[i*2u]; var s1=str[i*2u+1u];
+  let G=shearOf(m)*U.K*rho; let gas=gasOf(m)>0.5; let per=thickPer(m);
+  if(G>0.0){
+    // сыпучее и твёрдое: сжатие копим по самой частице, иначе у края кучи пропадает трение
+    phi=old0.w*(1.0-dt*tr); phi=clamp(max(phi,den),0.05,2.5);
+    if(den<0.25){ phi=min(phi,1.0); bond=min(bond,0.0); }
+    let dg=vec3f(r0.x,r1.y,r2.z)-tr/3.0; let do3=0.5*vec3f(r0.y+r1.x,r0.z+r2.x,r1.z+r2.y);
+    let w=0.5*vec3f(r0.y-r1.x,r0.z-r2.x,r1.z-r2.y);
+    // поворот накопленного напряжения вместе с веществом
+    let M00=w.x*s1.x+w.y*s1.y; let M11=-w.x*s1.x+w.z*s1.z; let M22=-w.y*s1.y-w.z*s1.z;
+    let M01=w.x*s0.y+w.y*s1.z; let M10=-w.x*s0.x+w.z*s1.y;
+    let M02=w.x*s1.z+w.y*s0.z; let M20=-w.y*s0.x-w.z*s1.x;
+    let M12=-w.x*s1.y+w.z*s0.z; let M21=-w.y*s1.x-w.z*s0.y;
+    var a=s0.xyz+dt*(2.0*G*dg+2.0*vec3f(M00,M11,M22));
+    var o=s1.xyz+dt*(2.0*G*do3+vec3f(M01+M10,M02+M20,M12+M21));
+    let pr=U.K*rho*max(phi-1.0,0.0);
+    var Y=cohOf(m)*bond*U.K*rho+muOf(m)*pr;
+    if(per>0.0){
+      // чем холоднее лава, тем дольше она помнит форму
+      let tau=0.012*exp(clamp((thickAt(m)-T)/per,0.0,6.0)); let k=exp(-dt/tau); a*=k; o*=k; Y=0.5*U.K*rho;
+    }
+    let j=sqrt(0.5*dot(a,a)+dot(o,o));
+    if(j>Y){ let k=Y/max(j,0.00001); a*=k; o*=k; if(bond>0.0 && per<=0.0 && j>Y*1.05){ bond=max(0.0,bond-dt*14.0); } }
+    s0=vec4f(a,0.0); s1=vec4f(o,0.0);
+  } else {
+    phi=max(den,0.02)*(1.0-dt*tr); s0=vec4f(0.0); s1=vec4f(0.0);
+  }
+  if(gas){ v*=1.0-dt*3.0; let h=hash(i*7u+U.frame/6u); let h2=hash(i*13u+U.frame/6u); v+=vec3f(h-0.5,0.0,h2-0.5)*dt*90.0; }
+  let sp=length(v);
+  // улёгшееся вещество успокаивается, чтобы в покое ничего не дрожало
+  if(gas){}
+  else if(G<=0.0){ if(den>0.7&&sp<1.6){ let q=1.0-sp/1.6; v*=1.0-0.07*q*q; } }
+  else if(per>0.0){ if(den>0.6&&sp<0.5){ v*=0.86; } }
+  else if(den>0.55&&phi>0.97&&sp<0.9){ v*=0.8; r0*=0.8; r1*=0.8; r2*=0.8; }
+  // шаг со столкновениями о блоки земли по каждой оси отдельно
+  var p=x+dt*v; let r=0.22*big;
+  if(solid(x)){ p=x+vec3f(0.0,0.12,0.0); v=vec3f(0.0); }
+  else {
+    if(solid(vec3f(p.x+sign(v.x)*r,x.y,x.z))){ p.x=x.x; v.x=0.0; }
+    if(solid(vec3f(p.x,p.y+sign(v.y)*r,x.z))){ p.y=x.y; v.y=0.0; if(gripOf(m)>0.5){ v.x*=0.94; v.z*=0.94; } }
+    if(solid(vec3f(p.x,p.y,p.z+sign(v.z)*r))){ p.z=x.z; v.z=0.0; }
+  }
+  for(var k=0u;k<U.nb;k++){
+    let bp=B[k].p; if(bp.w<=0.0){continue;}
+    let ctr=bp.xyz+B[k].v.xyz*(U.sub+dt); let d=p-ctr; if(any(abs(d)>vec3f(bp.w))){continue;}
+    var nrm=vec3f(0.0); var pen=0.0;
+    if(B[k].e.w>0.5){ let q=length(d); pen=B[k].e.x+0.12*big-q; if(pen<=0.0){continue;} nrm=d/max(q,0.001); }
+    else { let l=qrot(qinv(B[k].q),d); if(!occ(k,l)){continue;} let q=bexit(k,l); nrm=qrot(B[k].q,q.xyz); pen=q.w+0.02; }
+    p+=nrm*min(pen,0.3); let vb=B[k].v.xyz+cross(B[k].w.xyz,d); let vn=dot(v-vb,nrm); if(vn<0.0){ v-=vn*nrm; }
+  }
+  if(p.y<1.6||p.x<1.6||p.z<1.6||p.x>f32(NX)-2.6||p.z>f32(NZ)-2.6||!(p.y<1e5)){
+    pos[i]=vec4f(0.0,-50.0,0.0,f32(DEAD)); vel[i]=vec4f(0.0);
+    let k=atomicAdd(&cnt[1],1u); if(k<MAXP){ atomicStore(&cnt[16u+k],i); } return;
+  }
+  if(p.y>f32(NY)-2.7){ p.y=f32(NY)-2.7; v.y=min(v.y,0.0); }
+  pos[i]=vec4f(p,P.w); vel[i]=vec4f(v,T);
+  aff[i*3u]=vec4f(r0,phi); aff[i*3u+1u]=vec4f(r1,bond); aff[i*3u+2u]=vec4f(r2,extra);
+  str[i*2u]=s0; str[i*2u+1u]=s1;
+}`;
