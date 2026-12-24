@@ -25,7 +25,8 @@ async function start() {
   const screen = createScreen(); let gpu; try { gpu = await openGPU(); } catch (e) { return screen.fail(e.message); }
   const quiet = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = quiet; // Rapier ругается на собственный запуск
   const hw = hardware(), S = hw.coarse ? 3 : +query.get('s') || (gpu.weak ? 3 : 4), cfg = makeConfig(S === 4 ? 4 : 3), canvas = screen.el('view'), bus = createBus(), camera = createCamera();
-  const matter = createMatter(gpu, cfg), draw = createDraw(gpu, cfg, matter, canvas, { offscreen: !LIVE, smooth: query.get('smooth') !== '0' });
+  gpu.dev.pushErrorScope('validation'); const matter = createMatter(gpu, cfg), draw = createDraw(gpu, cfg, matter, canvas, { offscreen: !LIVE, smooth: query.get('smooth') !== '0' }), refused = await gpu.dev.popErrorScope();
+  if (refused) return screen.fail('Видеокарта не приняла программу игры. Обновите браузер, а если не поможет, пришлите мне этот текст: ' + refused.message.slice(0, 300));
   const bodies = createBodies({ RAPIER, cfg, spit: matter.add, bus }), input = createInput(canvas, camera);
   const game = createGame({ cfg, matter, bodies, draw, camera, screen, bus, save: LIVE ? readSave(store.get(SAVE)) : undefined, onSave: s => { if (LIVE) store.set(SAVE, JSON.stringify(s)); } });
   const tools = createTools({ cfg, matter, bodies, camera, input, game, screen, bus }), pace = createPace(), rewind = createRewind({ matter, bodies, snap: cfg.snap, meta: { get: game.meta, set: game.setMeta } });
@@ -58,7 +59,7 @@ async function start() {
   function goBack(seconds) { const p = rewind.back(seconds); if (!p) return false; tools.reset(); input.release(); mix = p.mix; screen.rewind(p.left); return true; }
   function stopBack() { if (rewind.active) { rewind.release(); tools.reset(); mix = 1; } screen.rewind(null); }
 
-  let last = 0, acc = 0, fpsAt = 0, frames = 0, begun = 0;
+  let last = 0, acc = 0, fpsAt = 0, frames = 0, begun = 0, drawn = false;
   function loop(now) {
     requestAnimationFrame(loop); begun ||= now; if (document.hidden || dead || now - last > 1000) { last = fpsAt = now; frames = 0; return; } if (matter.busy()) return; // видеокарта не успевает: не копим очередь
     const seconds = Math.min(.1, (now - last) / 1000 || 0); last = now; frames++;
@@ -67,7 +68,7 @@ async function start() {
         if (rewind.active) stopBack(); if (view.pause) { acc = 0; input.used(); } else { acc += seconds; let n = 0; while (acc >= DT - .0008 && n < 2) { step(now, view.slow ? .2 : 1); acc -= DT; n++; } if (n === 2) acc = Math.min(acc, DT); }
         mix = view.pause ? 1 : Math.min(1, Math.max(0, acc / DT));
       }
-      frame(now, seconds);
+      frame(now, seconds); if (!drawn) { drawn = true; gpu.dev.queue.onSubmittedWorkDone().then(screen.ready); } // заставка уходит, когда остров уже виден
     } catch (e) { return rescue(String(e && e.message || e), false); }
     screen.tick(now); if (now - fpsAt > 500) { const fps = frames * 1000 / (now - fpsAt); fpsAt = now; frames = 0; every(now, fps); }
   }
@@ -90,9 +91,10 @@ async function start() {
     if (e.code === 'KeyZ') hold(true); if (screen.isWon()) return; // пока открыт итог, буквы не трогают этап
     if (e.code === 'KeyR') game.restart(); if (e.code === 'KeyB') game.returnBall(); if (e.code === 'KeyF') toggle('slow'); if (e.code === 'KeyT') toggle('heat'); if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); toggle('pause'); } if (e.code === 'Escape') screen.panel(false);
   });
+  addEventListener('click', e => { if (e.detail) document.activeElement.blur(); }); // после щелчка мышью пробел снова ставит паузу, а не жмёт ту же кнопку
   addEventListener('keyup', e => { if (e.code === 'KeyZ') hold(false); }); addEventListener('blur', () => { hold(false); input.release(); });
 
-  game.load(query.get('stage') || hw.stage || game.first()); if (hw.stage) remember({ stage: undefined }); camera.update(1.6); screen.ready();
+  game.load(query.get('stage') || hw.stage || game.first()); if (hw.stage) remember({ stage: undefined }); camera.update(1.6); if (!LIVE) screen.ready();
   if (TEST) expose({ cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, bus, step, frame, goBack, stopBack, view, setMix: v => { mix = v; } }); if (LIVE) requestAnimationFrame(loop);
 }
 start();

@@ -26,7 +26,7 @@ export const STAGES = [
     bodies: row('stone', 7.5, [7.5, 8.5, 9.5]), fills: []
   },
   {
-    id: 'well', n: 3, name: 'Колодец', theme: 0, tools: ['water', 'sand'], price: { water: 9, sand: 13 }, gives: ['crate'],
+    id: 'well', n: 3, name: 'Колодец', theme: 0, tools: ['water', 'sand'], price: { water: 7, sand: 12 }, gives: ['crate'],
     hint: 'Шар на дне колодца. Поднимите его водой или насыпьте горку',
     ball: [4.6, 2.76, 7.5], back: [4.6, 5, 7.5], pad: [10.7, 13, 6, 9], trap: [3, 8, 6, 9], cam: { yaw: -.36, pitch: .98, dist: 18.5, tx: 7.9, ty: 3.0, tz: 7.6 }, kick: { max: 9.6, up: .10 }, pour: { y: 3, x: [3.9, 12], z: [6.9, 8.1] },
     help: s => s.y < 3.4 ? 'Лейте воду, и шар поднимется вместе с ней. Или насыпьте песок горкой к краю' : '',
@@ -34,7 +34,7 @@ export const STAGES = [
     bodies: [], fills: []
   },
   {
-    id: 'lava', n: 4, name: 'Лава', theme: 1, tools: ['cold', 'water', 'sand'], price: { cold: 90, water: 22, sand: 26 }, gives: ['cold', 'lava'],
+    id: 'lava', n: 4, name: 'Лава', theme: 1, tools: ['cold', 'water', 'sand'], price: { cold: 80, water: 16, sand: 26 }, gives: ['cold', 'lava'],
     hint: 'В лаве шар сгорит. Остудите её морозом или водой, а можно засыпать песком',
     ball: [4.2, 4.76, 8], pad: [10.7, 13, 6, 10], trap: null, cam: CAM, kick: KICK, pour: { y: 4, x: [4, 12], z: [6.95, 9.05] }, help: () => '',
     ground(g) {
