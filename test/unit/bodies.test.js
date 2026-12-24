@@ -95,3 +95,9 @@ test('разбитый лёд почти не оставляет крошки, �
   const left = kind => { let all = 0, crumbs = 0; for (let k = 0; k < 12; k++) { const { b, crumbs: dropped } = world(); all += count(b.make(kind, 5, 6, 4)); for (let n = 0, o; (o = b.list.find(o => o && o.kind === kind)) && n < 10; n++) b.strike(topOf(o), .62, .6); crumbs += dropped.length; } return crumbs / all; };
   const ice = left('ice'), stone = left('stone'); assert.ok(ice < .2, `льда ${ice.toFixed(2)}`); assert.ok(stone > .2 && stone < .5, `камня ${stone.toFixed(2)}`);
 });
+test('пустой ответ, без единого шага, ничего не меняет', () => { const { b } = world(), i = new Int32Array(MAXB * 16); i[1] = 90000; i[6] = 9000; b.push({ i, steps: 1 }); const v = b.ball.rb.linvel().y, wet = b.ball.wet; assert.ok(wet > 0 && v > 0); b.push({ i: new Int32Array(MAXB * 16), steps: 0 }); assert.equal(b.ball.rb.linvel().y, v); assert.equal(b.ball.wet, wet); });
+test('силы, посчитанные до появления предмета, ему не достаются', () => {
+  const { b } = world(), s = b.make('crate', 8, 9, 4), i = new Int32Array(MAXB * 16); i[s.slot * 16 + 1] = 900000; i[s.slot * 16 + 6] = 9000; b.pack(); b.step(1 / 60); const v = s.rb.linvel().y;
+  b.push({ i, steps: 1, behind: 1 }); assert.equal(s.rb.linvel().y, v, 'ответ старше предмета'); b.pack(); b.push({ i, steps: 1, behind: 1 }); assert.ok(s.rb.linvel().y > v, 'а этот уже его');
+  assert.deepEqual(b.newborn.splice(0), [0, s.slot]); assert.deepEqual(b.newborn, []);
+});

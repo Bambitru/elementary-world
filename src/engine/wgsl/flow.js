@@ -70,6 +70,26 @@ fn bodyRoom(b:u32,d:vec3f,room:ptr<function,f32>){
   *room=max(0.0,*room-k);
 }
 `;
+// Процессор узнаёт о силах на 1–4 шага позже, чем они посчитаны, а вода жёсткая: шар раскачался бы до прыжков.
+// Поэтому перед шагом сами доводим предметы туда, где они окажутся, когда процессор всё учтёт. ring хранит силы последних шагов
+export const CATCHUP = c => common(c) + `
+@group(0) @binding(0) var<uniform> U:Par;
+@group(0) @binding(1) var<storage,read_write> B:array<Body>;
+@group(0) @binding(2) var<storage,read_write> ring:array<i32>;
+struct Gain { v:vec3f, w:vec3f } // на сколько изменил скорость и вращение шаг, который был k шагов назад
+fn gain(b:u32,k:u32)->Gain{
+  let s=(b*RING+(U.frame+RING-k)%RING)*8u; let add=f32(ring[s+6u])/(SQ*f32(SUB)); if(add<=0.01){ return Gain(vec3f(0.0),vec3f(0.0)); } let r=B[b].e.x; let I=select(4.0*r*r/6.0,0.4*r*r,B[b].e.w>0.5); let q=1.0/(SQ*(B[b].v.w+0.8*add));
+  return Gain(vec3f(f32(ring[s]),f32(ring[s+1u]),f32(ring[s+2u]))*q,vec3f(f32(ring[s+3u]),f32(ring[s+4u]),f32(ring[s+5u]))*10.0*q/I);
+}
+@compute @workgroup_size(16) fn main(@builtin(global_invocation_id) g:vec3u){
+  let b=g.x; if(b>=MAXB){return;} let step=U.dt*f32(SUB);
+  if(b<U.nb&&B[b].p.w>0.0){
+    var v=vec3f(0.0); var w=vec3f(0.0); var dx=vec3f(0.0); for(var k=min(U.late.x,RING-1u);k>0u;k--){ let g=gain(b,k); v+=g.v; w+=g.w; dx+=v*step; }
+    B[b].p=vec4f(B[b].p.xyz+dx,B[b].p.w); B[b].v=vec4f(B[b].v.xyz+v,B[b].v.w); B[b].w=vec4f(B[b].w.xyz+w,B[b].w.w);
+  }
+  let n=(b*RING+U.frame%RING)*8u; for(var i=0u;i<8u;i++){ ring[n+i]=0; }
+}`;
+
 // Узлы сетки: силы инструментов, упор в предметы (и ответный толчок им), неподвижная земля
 export const GRID = c => common(c) + `
 @group(0) @binding(0) var<uniform> U:Par;
@@ -79,6 +99,7 @@ export const GRID = c => common(c) + `
 @group(0) @binding(4) var<storage,read_write> react:array<atomic<i32>>;
 @group(0) @binding(5) var<storage,read> pick:array<vec4f>;
 @group(0) @binding(6) var<storage,read_write> gv:array<vec4f>;
+@group(0) @binding(7) var<storage,read_write> ring:array<atomic<i32>>;
 ` + bodyFns + roomFn + `
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u,@builtin(num_workgroups) nw:vec3u){
   let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;}
@@ -119,7 +140,8 @@ export const GRID = c => common(c) + `
     let J=(old-v)*m; let L=cross(d,J); let r=b*16u;
     atomicAdd(&react[r],i32(J.x*SQ)); atomicAdd(&react[r+1u],i32(J.y*SQ)); atomicAdd(&react[r+2u],i32(J.z*SQ));
     atomicAdd(&react[r+3u],i32(L.x*SQ*0.1)); atomicAdd(&react[r+4u],i32(L.y*SQ*0.1)); atomicAdd(&react[r+5u],i32(L.z*SQ*0.1));
-    atomicAdd(&react[r+6u],i32(m*SQ));
+    atomicAdd(&react[r+6u],i32(m*SQ)); let h=(b*RING+U.frame%RING)*8u;
+    atomicAdd(&ring[h],i32(J.x*SQ)); atomicAdd(&ring[h+1u],i32(J.y*SQ)); atomicAdd(&ring[h+2u],i32(J.z*SQ)); atomicAdd(&ring[h+3u],i32(L.x*SQ*0.1)); atomicAdd(&ring[h+4u],i32(L.y*SQ*0.1)); atomicAdd(&ring[h+5u],i32(L.z*SQ*0.1)); atomicAdd(&ring[h+6u],i32(m*SQ));
   }
   // неподвижная земля
   if((s&64u)!=0u){

@@ -11,14 +11,15 @@ const S=${f(c.S)}; const BX=${c.BX}; const BY=${c.BY}; const BZ=${c.BZ};
 const MAXP=${c.MAXP}u; const MAXB=${c.MAXB}u;
 const QX=${c.QX}; const QY=${c.QY}; const QZ=${c.QZ}; const NQ=${c.QX * c.QY * c.QZ}u; const QS=NQ; const QA=2u*NQ+1u;
 const SM=1000000.0; const SP=200000.0; const SQ=1000.0; const ST=2000.0;
-const V0=0.125; const AMB=20.0;
+const V0=0.125; const AMB=20.0; const SUB=${c.SUB}u; const RING=16u;
 ${c.ids || idsWGSL()}
 struct Par {
   dt:f32, sub:f32, g:f32, K:f32,
   time:f32, nb:u32, nspawn:u32, frame:u32,
   tool:u32, power:f32, radius:f32, first:u32,
   tdir:vec4f,
-  ro:vec4f, rd:vec4f
+  ro:vec4f, rd:vec4f, // глаз и луч под курсором
+  late:vec4u          // x: сколько прошлых шагов процессор ещё не учёл
 }
 struct Body { p:vec4f, q:vec4f, v:vec4f, w:vec4f, e:vec4f, bits:array<vec4u,4> }
 fn matOf(w:f32)->u32{ return u32(w+0.5)&15u; }

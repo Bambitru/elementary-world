@@ -48,9 +48,9 @@ async function start() {
   const view = { pause: false, slow: false, heat: false }; let mix = 1, holdBack = false;
   game.onLoad = toolsOnly => { if (!toolsOnly) { rewind.clear(); tools.reset(); } screen.toolbar(game.tools, game.stage.price, tools.choose); if (game.tools.length && !(toolsOnly && game.tools.includes(tools.id))) tools.choose(game.tools.includes(tools.id) && !toolsOnly && tools.stage === game.stage ? tools.id : game.tools[0], true); else screen.picked(tools.id); tools.stage = game.stage; };
   function step(now, speed) {
-    const dt = DT * speed, react = matter.takeReact(); if (react) bodies.push(react); tools.step(now, dt);
+    const dt = DT * speed, react = matter.takeReact(); if (react) { react.behind = matter.frame - react.last; bodies.push(react); matter.applied = react.last; } tools.step(now, dt);
     if (game.caught) { bodies.ball.rb.setLinearDamping(5); bodies.ball.rb.setAngularDamping(5); } if (bodies.step(dt)) game.lostBall(); game.watch(dt);
-    bodies.flush((slot, data) => matter.write(matter.buf.vox, data, slot * cfg.VSLOT * 8)); const { data, nb } = bodies.pack(), act = tools.act; if (act.tool === TOOL.FIRE || act.tool === TOOL.COLD) act.power *= speed;
+    bodies.flush((slot, data) => matter.write(matter.buf.vox, data, slot * cfg.VSLOT * 8)); for (const slot of bodies.newborn.splice(0)) matter.forget(slot); const { data, nb } = bodies.pack(), act = tools.act; if (act.tool === TOOL.FIRE || act.tool === TOOL.COLD) act.power *= speed;
     matter.step({ dt, bodies: data, nb, act }); rewind.tick();
   }
   function frame(now, seconds, opt) {
