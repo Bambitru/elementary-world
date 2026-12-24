@@ -6,6 +6,7 @@ import { openGPU } from './engine/gpu.js';
 import { createMatter, TOOL } from './engine/matter.js';
 import { createBodies } from './engine/bodies.js';
 import { createRewind } from './engine/rewind.js';
+import { createPace } from './engine/pace.js';
 import { createCamera } from './view/camera.js';
 import { createDraw } from './view/draw.js';
 import { createScreen } from './ui/screen.js';
@@ -23,18 +24,21 @@ const hardware = () => { try { const h = JSON.parse(store.get(HARDWARE)); return
 async function start() {
   const screen = createScreen(); let gpu; try { gpu = await openGPU(); } catch (e) { return screen.fail(e.message); }
   const quiet = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = quiet; // Rapier ругается на собственный запуск
-  const S = +query.get('s') || (gpu.weak ? 3 : 4), cfg = makeConfig(S === 4 ? 4 : 3), canvas = screen.el('view'), bus = createBus(), camera = createCamera();
+  const hw = hardware(), S = +query.get('s') || (gpu.weak || hw.coarse ? 3 : 4), cfg = makeConfig(S === 4 ? 4 : 3), canvas = screen.el('view'), bus = createBus(), camera = createCamera();
   const matter = createMatter(gpu, cfg), draw = createDraw(gpu, cfg, matter, canvas, { offscreen: TEST, smooth: query.get('smooth') !== '0' });
   const bodies = createBodies({ RAPIER, cfg, spit: matter.add, bus }), input = createInput(canvas, camera);
   const game = createGame({ cfg, matter, bodies, draw, camera, screen, bus, save: TEST ? undefined : readSave(store.get(SAVE)), onSave: s => { if (!TEST) store.set(SAVE, JSON.stringify(s)); } });
-  const tools = createTools({ cfg, matter, bodies, camera, input, game, screen, bus }), rewind = createRewind({ matter, bodies, snap: cfg.snap, meta: { get: game.meta, set: game.setMeta } });
-  matter.budget = Math.max(FLOOR, Math.min(LIMIT, +query.get('budget') || hardware().budget || LIMIT));
+  const tools = createTools({ cfg, matter, bodies, camera, input, game, screen, bus }), pace = createPace(), rewind = createRewind({ matter, bodies, snap: cfg.snap, meta: { get: game.meta, set: game.setMeta } });
+  matter.budget = Math.max(FLOOR, Math.min(LIMIT, +query.get('budget') || hw.budget || LIMIT));
 
-  // ---------- сбой: запомнить и начать заново, полегче ----------
-  let dead = false;
+  // ---------- сбой или слабая видеокарта: запомнить, на каком этапе были, и начать полегче ----------
+  let dead = false; const remember = o => store.set(HARDWARE, JSON.stringify({ ...hardware(), ...o })), reload = ms => { if (!TEST) setTimeout(() => location.reload(), ms); };
   function rescue(why, lighter) {
-    if (dead) return; dead = true; console.error('сбой', why); const h = hardware(), now = Date.now(), again = now - (h.crash || 0) < 20000; store.set(HARDWARE, JSON.stringify({ ...h, crash: now, budget: lighter ? Math.max(FLOOR, Math.round(matter.budget * .6)) : h.budget }));
-    if (again) return screen.fail('Игра дважды подряд не выдержала. Обновите страницу, а если повторится, пришлите мне этот текст: ' + why); screen.fail(lighter ? 'Видеокарта не справилась. Перезапускаю игру полегче…' : 'Игра споткнулась. Перезапускаю…'); if (!TEST) setTimeout(() => location.reload(), 1300);
+    if (dead) return; dead = true; console.error('сбой', why); const now = Date.now(), again = now - (hardware().crash || 0) < 20000; remember({ crash: now, stage: game.stage && game.stage.id, ...(lighter ? { budget: Math.max(FLOOR, Math.round(matter.budget * .6)) } : {}) });
+    if (again) return screen.fail('Игра дважды подряд не выдержала. Обновите страницу, а если повторится, пришлите мне этот текст: ' + why); screen.fail(lighter ? 'Видеокарта не справилась. Перезапускаю игру полегче…' : 'Игра споткнулась. Перезапускаю…', 'Минутку'); reload(1300);
+  }
+  function lighten() { // мелкая сетка не по силам: та же игра на крупной. Если запомнить негде, не перезапускаем по кругу
+    remember({ coarse: true, stage: game.stage.id }); if (!hardware().coarse) return; dead = true; screen.fail('Делаю физику полегче, чтобы игра шла плавно…', 'Минутку'); reload(900);
   }
   gpu.dev.lost.then(i => { if (i.reason !== 'destroyed') rescue(i.message || 'видеокарта сбросилась', true); });
 
@@ -54,9 +58,9 @@ async function start() {
   function goBack(seconds) { const p = rewind.back(seconds); if (!p) return false; tools.reset(); input.release(); mix = p.mix; screen.rewind(p.left); return true; }
   function stopBack() { if (rewind.active) { rewind.release(); tools.reset(); mix = 1; } screen.rewind(null); }
 
-  let last = 0, acc = 0, fpsAt = 0, frames = 0;
+  let last = 0, acc = 0, fpsAt = 0, frames = 0, begun = 0;
   function loop(now) {
-    requestAnimationFrame(loop); if (document.hidden || dead) { last = now; return; } if (matter.busy()) return; // видеокарта не успевает: не копим очередь
+    requestAnimationFrame(loop); begun ||= now; if (document.hidden || dead || now - last > 1000) { last = fpsAt = now; frames = 0; return; } if (matter.busy()) return; // видеокарта не успевает: не копим очередь
     const seconds = Math.min(.1, (now - last) / 1000 || 0); last = now; frames++;
     try {
       if (holdBack && !screen.isWon() && goBack(seconds)) acc = 0; else {
@@ -69,9 +73,10 @@ async function start() {
   }
   let tipped = false;
   function every(now, fps) { // дважды в секунду
-    screen.fps(fps); draw.tune(now, fps); screen.canRewind(rewind.length > 1 || rewind.active); if (!view.pause && !view.slow && now > 6000 && matter.pace(fps)) store.set(HARDWARE, JSON.stringify({ ...hardware(), budget: Math.round(matter.budget) }));
-    const t = matter.time, n = v => Math.round(v).toLocaleString('ru-RU'); screen.info(gpu.error ? 'Ошибка: ' + gpu.error.slice(0, 120) : `Кубиков: ${n(matter.alive())} из ${n(matter.budget)}\nПредметов: ${bodies.list.filter(Boolean).length}\n${t.sim ? `Физика ${t.sim.toFixed(1)} мс, картинка ${t.draw.toFixed(1)} мс\n` : ''}Видеокарта: ${gpu.name}`);
-    if (!tipped && gpu.windowsBuiltIn && fps < 45 && now > 12000) { tipped = true; screen.hint('Игра идёт на встроенной видеокарте. Как включить мощную, написано в меню «Ещё»', 9000); }
+    screen.fps(fps); draw.tune(now, fps); screen.canRewind(rewind.length > 1 || rewind.active); const t = matter.time;
+    if (!view.pause && !view.slow && !rewind.active && now - begun > 6000) { const p = pace.tick({ fps, alive: matter.alive(), budget: matter.budget, ms: t.sim + t.draw }); if (p.budget !== matter.budget) { matter.budget = p.budget; remember({ budget: Math.round(p.budget) }); } if (p.coarse && S > 3) lighten(); }
+    const n = v => Math.round(v).toLocaleString('ru-RU'); screen.info(gpu.error ? 'Ошибка: ' + gpu.error.slice(0, 120) : `Кубиков: ${n(matter.alive())} из ${n(matter.budget)}\nПредметов: ${bodies.list.filter(Boolean).length}\n${t.sim ? `Физика ${t.sim.toFixed(1)} мс, картинка ${t.draw.toFixed(1)} мс\n` : ''}Видеокарта: ${gpu.name}`);
+    if (!tipped && gpu.windowsBuiltIn && fps < 45 && now - begun > 12000) { tipped = true; screen.hint('Игра идёт на встроенной видеокарте. Как включить мощную, написано в меню «Ещё»', 9000); }
   }
 
   // ---------- кнопки и клавиши ----------
@@ -87,7 +92,7 @@ async function start() {
   });
   addEventListener('keyup', e => { if (e.code === 'KeyZ') hold(false); }); addEventListener('blur', () => { hold(false); input.release(); });
 
-  game.load(query.get('stage') || game.first()); camera.update(1.6); screen.ready();
+  game.load(query.get('stage') || hw.stage || game.first()); if (hw.stage) remember({ stage: undefined }); camera.update(1.6); screen.ready();
   if (TEST) expose({ cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, bus, step, frame, goBack, stopBack, view, setMix: v => { mix = v; } }); else requestAnimationFrame(loop);
 }
 start();

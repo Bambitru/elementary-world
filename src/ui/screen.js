@@ -63,7 +63,7 @@ export function createScreen() {
   me.canRewind = on => { $('back').disabled = !on; };
   me.fps = v => { $('fps').textContent = Math.round(v); }; me.info = t => { $('info').textContent = t; }; me.gpuTip = on => { $('gpuTip').hidden = !on; };
   me.clearFx = () => { $('fx').textContent = ''; }; me.ready = () => { $('load').hidden = true; };
-  me.fail = text => { $('load').hidden = true; $('stop').hidden = false; $('stopText').textContent = text; };
+  me.fail = (text, title = 'Не получилось') => { $('load').hidden = true; $('stop').hidden = false; $('stop').firstElementChild.textContent = title; $('stopText').textContent = text; };
   me.on = (id, fn) => { $(id).onclick = fn; }; me.el = $;
   return me;
 }

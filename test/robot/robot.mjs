@@ -1,7 +1,7 @@
 // Робот: открывает собранный файл в Chrome с программной видеокартой и играет через ручки ?test
 import { createRequire } from 'node:module'; import { existsSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import path from 'node:path';
 const TOOLS = process.env.PLAYWRIGHT_DIR || '/opt/npm-tools/node_modules/', require = createRequire(TOOLS), { chromium } = require('playwright'), sharp = require('sharp');
-const ROOT = path.resolve(import.meta.dirname, '../..'), FILE = path.join(ROOT, 'dist/Элементарный мир.html'), CHROME = process.env.CHROME || '/usr/bin/google-chrome';
+const ROOT = path.resolve(import.meta.dirname, '../..'), FILE = process.env.GAME || path.join(ROOT, 'dist/Элементарный мир.html'), CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 
 export async function open({ s = 3, w = 600, h = 400, q = '', live = false, touch = false, storage = null } = {}) {
   if (!existsSync(FILE)) throw new Error('Сначала соберите игру: npm run build');
@@ -25,7 +25,7 @@ export async function open({ s = 3, w = 600, h = 400, q = '', live = false, touc
 // Маленький прогон проверок: имя, функция; отчёт строками, код выхода 1 при провале
 export async function suite(list) {
   const only = process.argv.slice(2).filter(a => !a.startsWith('--')); let bad = 0;
-  for (const [name, fn] of list) { if (only.length && !only.some(o => name.includes(o))) continue; const t0 = Date.now(); let note = ''; try { note = await fn() || ''; console.log(`ок     ${name} · ${note} · ${((Date.now() - t0) / 1000).toFixed(0)} с`); } catch (e) { bad++; console.log(`ПРОВАЛ ${name} · ${String(e.stack || e).split('\n').slice(0, 3).join(' | ').slice(0, 600)}`); } }
+  for (const [name, fn] of list) { if (only.length && !only.some(o => name.includes(o))) continue; const t0 = Date.now(); let note = ''; try { note = await fn() || ''; console.log(`ок     ${name} · ${note} · ${((Date.now() - t0) / 1000).toFixed(0)} с`); } catch (e) { bad++; console.log(`ПРОВАЛ ${name} · ${String(e.stack || e).split('\n    at ')[0].slice(0, 1600)}`); } }
   if (bad) process.exitCode = 1; return bad;
 }
 export const must = (ok, text) => { if (!ok) throw new Error(text); };

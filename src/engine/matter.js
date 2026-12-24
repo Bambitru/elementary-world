@@ -1,6 +1,6 @@
 // Вещества на видеокарте: буферы, порядок проходов на каждый шаг и ответ процессору.
 // Наружу координаты в клетках сетки, скорости в клетках в секунду, заполнение областей в блоках
-import { LIMIT, FLOOR, G } from '../config.js';
+import { LIMIT, G } from '../config.js';
 import * as BINS from './wgsl/bins.js';
 import * as FLOW from './wgsl/flow.js';
 import * as HEAT from './wgsl/heat.js';
@@ -144,13 +144,6 @@ export function createMatter(gpu, cfg) {
   };
   me.takeReact = () => { const r = me.react; me.react = null; if (r) { const n = Math.max(1, r.steps); me.touch = { burn: r.i[12] / n, grain: r.i[13] / n, wet: r.i[14] / n }; } return r; };
 
-  // Предел под силу видеокарте: если fps просел, опускается сам, когда становится легче, возвращается
-  let slow = 0;
-  me.pace = fps => {
-    if (fps < 42 && me.alive() > me.budget * .5) { if (++slow >= 3) { me.budget = Math.max(FLOOR, Math.min(me.budget, me.alive()) * .85); slow = 0; return true; } }
-    else { slow = 0; if (fps > 56 && me.budget < LIMIT) { me.budget = Math.min(LIMIT, me.budget * 1.02); return true; } }
-    return false;
-  };
   me.write = write; me.seen = seen;
   return me;
 }

@@ -8,7 +8,9 @@ export function expose(k) {
   const KIT = {
     ...k, ready: true, heard, error: () => gpu.error,
     async run(n, speed = 1) { for (let i = 0; i < n; i++) { clock += 1000 / 60; k.step(clock, speed); k.frame(clock, 1 / 60, { lite: true }); await gpu.dev.queue.onSubmittedWorkDone(); await idle(); } },
-    async back(n) { let last = null; for (let i = 0; i < n; i++) { if (k.goBack(1 / 60)) last = document.getElementById('rewindTime').textContent; k.frame(clock, 1 / 60, { lite: true }); await gpu.dev.queue.onSubmittedWorkDone(); await idle(); } k.stopBack(); await gpu.dev.queue.onSubmittedWorkDone(); return last; },
+    async back1() { // один кадр с зажатой перемоткой: что показано на экране
+      const ok = k.goBack(1 / 60); k.frame(clock, 1 / 60, { lite: true }); await gpu.dev.queue.onSubmittedWorkDone(); await idle(); return ok ? document.getElementById('rewindTime').textContent : null;
+    },
     aim(x, y, z) { k.draw.resize(); camera.update(k.draw.aspect); const p = camera.project({ x, y, z }); input.x = p.x; input.y = p.y; input.over = true; },
     down() { input.down = true; input.start = true; }, up() { input.down = false; input.up = true; },
     shot: () => new Promise(r => { k.setMix(1); k.frame(clock, 1 / 60, { shot: r }); }),
@@ -16,6 +18,12 @@ export function expose(k) {
     async cubes() { // все кубики: вещество, размер, место на экране, температура
       const n = new Uint32Array(await read(matter.buf.cnt, 16))[0]; if (!n) return []; const P = new Float32Array(await read(matter.buf.pos, n * 16)), V = new Float32Array(await read(matter.buf.vel, n * 16)), D = new Float32Array(await read(matter.buf.dsp, n * 32)), out = [];
       for (let i = 0; i < n; i++) { const c = Math.round(P[i * 4 + 3]); if (c >= 9000) continue; out.push({ i, m: MATERIALS[c & 15].key, n: (c >> 4) + 1, p: [P[i * 4] / S, P[i * 4 + 1] / S, P[i * 4 + 2] / S], d: [D[i * 8 + 4] / S, D[i * 8 + 5] / S, D[i * 8 + 6] / S], T: V[i * 4 + 3] }); } return out;
+    },
+    async rest(frames) { // покой на экране, в размерах кубика за секунду: сколько ползёт (mean), самые беспокойные (worst) и сколько из этого дрожь туда-сюда (shake)
+      const far = (a, b) => Math.hypot(...a.map((v, j) => v - b[j])) * S * 2, path = new Map(); let first = null, was = null;
+      for (let k = 0; k <= frames; k++) { if (k) await KIT.run(1); const now = new Map((await KIT.cubes()).map(c => [c.i, c])); first ||= now; if (was) for (const [i, c] of now) { const p = was.get(i); if (p && p.m === c.m) path.set(i, (path.get(i) || 0) + far(c.d, p.d)); } was = now; }
+      const by = {}; for (const [i, l] of path) if (was.has(i) && first.has(i)) (by[was.get(i).m] ||= []).push([l * 60 / frames, (l - far(was.get(i).d, first.get(i).d)) * 60 / frames]);
+      const out = {}; for (const [m, a] of Object.entries(by)) { a.sort((x, y) => x[0] - y[0]); out[m] = { mean: a.reduce((x, y) => x + y[0], 0) / a.length, worst: a[Math.floor(a.length * .98)][0], shake: a.reduce((x, y) => x + y[1], 0) / a.length, n: a.length }; } return out;
     },
     async census() { const o = {}; for (const c of await KIT.cubes()) { const r = o[c.m] ||= { n: 0, cubes: 0, top: -9, T: 0 }; r.n += c.n; r.cubes++; r.top = Math.max(r.top, c.p[1]); r.T += c.T; } for (const r of Object.values(o)) { r.T = Math.round(r.T / r.cubes); r.top = +r.top.toFixed(2); } return o; }
   };
