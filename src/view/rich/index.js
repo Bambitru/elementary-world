@@ -65,15 +65,15 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects }) {
 
   // ---------- размеры и остров ----------
   let w = 0, h = 0, light = null, pad = [0, 0, 0, 0], tape = 0; const me = {}, V = new Float32Array(VIEW_FLOATS), bitF = new Float32Array(BITS * 12);
+  me.minimum = () => w >= 64 && h >= 64; // в крошечном окне лесенка сияния не строится, там рисует простая
   me.resize = (a, c) => {
-    w = a; h = c; age++; for (const t of Object.values(T)) t.destroy(); const make = (format, k, o = {}) => dev.createTexture({ size: [Math.max(1, Math.ceil(w * k)), Math.max(1, Math.ceil(h * k))], format, usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING, ...o });
+    w = a; h = c; if (!me.minimum()) return; age++; for (const t of Object.values(T)) t.destroy(); const make = (format, k, o = {}) => dev.createTexture({ size: [Math.max(1, Math.ceil(w * k)), Math.max(1, Math.ceil(h * k))], format, usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING, ...o });
     for (const [k, [format, scale]] of Object.entries(TARGETS)) T[k] = make(format, scale); T.depth = make(DEPTH, 1, { sampleCount: MS }); T.wd = make(DEPTH, 1); if (MS > 1) T.color = make(HDR, 1, { sampleCount: MS, usage: TU.RENDER_ATTACHMENT }); else delete T.color; T.glow = make(HDR, .5, { mipLevelCount: STEPS });
   };
   me.setGround = (map, stage) => {
     const m = richMesh(cfg, map); if (land) land.destroy(); land = B(m.data.byteLength, U.VERTEX | U.COPY_DST); dev.queue.writeBuffer(land, 0, m.data); landN = m.count; const d = decorOf(stage, map, cfg, weak ? .55 : 1); if (items) items.destroy(); items = B(Math.max(64, d.data.byteLength), U.STORAGE | U.COPY_DST); dev.queue.writeBuffer(items, 0, d.data); still = d.still; blades = d.blades;
     light = lightOf(stage); pad = stage.pad || [0, 0, 0, 0]; V.set(sunMatrix(light.sun, cfg), 16); age++;
   };
-  me.minimum = () => w >= 64 && h >= 64; // лесенка сияния не строится в крошечном окне
 
   // ---------- кадр ----------
   me.paint = (en, out, view, stamp) => {

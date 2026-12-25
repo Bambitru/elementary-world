@@ -36,7 +36,7 @@ async function start() {
   // ---------- сбой или слабая видеокарта: запомнить, на каком этапе были, и начать полегче ----------
   let dead = false; const remember = o => store.set(HARDWARE, JSON.stringify({ ...hardware(), ...o })), reload = ms => { if (LIVE) setTimeout(() => location.reload(), ms); };
   function rescue(why, lighter) {
-    if (dead) return; dead = true; console.error('сбой', why); const now = Date.now(), again = now - (hardware().crash || 0) < 20000; remember({ crash: now, stage: game.stage && game.stage.id, ...(lighter ? { budget: Math.max(FLOOR, Math.round(matter.budget * .6)) } : {}) });
+    if (dead) return; dead = true; console.error('сбой', why); const now = Date.now(), again = now - (hardware().crash || 0) < 20000; remember({ crash: now, stage: game.stage && game.stage.id, ...(lighter ? { budget: Math.max(FLOOR, Math.round(matter.budget * .6)), ...(draw.rich ? { rich: false, sorry: true } : {}) } : {}) });
     if (again) return screen.fail('Игра дважды подряд не выдержала. Обновите страницу, а если повторится, пришлите мне этот текст: ' + why); screen.fail(lighter ? 'Видеокарта не справилась. Перезапускаю игру полегче…' : 'Игра споткнулась. Перезапускаю…', 'Минутку'); reload(1300);
   }
   function lighten() { // мелкая сетка не по силам: та же игра на крупной. Если запомнить негде, не перезапускаем по кругу
@@ -98,7 +98,7 @@ async function start() {
   addEventListener('click', e => { if (e.detail) document.activeElement?.blur(); }); // после щелчка мышью пробел снова ставит паузу, а не жмёт ту же кнопку
   addEventListener('keyup', e => { if (e.code === 'KeyZ') hold(false); }); addEventListener('blur', () => { hold(false); input.release(); });
 
-  game.load(query.get('stage') || hw.stage || game.first()); if (hw.stage) remember({ stage: undefined }); camera.update(1.6, LIVE ? 0 : undefined); screen.pressed('rich', draw.rich); if (draw.refused) refused(); if (!LIVE) screen.ready();
+  game.load(query.get('stage') || hw.stage || game.first()); if (hw.stage) remember({ stage: undefined }); camera.update(1.6, LIVE ? 0 : undefined); screen.pressed('rich', draw.rich); if (draw.refused) refused(); if (hw.sorry) { remember({ sorry: undefined }); screen.hint('Видеокарта не выдержала красивую графику, пока рисую просто. Включить её снова можно в меню «Ещё»', 12000); } if (!LIVE) screen.ready();
   if (TEST) expose({ cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, bus, step, frame, goBack, stopBack, view, setMix: v => { mix = v; } }); if (LIVE) requestAnimationFrame(loop);
 }
 start().catch(e => { console.error(e); createScreen().fail('Игра не запустилась. Обновите страницу, а если не поможет, пришлите мне этот текст: ' + (e && e.message || e)); });
