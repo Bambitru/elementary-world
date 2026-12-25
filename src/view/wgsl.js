@@ -2,6 +2,7 @@
 import { common, bodyFns } from '../engine/wgsl/common.js';
 import { propsWGSL, looksWGSL } from '../materials.js';
 import { T } from '../stages.js';
+import { bodyLooksWGSL } from '../objects.js';
 
 // Свет: косые столбцы сверху вниз плюс свечение горячего. Заодно запоминает, где есть вещество, для курсора
 export const LIGHT = c => common(c) + `
@@ -108,14 +109,14 @@ export const DROP = c => rcommon(c) + propsWGSL() + looksWGSL() + `
 @group(0) @binding(2) var<storage,read> vel:array<vec4f>;
 @group(0) @binding(4) var tex:texture_3d<f32>;
 @group(0) @binding(5) var sm:sampler;
-struct VO { @invariant @builtin(position) p:vec4f, @location(0) u:vec2f, @location(1) @interpolate(flat) o:vec4f, @location(2) @interpolate(flat) c:vec4f }
+struct VO { @invariant @builtin(position) p:vec4f, @location(0) u:vec2f, @location(1) @interpolate(flat) o:vec4f, @location(2) @interpolate(flat) c:vec4f, @location(3) @interpolate(flat) e:vec3f }
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->VO{
   var o:VO; let P=dsp[ii*2u+1u];
   if(u32(P.w+0.5)>=DEAD||dropOf(matOf(P.w))<0.5){ o.p=vec4f(0.0,0.0,2.0,1.0); return o; }
   let Q=dsp[ii*2u]; let ctr=mix(Q.xyz,P.xyz,C.view.z); let hv=hash(ii); let r=(0.36+0.05*hv)*pow(numOf(P.w),0.3333);
   let a=f32(vi)*0.5235988; o.u=vec2f(cos(a),sin(a))*1.015;
   let w=ctr+(C.axes[0].xyz*o.u.x+C.axes[1].xyz*o.u.y)*r; o.p=C.vp*vec4f(w,1.0); o.o=vec4f(ctr,r);
-  let T=vel[ii].w; o.c=vec4f(mix(tint(matOf(P.w),hv),vec3f(0.88,0.96,1.0),Q.w),Q.w);
+  let T=vel[ii].w; o.e=glowOf(matOf(P.w))*incand(T+180.0); o.c=vec4f(mix(tint(matOf(P.w),hv),vec3f(0.88,0.96,1.0),Q.w),Q.w);
   if(C.view.w>0.5){ o.c=vec4f(heat(T),1.0); }
   return o;
 }
@@ -126,12 +127,12 @@ struct VO { @invariant @builtin(position) p:vec4f, @location(0) u:vec2f, @locati
   let a=mix(0.94,0.70,z*z)+i.c.a*0.2*z;
   var c=i.c.rgb*(vec3f(0.36,0.42,0.52)*ao+vec3f(0.86,0.80,0.70)*C.sun.y*sky*f)*(0.62+0.44*z)+i.c.rgb*vec3f(1.7,0.55,0.12)*L.g*1.1;
   let h=normalize(vec3f(-0.436,0.873,-0.218)-C.axes[2].xyz); let g=pow(max(dot(n,h),0.0),46.0)*(0.25+0.65*sky)*C.sun.y;
-  let k=min(a,1.0); return vec4f(c*k+vec3f(g),min(1.0,k+g));
+  let k=min(a,1.0); return vec4f((c+i.e)*k+vec3f(g),min(1.0,k+g));
 }
 @fragment fn fz(i:VO)->@location(0) vec4f{ return vec4f(0.0); }`;
 
 // Мелкие кубики крупных предметов
-export const VOX = c => rcommon(c) + `
+export const VOX = c => rcommon(c) + bodyLooksWGSL() + `
 @group(0) @binding(0) var<uniform> C:Cam;
 @group(0) @binding(1) var<storage,read> B:array<Body>;
 @group(0) @binding(2) var<storage,read> vox:array<vec2u>;
@@ -146,8 +147,8 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @inte
   let ax=vi/4u; let c=vi%4u; var n=vec3f(0.0); n[ax]=sg[ax]; var q=n; q[(ax+1u)%3u]=f32(c&1u)*2.0-1.0; q[(ax+2u)%3u]=f32(c>>1u)*2.0-1.0;
   let w=ctr+qrot(bd.q,l+q*0.2505); o.p=C.vp*vec4f(w,1.0); o.w=w; o.n=qrot(bd.q,n);
   o.c=vec3f(f32(d.y&255u),f32((d.y>>8u)&255u),f32((d.y>>16u)&255u))/255.0;
-  let T=f32((d.y>>24u)&255u)*6.0; o.e=incand(T)*(0.85+0.3*hash(ii));
-  if(C.view.w>0.5){ o.c=heat(T); o.e=vec3f(0.0); }
+  let T=f32((d.y>>24u)&255u)*6.0; o.e=select(incand(T)*(0.85+0.3*hash(ii)),o.c*step(1500.0,T)*0.7,glowB(u32(max(-bd.e.w,0.0)+0.5))>0.0);
+  if(C.view.w>0.5){ o.c=heat(select(T,20.0,T>1500.0)); o.e=vec3f(0.0); }
   return o;
 }
 @fragment fn fs(i:VO)->@location(0) vec4f{
@@ -183,6 +184,7 @@ fn h3(p:vec3i)->f32{ return hash(u32(p.x*73856093)^u32(p.y*19349663)^u32(p.z*834
     case 11u: { b=mix(vec3f(0.55,0.62,0.70),vec3f(0.72,0.79,0.86),h*0.6+h2*0.4); }
     case 12u: { b=mix(vec3f(0.13,0.34,0.24),vec3f(0.22,0.47,0.33),h*0.6+h2*0.4); if(top||fy>=6-i32(h2*2.4)){ b=mix(vec3f(0.84,0.90,0.97),vec3f(0.98,0.99,1.0),h); } }
     case 8u: { b=mix(vec3f(0.16,0.42,0.17),vec3f(0.30,0.60,0.24),h*0.6+h2*0.4); }
+    case 14u: { b=mix(vec3f(0.26,0.28,0.34),vec3f(0.40,0.43,0.50),h*0.5+h2*0.5); }
     default: { b=vec3f(0.6); }
   }
   let L=lit(tex,sm,i.w+i.n*0.9); let A=lit(tex,sm,i.w+i.n*1.7); let ao=1.0-0.45*A.a; let f=faceShade(i.n);
@@ -217,3 +219,10 @@ struct VO { @builtin(position) p:vec4f, @location(0) @interpolate(flat) c:vec4f 
   o.p=C.vp*vec4f(P.xyz+q*P.w,1.0); o.c=G[ii*2u+1u]; return o;
 }
 @fragment fn fs(i:VO)->@location(0) vec4f{ return vec4f(i.c.rgb*i.c.a,i.c.a); }`;
+
+// Стекло: лёгкий голубой отблеск с косыми бликами, видна только обращённая к нам сторона
+export const GLASS = c => rcommon(c) + `
+@group(0) @binding(0) var<uniform> C:Cam;
+struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f }
+@vertex fn vs(@location(0) p:vec3f,@location(1) k:u32)->VO{ var o:VO; var n=vec3f(0.0); n[k&3u]=select(1.0,-1.0,(k&4u)!=0u); o.w=p*S; o.n=n; o.p=C.vp*vec4f(o.w,1.0); if(dot(C.eye.xyz-o.w,n)<=0.0||C.view.w>0.5){ o.p=vec4f(0.0,0.0,2.0,1.0); } return o; }
+@fragment fn fs(i:VO)->@location(0) vec4f{ let q=i.w/S; let v=normalize(C.eye.xyz-i.w); let f=pow(1.0-abs(dot(v,i.n)),3.0); let s=fract((q.x+q.y+q.z)*0.27); let g=smoothstep(0.0,0.05,s)*(1.0-smoothstep(0.13,0.18,s))*0.13; let a=0.07+0.30*f+g; return vec4f(vec3f(0.80,0.94,1.0)*a,a*0.75); }`;

@@ -32,8 +32,10 @@ export const HAZE = c => base(c) + skyFn + full + `
 export const PUFF = c => base(c) + skyFn + lightFn(c) + propsWGSL() + looksWGSL() + `
 struct VO { @builtin(position) p:vec4f, @location(0) u:vec2f, @location(1) @interpolate(flat) c:vec4f, @location(2) @interpolate(flat) k:vec4f, @location(3) @interpolate(flat) l:vec3f }
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->VO{
-  var o:VO; let P=dsp[ii*2u+1u]; let m=matOf(P.w); if(u32(P.w+0.5)>=DEAD||gasOf(m)<0.5){ o.p=vec4f(0.0,0.0,2.0,1.0); return o; }
-  let Q=dsp[ii*2u]; let ctr=mix(Q.xyz,P.xyz,V.f.w); let T=vel[ii].w; let hv=hash(ii); let life=lifeOf(m); let age=select(0.0,clamp(Q.w/max(life,1.0),0.0,1.0),life>0.0); let fire=select(0.0,smoothstep(430.0,760.0,T),life>0.0);
+  var o:VO; let P=dsp[ii*2u+1u]; let m=matOf(P.w); let hv=hash(ii); var T=vel[ii].w; let burn=fuelOf(m)>0.0&&T>fuelOf(m)+30.0&&hash(ii*17u+9u)<0.45; if(u32(P.w+0.5)>=DEAD||(gasOf(m)<0.5&&!burn)){ o.p=vec4f(0.0,0.0,2.0,1.0); return o; }
+  let Q=dsp[ii*2u]; var ctr=mix(Q.xyz,P.xyz,V.f.w); var life=lifeOf(m); var age=select(0.0,clamp(Q.w/max(life,1.0),0.0,1.0),life>0.0);
+  if(burn){ let k=fract(V.eye.w*(1.1+0.9*hv)+hv*13.0); life=1.0; age=k*0.75; T=1150.0-420.0*k; ctr+=vec3f(sin(V.eye.w*3.1+hv*40.0)*0.10*k,0.10+0.95*k,cos(V.eye.w*2.7+hv*30.0)*0.10*k)*S; } // язычки пламени над горящим
+  let fire=select(0.0,smoothstep(430.0,760.0,T),life>0.0);
   let r=select(mix(0.15,0.38,hv*hv)*mix(0.75,1.0,clamp((T-48.0)/60.0,0.0,1.0)),mix(mix(0.20,0.46,age),0.24*(1.0-age*0.6),fire),life>0.0)*S; let a=f32(vi)*0.5235988; o.u=vec2f(cos(a),sin(a))*1.035;
   o.p=V.vp*vec4f(ctr+(V.r.xyz*o.u.x+V.u.xyz*o.u.y)*r,1.0); o.c=vec4f(ctr,r); o.k=vec4f(T,hv,age,fire); let L=volAt(ctr); let deep=volAt(ctr+V.sun.xyz*1.6).b+volAt(ctr+vec3f(0.0,2.6,0.0)).b; let sh=shadowAt(ctr,vec3f(0.0,1.0,0.0))*exp(-deep*0.8); let body=(0.80+0.40*hash(ii*11u+4u))*select(vec3f(0.95,0.97,1.0),lin3(tint(m,hv))*2.2,life>0.0);
   o.l=body*(V.sunC.rgb*sh*0.42+mix(V.hor.rgb,V.zen.rgb,0.4)*0.62*exp(-deep*0.30)+vec3f(1.0,0.32,0.06)*L.g*L.g*1.6); return o;
@@ -42,6 +44,17 @@ struct VO { @builtin(position) p:vec4f, @location(0) u:vec2f, @location(1) @inte
   let rr=dot(i.u,i.u); if(rr>1.0){discard;} let z=dot(i.c.xyz-V.eye.xyz,V.f.xyz); let near=clamp((textureLoad(lin,vec2i(i.p.xy),0).r-z)/(0.45*S)+0.35,0.0,1.0);
   let n=noise4(i.u*0.055+i.k.y*7.3+V.eye.w*vec2f(0.0,-0.012)).r; let f=pow(1.0-rr,1.6)*smoothstep(0.22,0.66,n+0.40*(1.0-rr)); let nn=V.r.xyz*i.u.x+V.u.xyz*i.u.y-V.f.xyz*sqrt(1.0-rr); let top=0.62+0.46*dot(nn,V.sun.xyz)+0.10*n;
   let fire=i.k.w; let hot=clamp((i.k.x-430.0)/620.0,0.0,1.0); let flame=(vec3f(2.6,0.42,0.04)*hot+vec3f(2.4,1.35,0.25)*pow(hot,3.0))*f*near*0.85*(1.0-i.k.z*0.7); let a=f*near*mix(0.24,0.34*(1.0-i.k.z),step(0.001,i.k.z+fire)); return vec4f(i.l*top*a*(1.0-fire)+flame*fire*V.zen.w,a*(1.0-fire*0.85));
+}`;
+
+// Стекло: отражает небо, ловит косые блики. Пар и вода за ним видны
+export const GLASS = c => base(c) + skyFn + lightFn(c) + `
+struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f }
+@vertex fn vs(@location(0) p:vec3f,@location(1) k:u32)->VO{ var o:VO; var n=vec3f(0.0); n[k&3u]=select(1.0,-1.0,(k&4u)!=0u); o.w=p*S; o.n=n; o.p=V.vp*vec4f(o.w,1.0); if(dot(V.eye.xyz-o.w,n)<=0.0){ o.p=vec4f(0.0,0.0,2.0,1.0); } return o; }
+@fragment fn fs(i:VO)->@location(0) vec4f{
+  let p=vec2i(i.p.xy); let z=dot(i.w-V.eye.xyz,V.f.xyz); let near=textureLoad(ws,p,0).r; if(z>textureLoad(lin,p,0).r+0.03||(near>0.0&&near<z-0.1)){discard;}
+  let q=i.w/S; let v=normalize(V.eye.xyz-i.w); let c=max(dot(v,i.n),0.0); let F=0.04+0.96*pow(1.0-c,5.0); let sh=shadowAt(i.w,i.n); let h=normalize(v+V.sun.xyz);
+  let s=fract((q.x+q.y*0.9+q.z)*0.21+V.eye.x*0.0011); let sheen=smoothstep(0.0,0.04,s)*(1.0-smoothstep(0.12,0.16,s))+0.5*smoothstep(0.20,0.22,s)*(1.0-smoothstep(0.24,0.26,s)); let dust=noise4(q.xz*0.09+q.y*0.13).r;
+  let col=sky(reflect(-v,i.n))*(F*0.9+0.05*sheen+0.025)+V.sunC.rgb*sh*(pow(max(dot(i.n,h),0.0),160.0)*1.6+0.035*sheen)+mix(V.hor.rgb,V.zen.rgb,0.5)*(0.018+0.03*dust); return vec4f(col,0.05+0.55*F+0.05*sheen+0.03*dust);
 }`;
 
 // Пылинки: днём пыльца, у вулкана искры, зимой снег. Последние поднимаются над площадкой

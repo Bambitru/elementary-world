@@ -2,6 +2,7 @@
 import { base, skyFn, lightFn } from './base.js';
 import { propsWGSL, looksWGSL } from '../../../materials.js';
 import { TILES } from '../tiles.js';
+import { bodyLooksWGSL } from '../../../objects.js';
 
 const at = shade => shade ? 'fn proj(w:vec3f)->vec4f{ return V.sh*vec4f(w,1.0); } fn toEye(c:vec3f)->vec3f{ return V.sun.xyz; }' : 'fn proj(w:vec3f)->vec4f{ return V.vp*vec4f(w,1.0); } fn toEye(c:vec3f)->vec3f{ return V.eye.xyz-c; }';
 const corner = `fn corner(vi:u32,to:vec3f,n:ptr<function,vec3f>,q:ptr<function,vec3f>,uv:ptr<function,vec2f>){ let ax=vi/4u; let c=vi%4u; let sg=select(vec3f(-1.0),vec3f(1.0),to>vec3f(0.0)); *uv=vec2f(f32(c&1u),f32(c>>1u))*2.0-1.0; var a=vec3f(0.0); a[ax]=sg[ax]; *n=a; a[(ax+1u)%3u]=(*uv).x; a[(ax+2u)%3u]=(*uv).y; *q=a; }`; // три видимые грани кубика
@@ -72,7 +73,7 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:ve
   return o;
 }`);
 
-export const BODY = (c, shade) => base(c) + at(shade) + corner + (shade ? '' : skyFn + lightFn(c)) + `
+export const BODY = (c, shade) => base(c) + at(shade) + corner + (shade ? '' : skyFn + lightFn(c) + bodyLooksWGSL()) + `
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:vec2f, @location(2) @interpolate(flat) n:vec3f, @location(3) @interpolate(flat) c:vec4f, @location(4) @interpolate(flat) k:vec4f, @location(5) l:vec3f }
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->VO{
   var o:VO; let b=ii/${c.VSLOT}u; let d=vox[ii]; let bd=B[b]; if((d.x&0x80000000u)==0u||bd.p.w<=0.0){ o.p=vec4f(0.0,0.0,2.0,1.0); return o; }
@@ -82,9 +83,10 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:ve
 }` + (shade ? '' : `
 @fragment fn fs(i:VO)->@location(0) vec4f{
   let kind=i.k.x; let L=volAt(i.w+i.n*0.9); let A=volAt(i.w+i.n*1.8); let e=max(abs(i.uv.x),abs(i.uv.y)); let sh=shadowAt(i.w,i.n); let occ=(1.0-0.30*A.a)*(1.0-0.14*smoothstep(0.72,1.0,e));
-  var gloss=0.22; var alb=i.c.rgb; if(kind<0.5){gloss=0.44; alb=mix(vec3f(dot(alb,vec3f(0.33))),alb,1.12)*0.80;} else if(kind>3.5){gloss=1.0; alb*=0.55;} else if(kind>2.5){gloss=0.92;} else if(kind>1.5){ let g=noise4(vec2f(i.l.x+i.l.z,i.l.y*3.0)*0.21).r; alb*=0.80+0.42*g; gloss=0.16; } else { alb*=0.86+0.28*noise4(i.l.xz*0.17+i.l.y*0.11).r; }
+  let kd=u32(kind+0.5); let metal=metalB(kd); var gloss=glossB(kd); var alb=i.c.rgb*(1.0-0.45*metal); if(kind<0.5){alb=mix(vec3f(dot(alb,vec3f(0.33))),alb,1.12)*0.80;} else if(kind>2.5){ } else if(kind>1.5){ let g=noise4(vec2f(i.l.x+i.l.z,i.l.y*3.0)*0.21).r; alb*=0.80+0.42*g; } else { alb*=0.86+0.28*noise4(i.l.xz*0.17+i.l.y*0.11).r; }
   var o=light(alb,i.n,i.w,sh,L,occ,gloss,select(0.0,0.35,kind>2.5&&kind<3.5)); let v=normalize(V.eye.xyz-i.w);
-  if(kind>3.5){ let r=sky(reflect(-v,i.n)); o=vec4f(o.rgb*0.55+r*vec3f(0.62,0.66,0.72)*occ*(0.35+0.65*L.r),o.a); }
+  if(metal>0.0){ let r=sky(reflect(-v,i.n)); o=vec4f(o.rgb*(1.0-0.45*metal)+r*vec3f(0.62,0.66,0.72)*occ*(0.35+0.65*L.r)*metal,o.a); }
+  if(glowB(kd)>0.0){ let on=step(1500.0,i.c.a); return vec4f(o.rgb+i.c.rgb*(0.25+1.9*on)*V.zen.w,o.a*(1.0-0.7*on)); } // кнопка: тлеет, а нажатая светит
   if(kind>2.5&&kind<3.5){ let f=pow(1.0-max(dot(i.n,v),0.0),3.0); o=vec4f(o.rgb+vec3f(0.10,0.34,0.52)*(V.zen.rgb*0.30+V.sunC.rgb*0.10*L.r)+sky(reflect(-v,i.n))*f*0.55+vec3f(0.8,0.95,1.0)*step(0.985,fract(i.k.y*17.3+V.eye.w*0.05))*sh*1.4,o.a*0.8); }
   if(i.c.a>470.0){ o=vec4f(o.rgb+incand(i.c.a)*(0.8+0.4*i.k.y),o.a*(1.0-clamp((i.c.a-470.0)/500.0,0.0,1.0))); }
   return o;

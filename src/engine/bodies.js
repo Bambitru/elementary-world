@@ -183,7 +183,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     const n = o.dim, a = new Uint32Array(VSLOT * 2), has = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < n && y < n && z < n && o.vox[x + n * (y + n * z)]; let c = 0;
     for (let k = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, k++) {
       if (!o.vox[k] || c >= VSLOT || SIX.every(d => has(x + d[0], y + d[1], z + d[2]))) continue;
-      a[c * 2] = (0x80000000 | x | y << 8 | z << 16) >>> 0; a[c * 2 + 1] = (paintOf(o.kind, x, y, z, n, o.on) | Math.max(0, Math.min(255, o.T[k] / 6 | 0)) << 24) >>> 0; c++;
+      a[c * 2] = (0x80000000 | x | y << 8 | z << 16) >>> 0; a[c * 2 + 1] = (paintOf(o.kind, x, y, z, n, o.on) | (o.on ? 255 : Math.max(0, Math.min(250, o.T[k] / 6 | 0))) << 24) >>> 0; c++;
     }
     return a;
   }

@@ -20,7 +20,7 @@ const PAL = {
   grass: ['#3b7f31', '#468e37', '#529d3e', '#60ac46', '#70ba4f', '#86c95f'], dirt: ['#5b3c28', '#6b4830', '#7c5639', '#8c6544', '#9d7651'], stone: ['#676b76', '#767a85', '#868a95', '#979ba5', '#a9adb6'],
   brick: ['#70747f', '#7f838e', '#8e929d', '#9ea2ac', '#b0b4bd'], sandstone: ['#c49a5c', '#d3ab6b', '#e0bc7d', '#ebcc92', '#f5dfae'], pad: ['#e08f0f', '#f2ab1f', '#fdc53a', '#ffdb63', '#fff0a6'], bark: ['#3f2a1a', '#503622', '#62432b', '#755236', '#8a6444'],
   rings: ['#8a6841', '#a17c50', '#b78f60', '#cba574', '#dcb988'], leaf: ['#22601f', '#2c7426', '#38882e', '#469c37', '#58b043', '#70c455'], snow: ['#c5d8ee', '#d7e6f6', '#e6f0fb', '#f2f8fe', '#ffffff'], ash: ['#26222a', '#322d36', '#3e3842', '#4b444f', '#5a525d'],
-  frost: ['#8db6da', '#a5c8e6', '#bdd9f0', '#d4e8f8', '#ecf7ff'], spruce: ['#123f2f', '#18503a', '#206247', '#2b7455', '#3a8866'], magma: ['#1d1217', '#291a1f', '#372329', '#472e33']
+  frost: ['#8db6da', '#a5c8e6', '#bdd9f0', '#d4e8f8', '#ecf7ff'], spruce: ['#123f2f', '#18503a', '#206247', '#2b7455', '#3a8866'], magma: ['#1d1217', '#291a1f', '#372329', '#472e33'], metal: ['#343945', '#424856', '#525968', '#646c7c', '#7b8495']
 };
 const mix = (x, y, s) => soft(x, y, 4, 40) * .5 + soft(x, y, 8, s) * .3 + rnd(x, y, s) * .32 - .06; // крупные пятна общие у всех вариантов, мелочь своя
 const line = (y, h) => y === h; // шов
@@ -44,7 +44,8 @@ const DRAW = { // имя: [палитра, сколько вариантов, р
   frost: ['frost', 4, (x, y, v) => { const r = y >> 3, X = wrap(x + (r ? 4 : 0), 16), a = X & 7, b = y & 7, s = rnd(X >> 3, r, v + 5); return a === 7 || b === 0 ? { c: hex('#7ba3c9'), h: .1, g: .5 } : { t: .3 + s * .34 + rnd(x, y, v) * .16 + (b === 7 ? .28 : 0) + (a + b === 9 ? .16 : 0), h: .8, g: .85 }; }],
   frostTop: ['snow', 4, (x, y, v) => { const t = .45 + mix(x, y, v + 61) * .7; return { t, h: t * .6, g: .55 }; }],
   spruce: ['spruce', 3, (x, y, v) => { const t = soft(x, y, 8, v + 4) * .7 + rnd(x, y, v + 4) * .4; return { t: t < .28 ? 0 : t, h: t, g: .14, m: t < .28 ? .7 : 1 }; }],
-  magma: ['magma', 3, (x, y, v) => { const d = Math.abs(soft(x, y, 4, v + 31) - .5), hot = d < .07; return hot ? { c: hex(d < .03 ? '#ffd23f' : '#ff7a1a'), h: 0, g: .1, e: 1 } : { t: mix(x, y, v + 14), h: .8, g: .2 }; }]
+  magma: ['magma', 3, (x, y, v) => { const d = Math.abs(soft(x, y, 4, v + 31) - .5), hot = d < .07; return hot ? { c: hex(d < .03 ? '#ffd23f' : '#ff7a1a'), h: 0, g: .1, e: 1 } : { t: mix(x, y, v + 14), h: .8, g: .2 }; }],
+  metal: ['metal', 2, (x, y, v) => { const seam = x === 0 || y === 0, lip = x === 15 || y === 15, bolt = (x === 2 || x === 13) && (y === 2 || y === 13); return bolt ? { c: hex('#aab3c2'), h: 1, g: .9 } : { t: seam ? 0 : .34 + rnd(x >> 2, y, v) * .22 + (lip ? .3 : 0), h: seam ? 0 : .6, g: seam ? .1 : .72 }; }]
 };
 export const TILES = {}; { let k = 0; for (const [name, [, n]] of Object.entries(DRAW)) { TILES[name] = [k, n]; k += n; } }
 export const LAYERS = Object.values(TILES).reduce((a, [, n]) => a + n, 0);

@@ -9,12 +9,12 @@ function tileName(kind, axis, y, covered) {
   switch (kind) {
     case T.GRASS: return top ? 'grassTop' : covered ? 'dirt' : 'grassSide'; case T.SNOW: return top ? 'snowTop' : covered ? 'dirt' : 'snowSide'; case T.DIRT: return 'dirt';
     case T.STONE: return y > 3 ? top ? 'brickTop' : 'brick' : 'stone'; case T.SANDSTONE: return top ? 'sandstoneTop' : 'sandstone'; case T.FROST: return top ? 'frostTop' : 'frost'; case T.ASH: return 'ash'; case T.MAGMA: return 'magma';
-    case T.PAD: return top ? 'pad' : 'sandstone'; case T.TRUNK: return top ? 'rings' : 'bark'; case T.LEAF: return 'leaf'; case T.SPRUCE: return top ? 'snowTop' : 'spruce'; default: return 'stone';
+    case T.PAD: return top ? 'pad' : 'sandstone'; case T.TRUNK: return top ? 'rings' : 'bark'; case T.LEAF: return 'leaf'; case T.SPRUCE: return top ? 'snowTop' : 'spruce'; case T.METAL: return 'metal'; default: return 'stone';
   }
 }
 // На вершину: место (3 числа) и два слова. Первое: плитка, сторона, выпуклые рёбра. Второе: тень в четырёх углах, случайный оттенок блока
 export function richMesh(cfg, map) {
-  const { BX, BY, BZ } = cfg, solid = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < BX && y < BY && z < BZ ? map[x + BX * (y + BY * z)] : 0, out = []; const f = new Float32Array(1), u = new Uint32Array(f.buffer), bits = v => { u[0] = v >>> 0; return u[0]; };
+  const { BX, BY, BZ } = cfg, raw = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < BX && y < BY && z < BZ ? map[x + BX * (y + BY * z)] : 0, solid = (x, y, z) => { const t = raw(x, y, z); return t === T.GLASS ? 0 : t; }, out = []; const f = new Float32Array(1), u = new Uint32Array(f.buffer), bits = v => { u[0] = v >>> 0; return u[0]; };
   for (let z = 0; z < BZ; z++) for (let y = 0; y < BY; y++) for (let x = 0; x < BX; x++) {
     const kind = solid(x, y, z); if (!kind) continue;
     FACES.forEach(([axis, sign], face) => {

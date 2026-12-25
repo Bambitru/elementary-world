@@ -2,10 +2,11 @@
 // Каждая деталь это коробочка из 16 чисел: корень и фаза; смещение от корня и поворот; половины сторон и качание; цвет и вид (−1 травинка, >0 свечение).
 // Качание меньше нуля: вся деталь плавно плавает вверх и вниз
 import { T } from '../../stages.js';
+import { glassOf } from '../../engine/ground.js';
 
 const lin = h => [1, 3, 5].map(i => { const v = parseInt(h.slice(i, i + 2), 16) / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
 const C = Object.fromEntries(Object.entries({ blade: ['#458f36', '#519f3d', '#5eae45', '#6fbc4e', '#86ca5e'], leaf: ['#2c7430', '#378538', '#449640', '#54a74a', '#69b856'], stem: ['#4c9a34'], white: ['#ffffff', '#f7f3ff'], yellow: ['#ffcf33', '#ffe070'], red: ['#f0443a', '#ff6a55'], blue: ['#5c86ff', '#87a8ff'], pink: ['#ff8fc7', '#ffb3da'],
-  rock: ['#8d919b', '#a3a7b0', '#b7bac2'], dark: ['#2d2831', '#3b3540', '#4a434f'], fire: ['#ff8a2a', '#ffb03a'], violet: ['#8a5cff', '#b08cff'], pine: ['#17503a', '#1f6348', '#2a7656', '#378965'], snow: ['#e9f3fd', '#f6fbff', '#ffffff'], ice: ['#a9d4f2', '#c6e5fa'], dirt: ['#6b4830', '#7c5639'], stone: ['#767a85', '#868a95'], bark: ['#5a3d28'], cap: ['#e0382f'], cream: ['#f5ead6'], ash: ['#322d36', '#3e3842'] }).map(([k, v]) => [k, v.map(lin)]));
+  rock: ['#8d919b', '#a3a7b0', '#b7bac2'], dark: ['#2d2831', '#3b3540', '#4a434f'], fire: ['#ff8a2a', '#ffb03a'], violet: ['#8a5cff', '#b08cff'], pine: ['#17503a', '#1f6348', '#2a7656', '#378965'], snow: ['#e9f3fd', '#f6fbff', '#ffffff'], ice: ['#a9d4f2', '#c6e5fa'], dirt: ['#6b4830', '#7c5639'], stone: ['#767a85', '#868a95'], bark: ['#5a3d28'], cap: ['#e0382f'], cream: ['#f5ead6'], ash: ['#322d36', '#3e3842'], brass: ['#8a6a3c'] }).map(([k, v]) => [k, v.map(lin)]));
 
 export function decorOf(stage, map, cfg, rich = 1) { // rich: доля густоты для слабых видеокарт
   const { BX, BY, BZ } = cfg, at = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < BX && y < BY && z < BZ ? map[x + BX * (y + BY * z)] : 0; let seed = 7 + stage.n * 101;
@@ -41,6 +42,8 @@ export function decorOf(stage, map, cfg, rich = 1) { // rich: доля густ�
     if (k === T.FROST && open) for (const [a, b] of rim) if (r() < .5) icicle(x, y + .98, z, a, b);
     if (k === T.ASH && open && !play && y === 3) { if (r() < .16) crystal(px, y + 1, pz, r() < .7 ? C.fire : C.violet); else if (r() < .5) pebble(px, y + 1, pz, C.dark); }
   }
+
+  for (const [x0, y0, z0, x1, y1, z1] of glassOf(map, [BX, BY, BZ]).bars) put(still, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [0, 0, 0], [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], C.brass[0], { look: .8 }); // рейки стекла
 
   // Островки вдали: плавают вокруг и дают глубину
   const day = stage.theme === 0, top = day ? C.blade : stage.theme === 1 ? C.ash : C.snow, soil = stage.theme === 1 ? C.dark : C.dirt, core = stage.theme === 1 ? C.dark : C.stone;

@@ -6,6 +6,7 @@ import * as WATER from './wgsl/water.js';
 import * as AIR from './wgsl/air.js';
 import * as POST from './wgsl/post.js';
 import { INDEX, MARKS } from '../simple.js';
+import { PANE_BUF, paneMesh } from '../glass.js';
 import { LAYERS, TILE, paintTiles } from './tiles.js';
 import { NOISE, paintNoise } from './noise.js';
 import { richMesh } from './mesh.js';
@@ -32,7 +33,7 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects }) {
   const tiles = sheet('rgba8unorm-srgb', 'color'), tileN = sheet('rgba8unorm', 'detail'), shm = dev.createTexture({ size: [cfg.shadow, cfg.shadow], format: 'depth32float', usage: TU.TEXTURE_BINDING | TU.RENDER_ATTACHMENT }).createView();
 
   // ---------- что умеют подключать проходы ----------
-  const T = {}, F2 = 'texture_2d<f32>', soft = { texture: { sampleType: 'float' } }, sharp = { texture: { sampleType: 'unfilterable-float' } }, read = { buffer: { type: 'read-only-storage' } }, BUF = (n, type, get) => [`var<storage,read> ${n}:array<${type}>;`, read, () => ({ buffer: get() })]; let items = null, land = null, landN = 0, still = 0, blades = 0;
+  const T = {}, F2 = 'texture_2d<f32>', soft = { texture: { sampleType: 'float' } }, sharp = { texture: { sampleType: 'unfilterable-float' } }, read = { buffer: { type: 'read-only-storage' } }, BUF = (n, type, get) => [`var<storage,read> ${n}:array<${type}>;`, read, () => ({ buffer: get() })]; let items = null, land = null, panes = null, paneN = 0, landN = 0, still = 0, blades = 0;
   const RES = {
     V: ['var<uniform> V:View;', { buffer: {} }, () => ({ buffer: uni })], dsp: BUF('dsp', 'vec4f', () => b.dsp), vel: BUF('vel', 'vec4f', () => b.vel), B: BUF('B', 'Body', () => b.body), vox: BUF('vox', 'vec2u', () => b.vox), items: BUF('items', 'Item', () => items), bits: BUF('bits', 'Bit', () => bits),
     nz: [`var nz:${F2};`, soft, () => nz.createView()], tiles: ['var tiles:texture_2d_array<f32>;', { texture: { sampleType: 'float', viewDimension: '2d-array' } }, () => tiles], tileN: ['var tileN:texture_2d_array<f32>;', { texture: { sampleType: 'float', viewDimension: '2d-array' } }, () => tileN], vol: ['var vol:texture_3d<f32>;', { texture: { sampleType: 'float', viewDimension: '3d' } }, () => matter.lightView],
@@ -57,7 +58,7 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects }) {
     lin: pass('глубина', POST.LINEAR(MS > 1), MS > 1 ? 'V depthM' : 'V depth1', one('r32float')), ao: pass('тень в щелях', POST.AO, 'V lin', one('r8unorm')), aoBlur: pass('тень: размытие', POST.AOBLUR, 'V lin ao=aoA', one('r8unorm')), haze: pass('дымка', AIR.HAZE, 'V vol smp nz rep lin'),
     front: pass('вода: поверхность', WATER.FRONT, 'V dsp lin', { targets: [{ format: 'r32float' }, { format: 'rgba8unorm' }], depth: { format: DEPTH, depthWriteEnabled: true, depthCompare: 'less' } }), thick: pass('вода: толщина', WATER.THICK, 'V dsp lin', one('r16float', ADD)),
     flowX: pass('вода: вдоль', WATER.SMOOTH('1.0,0.0'), 'V wz=wz', one('r32float')), flowY: pass('вода: поперёк', WATER.SMOOTH('0.0,1.0'), 'V wz=wh', one('r32float')), compose: pass('сборка', WATER.COMPOSE, LIT + 'hdr=hdr ao=aoB haze=haze lin ws wn wt'),
-    puff: pass('пар и пламя', AIR.PUFF, LIT + 'dsp vel lin', one(HDR, OVER)), mote: pass('пылинки', AIR.MOTE, 'V lin', one(HDR, OVER)), bit: pass('значки', AIR.BITS, 'V bits lin', one(HDR, OVER)),
+    puff: pass('пар и пламя', AIR.PUFF, LIT + 'dsp vel lin', one(HDR, OVER)), glass: pass('стекло', AIR.GLASS, LIT + 'lin ws', { ...one(HDR, OVER), buffers: PANE_BUF }), mote: pass('пылинки', AIR.MOTE, 'V lin', one(HDR, OVER)), bit: pass('значки', AIR.BITS, 'V bits lin', one(HDR, OVER)),
     last: pass('кадр', POST.LAST(MS === 1), 'V mixed=mixed bloom=glow:0 smp', one(fmt)), down: [], up: []
   };
   for (let i = 0; i < STEPS; i++) P.down.push(pass('сияние вниз ' + i, POST.DOWN(i === 0), i ? `V src=glow:${i - 1} smp` : 'V src=mixed smp'));
@@ -71,7 +72,7 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects }) {
     for (const [k, [format, scale]] of Object.entries(TARGETS)) T[k] = make(format, scale); T.depth = make(DEPTH, 1, { sampleCount: MS }); T.wd = make(DEPTH, 1); if (MS > 1) T.color = make(HDR, 1, { sampleCount: MS, usage: TU.RENDER_ATTACHMENT }); else delete T.color; T.glow = make(HDR, .5, { mipLevelCount: STEPS });
   };
   me.setGround = (map, stage) => {
-    const m = richMesh(cfg, map); if (land) land.destroy(); land = B(m.data.byteLength, U.VERTEX | U.COPY_DST); dev.queue.writeBuffer(land, 0, m.data); landN = m.count; const d = decorOf(stage, map, cfg, weak ? .55 : 1); if (items) items.destroy(); items = B(Math.max(64, d.data.byteLength), U.STORAGE | U.COPY_DST); dev.queue.writeBuffer(items, 0, d.data); still = d.still; blades = d.blades;
+    const m = richMesh(cfg, map); if (land) land.destroy(); land = B(m.data.byteLength, U.VERTEX | U.COPY_DST); dev.queue.writeBuffer(land, 0, m.data); landN = m.count; const q = paneMesh(map, [cfg.BX, cfg.BY, cfg.BZ]); if (panes) panes.destroy(); panes = B(Math.max(16, q.data.byteLength), U.VERTEX | U.COPY_DST); if (q.count) dev.queue.writeBuffer(panes, 0, q.data); paneN = q.count; const d = decorOf(stage, map, cfg, weak ? .55 : 1); if (items) items.destroy(); items = B(Math.max(64, d.data.byteLength), U.STORAGE | U.COPY_DST); dev.queue.writeBuffer(items, 0, d.data); still = d.still; blades = d.blades;
     light = lightOf(stage); pad = stage.pad || [0, 0, 0, 0]; V.set(sunMatrix(light.sun, cfg), 16); age++;
   };
 
@@ -90,7 +91,7 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects }) {
     fill('глубина', T.lin, P.lin); fill('тень в щелях', T.aoA, P.ao); fill('тень: размытие', T.aoB, P.aoBlur); fill('дымка', T.haze, P.haze);
     draw('вода', [[T.wz, [0, 0, 0, 0]], [T.wn, [0, 0, 0, 0]]], zed(T.wd), (r, use) => { use(P.front); r.drawIndexedIndirect(b.args, 36); }); draw('вода: толщина', [[T.wt, [0, 0, 0, 0]]], null, (r, use) => { use(P.thick); r.drawIndexedIndirect(b.args, 36); });
     fill('вода: вдоль', T.wh, P.flowX); fill('вода: поперёк', T.ws, P.flowY); fill('сборка', T.mixed, P.compose);
-    draw('воздух', [[T.mixed, null]], null, (r, use) => { use(P.puff); r.drawIndexedIndirect(b.args, 36); use(P.mote); r.drawIndexed(30, cfg.motes + 26, 18); if (nBits) { use(P.bit); r.drawIndexed(18, nBits); } });
+    draw('воздух', [[T.mixed, null]], null, (r, use) => { use(P.puff); r.drawIndexedIndirect(b.args, 36); if (paneN) { use(P.glass); r.setVertexBuffer(0, panes); r.draw(paneN); } use(P.mote); r.drawIndexed(30, cfg.motes + 26, 18); if (nBits) { use(P.bit); r.drawIndexed(18, nBits); } });
     const step = i => T.glow.createView({ baseMipLevel: i, mipLevelCount: 1 }); P.down.forEach((q, i) => fill('сияние вниз', step(i), q)); for (const [i, q] of P.up) draw('сияние вверх', [[step(i), null]], null, (r, use) => { use(q); r.draw(3); });
     fill('кадр', out, P.last, [0, 0, 0, 1], stamp);
   };
