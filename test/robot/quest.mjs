@@ -74,8 +74,8 @@ const mistake = (k, spoil, check) => async () => {
 const FAILS = [
   ['откат: сдуло с моста', mistake(8, async ({ L, B, at }) => { await B.go(...L(5, 8.3)); await B.wait(1.5); const a = at(); KIT.bodies.ball.rb.setLinvel({ x: 2, y: 3, z: 9 }, true); return a; }, r => r.now[1] > 4.6 && near(r.now, r.before, 2.6))],
   ['откат: сгорел в лаве', mistake(7, async ({ L, B, at, q }) => { await B.go(...L(3.6, 8.5)); await B.wait(1.5); const a = at(); q.want = [0, 1]; return a; }, r => r.now[1] > 4.6 && r.now[0] < 5.4)],
-  ['откат: затянула трясина', mistake(12, async ({ L, B, at, q }) => { await B.go(...L(2.4, 8.3)); await B.wait(1.5); const a = at(); q.want = [.9, .4]; await KIT.run(70); q.want = [0, 0]; return a; }, r => r.now[1] > 4.6 && near(r.now, r.before, 3))],
-  ['откат: ошибся сразу, безопасного места ещё нет: комната с начала', mistake(8, async ({ at }) => { const a = at(); KIT.bodies.ball.rb.setLinvel({ x: 6, y: 5, z: 9 }, true); return a; }, r => near(r.now, r.before, .6))]
+  ['откат: затянула трясина', mistake(12, async ({ L, B, at, q }) => { await B.go(...L(2.4, 8.3)); await B.wait(1.5); const a = at(); q.want = [.9, .4]; await KIT.run(70); q.want = [0, 0]; return a; }, r => r.now[1] > 4.6 && r.now[0] < 3 && r.now[2] > 7 && r.now[2] < 10)],
+  ['откат: ошибся сразу, безопасного места ещё нет: комната с начала', mistake(8, async ({ at }) => { const a = at(), p = KIT.game.quest.parts[8]; KIT.bodies.ball.rb.setTranslation({ x: p.org[0] + 6, y: p.org[1] + 4.8, z: p.org[2] + 11.4 }, true); return a; }, r => near(r.now, r.before, .6))]
 ];
 if (process.argv[1] && process.argv[1].endsWith('quest.mjs')) {
   if (ALL) await suite([['весь лабиринт', async () => {

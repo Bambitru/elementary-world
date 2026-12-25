@@ -50,7 +50,7 @@ export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, dra
 
   // ---------- движение ----------
   function under() { // на чём стоит шар: пять коротких лучей вниз, чтобы край блока тоже держал
-    const t = at(); let best = null; for (const [a, c, l] of [[0, 0, .86], [.42, 0, .78], [-.42, 0, .78], [0, .42, .78], [0, -.42, .78]]) { const h = bodies.probe([t.x + a, t.y, t.z + c], [0, -1, 0], l); if (h) { best = h; if (!a && !c) break; } } return best && { ...best, kind: best.body ? 0 : kindAt(t.x, t.y - .9, t.z) };
+    const t = at(); let best = null; for (const [a, c, l] of [[0, 0, .86], [.42, 0, .78], [-.42, 0, .78], [0, .42, .78], [0, -.42, .78]]) { const h = bodies.probe([t.x + a, t.y, t.z + c], [0, -1, 0], l); if (h) { best = h; best.mid = !a && !c; if (best.mid) break; } } return best && { ...best, kind: best.body ? 0 : kindAt(t.x, t.y - .9, t.z) };
   }
   me.drive = dt => { // перед шагом физики: клавиши превращаются в толчки
     if (!me.on) return; const b = ball(), t = at(), v = b.linvel(), m = b.mass(), g = bodies.pull, low = kindAt(t.x, t.y - .6, t.z); if (me.state === 'flight') return fly(dt); if (me.state !== 'play') return;
@@ -158,7 +158,7 @@ export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, dra
     door(t); pick(t); if (me.state !== 'play') return; burning(dt); if (p.room === 'escape') tiles(dt, t); if (p.icicles.length) drip(dt, t);
     if (p.port && r.on && Math.hypot(t.x - p.port.at[0], t.z - p.port.at[1]) < p.port.r) return me.launch();
     if (next && !next.first && t.x > next.org[0] + 2.1 && t.y > next.floor - 1 && Math.abs(t.z - next.entry[2]) < 3) return pass(true); if (next && !spawned.has(next.id) && Math.hypot(next.entry[0] - t.x, next.entry[2] - t.z) < 26 && !next.first) spawnSoon(next); if (next && !next.first && !spawned.has(next.id) && t.x > next.org[0] - 1.2) spawn(next);
-    r.firm = r.on && !r.mud && !r.on.body && r.on.kind !== T.MAGMA && r.on.kind !== INK.CRUMBLE && r.on.kind !== INK.VENT && Math.hypot(ball().linvel().x, ball().linvel().z) < speed() * 1.2 ? r.firm + dt : 0; hud(dt);
+    r.firm = r.on && r.on.mid && !r.mud && !r.on.body && r.on.kind !== T.MAGMA && r.on.kind !== INK.CRUMBLE && r.on.kind !== INK.VENT && Math.hypot(ball().linvel().x, ball().linvel().z) < speed() * 1.2 ? r.firm + dt : 0; hud(dt);
   };
   const floorNear = t => { const p = part(); return p.out === undefined ? p.floor : Math.min(p.floor, p.out); };
   function hud(dt) { ready += dt; if (Math.floor(clock * 4) !== Math.floor((clock - dt) * 4)) screen.quest(me.info()); }
