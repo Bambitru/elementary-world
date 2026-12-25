@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STAGES, SANDBOX, stageById, groundOf } from '../../src/stages.js';
+import { STAGES, SANDBOX, T, stageById, groundOf } from '../../src/stages.js';
 import { WORLD } from '../../src/config.js';
 import { readFileSync } from 'node:fs';
 
@@ -41,5 +41,8 @@ test('каждый способ каждого этапа проходит ро�
 });
 test('с дорожки и площадки нельзя скатиться с острова', () => {
   for (const s of STAGES) { const g = groundOf(s), y = s.top ?? 4, seen = new Set(), q = [[11, 8]]; while (q.length) { const [x, z] = q.pop(), k = x + ',' + z; if (seen.has(k) || at(g, x, y, z)) continue; seen.add(k); assert.ok([1, 2, 3, 4, 5].some(d => at(g, x, y - d, z)), `${s.name}: обрыв у ${k}`); q.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]); } assert.ok(seen.size > 5 && seen.size < 60, `${s.name}: дорожка из ${seen.size} клеток`); }
+});
+test('вода, с которой этап начинается, не касается раскалённых камней: иначе вскипит без игрока', () => {
+  for (const s of STAGES) { const g = groundOf(s); for (const [[x0, y0, z0, x1, y1, z1], kind] of s.fills) { if (kind !== 'water') continue; for (let x = cell(x0) - 1; x <= Math.ceil(x1); x++) for (let y = cell(y0) - 1; y <= Math.ceil(y1); y++) for (let z = cell(z0) - 1; z <= Math.ceil(z1); z++) assert.notEqual(at(g, x, y, z), T.MAGMA, `${s.name}: раскалённый камень ${x},${y},${z} рядом с водой`); } }
 });
 test('в песочнице нет ни площадки, ни цен', () => { assert.equal(SANDBOX.pad, null); assert.deepEqual(SANDBOX.price, {}); assert.equal(SANDBOX.world, 'russia'); });

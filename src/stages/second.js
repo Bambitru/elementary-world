@@ -20,7 +20,7 @@ export const SECOND = [
     ball: BALL, pad: PAD, trap: null, cam: { yaw: -.30, pitch: .74, dist: 20.5, tx: 7.9, ty: 4.0, tz: 6.8 }, kick: KICK, pour: { y: 4, top: 6.7, r: .45, x: [7.5, 8.5], z: [2.5, 3.5] }, help: () => '',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.set(2, 10, 1, 3, 1, 2, T.STONE); g.set(2, 10, 2, 3, 1, 4, T.STONE); lane(g, T.STONE);
-      g.set(3, 6, 4, 4, 1, 4, T.STONE); g.set(6, 9, 4, 4, 1, 4, T.MAGMA); g.set(4, 5, 4, 4, 2, 3, 0); g.set(7, 8, 4, 4, 2, 3, 0); g.set(7, 8, 3, 3, 2, 3, T.MAGMA); // бассейн и раскалённые камни
+      g.set(3, 6, 4, 4, 1, 4, T.STONE); g.set(6, 9, 4, 4, 1, 4, T.MAGMA); g.set(4, 5, 4, 4, 2, 3, 0); g.set(7, 8, 4, 4, 2, 3, 0); g.set(7, 8, 3, 3, 2, 3, T.MAGMA); g.set(6, 6, 4, 4, 1, 4, T.STONE); // бассейн и раскалённые камни, между ними холодная стенка: иначе вода вскипит без игрока
       g.set(3, 9, 7, 8, 1, 4, T.GLASS); g.set(4, 8, 7, 7, 2, 3, 0); for (const x of [3, 9]) for (const z of [1, 4]) g.set(x, x, 4, 6, z, z, T.METAL); // стеклянный колпак на столбах
       g.tree(12, 3, 2, T.LEAF);
     },
