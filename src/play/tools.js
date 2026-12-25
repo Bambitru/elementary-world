@@ -47,10 +47,10 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     const o = camera.eye, d = camera.ray(input.x, input.y), at = t => ({ x: o[0] + d[0] * t, y: o[1] + d[1] * t, z: o[2] + d[2] * t }), hit = bodies.ray(o, d), ht = hit ? hit.t : 1e9;
     const pick = matter.pick, pt = pick ? dot(pick.map((v, i) => v / S - o[i]), d) : 1e9, near = Math.min(ht, pt), body = hit && hit.body && ht < pt + .45 ? hit.body : null; cursor = near < 1e8 ? at(near) : null;
     if (hold) carry(o, d, at, dt, now); if (game.stage.pad && game.won) { drop(); kick = null; game.aiming = false; input.used(); return; } // шар на площадке: лишнего не тратим
-    if (input.start) { const b = bodies.ball.rb.translation(), r = [b.x - o[0], b.y - o[1], b.z - o[2]], t = dot(r, d), miss = Math.hypot(r[0] - d[0] * t, r[1] - d[1] * t, r[2] - d[2] * t); kick = miss < (input.touch ? 1.15 : .85) && t < near + 1.6 ? { dir: [0, 0], pull: 0 } : null; }
+    if (input.start && !game.quest.on) { const b = bodies.ball.rb.translation(), r = [b.x - o[0], b.y - o[1], b.z - o[2]], t = dot(r, d), miss = Math.hypot(r[0] - d[0] * t, r[1] - d[1] * t, r[2] - d[2] * t); kick = miss < (input.touch ? 1.15 : .85) && t < near + 1.6 ? { dir: [0, 0], pull: 0 } : null; }
     game.aiming = !!kick; if (kick) { aimKick(o, d, at); input.used(); return; }
 
-    const id = me.id, hp = hit ? at(ht) : null; if (input.down && cursor && (POUR[id] || id === 'fire' || id === 'cold' || id === 'hammer' || id === 'hand' && !hold)) game.travel.act(cursor); // окно физики едет к месту работы
+    const id = me.id, hp = hit ? at(ht) : null; me.far = false; if (game.quest.on) { if (!game.quest.may(id, cursor, dt, input.down)) { me.far = true; input.used(); return; } if (input.down && hit && hit.block && ht < pt + .3) game.quest.scorch(id, hit, dt); } if (input.down && cursor && (POUR[id] || id === 'fire' || id === 'cold' || id === 'hammer' || id === 'hand' && !hold)) game.travel.act(cursor); // окно физики едет к месту работы
     if (id === 'hand') {
       if (input.start && body && !body.fixed) { if (!body.isBall) game.pay('hand', 1); bodies.free(body); hold = { o: body, h: body.K.stand ? .5 : 1.1, y: hp.y + 1, at: null, p: hp, since: now }; bodies.held = body; body.rb.setAngularDamping(6); }
       if (input.down && !hold && !body) { // рука гребёт вещество
@@ -67,7 +67,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
       if (id === 'fire' && cursor) for (let i = 0; i < 2; i++) matter.add((cursor.x + jitter(.5)) * S, (cursor.y + .2 + jitter(.2)) * S, (cursor.z + jitter(.5)) * S, M.smoke, 0, 3 * S, 0, 1050);
     }
     if (POUR[id]) pour(id, o, d, at, hp, dt);
-    if (PLACE[id] && input.start && hp) { const n = hit.normal; game.travel.act(hp); if (!bodies.make(PLACE[id], hp.x + n.x * .55, hp.y + n.y * .55 + .05, hp.z + n.z * .55)) screen.hint('Больше 48 предметов не помещается', 2500); }
+    if (PLACE[id] && input.start && hp) { const n = hit.normal; game.travel.act(hp); const made = bodies.make(PLACE[id], hp.x + n.x * .55, hp.y + n.y * .55 + .05, hp.z + n.z * .55); if (!made) screen.hint('Больше 48 предметов не помещается', 2500); else if (game.quest.on) game.quest.placed(made); }
     input.used();
   };
   function pour(id, o, d, at, hp, dt) { // широкая спокойная струя с высоты 2,5 блока
@@ -89,7 +89,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
       for (let i = 0; i < n; i++) { const s = .85 + i / n * (kick.pull - .25); put(t.x + dx * s, t.y + .1, t.z + dz * s, .038 + .034 * c * (i + 1) / n, col); } const w = .062 + .03 * c; put(t.x + dx * end, t.y + .1, t.z + dz * end, w, col); for (const k of [1, 2]) for (const e of [1, -1]) put(t.x + dx * (end - .17 * k) - dz * e * .17 * k, t.y + .1, t.z + dz * (end - .17 * k) + dx * e * .17 * k, w, col);
     }
     else if (game.stage.n === 1 && !game.kicks && !game.save.best[game.stage.id]) { const t = bodies.ball.rb.translation(), f = now / 900 % 1; for (let i = 0; i < 6; i++) { const s = (i + f) / 6; put(t.x + 1 + s * 2.4, t.y, t.z, .034 + .034 * s, [1, .84, .18, Math.sin(s * Math.PI) * .95]); } }
-    else if (cursor && input.over && !kick) { const c = RING[me.id] || PALE, { r, u, f } = camera; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, p = [cursor.x, cursor.y, cursor.z].map((v, k) => v + (r[k] * Math.cos(a) + u[k] * Math.sin(a)) * .28 - f[k] * .15); put(...p, .036, c); } }
+    else if (cursor && input.over && !kick) { const c = me.far ? [1, .25, .2, .55] : RING[me.id] || PALE, { r, u, f } = camera; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, p = [cursor.x, cursor.y, cursor.z].map((v, k) => v + (r[k] * Math.cos(a) + u[k] * Math.sin(a)) * .28 - f[k] * .15); put(...p, .036, c); } }
     return out;
   };
   me.holding = () => hold ? hold.o : null; me.kicking = () => !!kick;

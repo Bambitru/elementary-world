@@ -6,8 +6,9 @@
 import { FIRST } from './stages/first.js';
 import { SECOND } from './stages/second.js';
 import { SANDBOX } from './stages/sandbox.js';
+import { MAZE } from './stages/maze.js';
 
-export { SANDBOX };
+export { MAZE, SANDBOX };
 export { T, groundOf } from './stages/blocks.js';
 export const STAGES = [...FIRST, ...SECOND];
-export const stageById = id => id === SANDBOX.id ? SANDBOX : STAGES.find(s => s.id === id) || STAGES[0];
+export const stageById = id => id === SANDBOX.id ? SANDBOX : id === MAZE.id ? MAZE : STAGES.find(s => s.id === id) || STAGES[0];

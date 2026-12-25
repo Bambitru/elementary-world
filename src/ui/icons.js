@@ -19,6 +19,14 @@ const ART = {
   star: ['.....yy.....', '.....yy.....', '....yyyy....', 'yyyyyyyyyyyy', '.yyyyyyyyyy.', '..yyyyyyyy..', '..yyyyyyyy..', '..yyyyyyyy..', '.yyyy..yyyy.', '.yyy....yyy.', '.yy......yy.', '............'],
   back: ['............', '............', '.....w....w.', '....ww...ww.', '...www..www.', '..wwww.wwww.', '..wwww.wwww.', '...www..www.', '....ww...ww.', '.....w....w.', '............', '............']
 };
+const KEY = c => ['............', '...kkkk.....', '..kccccck...', '..kckkcck...', '..kck.kck...', '..kckkcck...', '..kccccck...', '...kcck.....', '...kcckk....', '...kccck....', '...kcckk....', '...kccck....'].map(r => r.replace(/c/g, c));
+Object.assign(PAL, { 1: '#d0884a', 2: '#ffc63a', 3: '#2fce82', 4: '#4b8bff', 5: '#f0466a', 6: '#b98cff' });
+Object.assign(ART, {
+  bronze: KEY('1'), gold: KEY('2'), emerald: KEY('3'), sapphire: KEY('4'), ruby: KEY('5'), gem: ['............', '.....66.....', '....6ww6....', '...6w666....', '..6w66666...', '.66w666666..', '.666666666..', '..6666666...', '...66666....', '....666.....', '.....6......', '............'],
+  speed: ['............', '............', 'y...y...y...', 'yy..yy..yy..', '.yy..yy..yy.', '..yy..yy..yy', '..yy..yy..yy', '.yy..yy..yy.', 'yy..yy..yy..', 'y...y...y...', '............', '............'], jump: ['.....33.....', '....3333....', '...333333...', '..33333333..', '....3333....', '....3333....', '....3333....', '............', '...wwwwww...', '..w......w..', '...wwwwww...', '............'],
+  spikes: ['.....i......', '.i...i...i..', '..i.iii.i...', '...iiiii....', '..iiiiiii...', 'iiiiiiiiiii.', '..iiiiiii...', '...iiiii....', '..i.iii.i...', '.i...i...i..', '.....i......', '............'], dash: ['............', '......rr....', '.......rrr..', 'oooooo.rrrr.', '.......rrrrr', 'ooooooooorrr', '.......rrrrr', 'oooooo.rrrr.', '.......rrr..', '......rr....', '............', '............'],
+  hover: ['............', '....wwww....', '...wwwwww...', '...wwwwww...', '...wwwwww...', '....wwww....', '............', '....c..c....', '...c.cc.c...', '....c..c....', '..c..cc..c..', '.....cc.....']
+});
 export function drawIcon(canvas, id) {
   canvas.width = canvas.height = 12; const x = canvas.getContext('2d');
   ART[id].forEach((row, j) => [...row].forEach((c, i) => { if (PAL[c]) { x.fillStyle = PAL[c]; x.fillRect(i, j, 1, 1); } }));

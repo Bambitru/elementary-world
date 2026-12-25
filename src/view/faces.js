@@ -5,7 +5,8 @@ import { P as INK } from '../world/paint.js';
 import { TILES } from './rich/tiles.js';
 
 export const CHUNK = 16;
-export const FACE_BUF = [{ arrayStride: 12, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'uint32' }, { shaderLocation: 1, offset: 4, format: 'uint32' }, { shaderLocation: 2, offset: 8, format: 'uint32' }] }];
+export const FACE_BUF = [{ arrayStride: 12, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'uint32' }, { shaderLocation: 1, offset: 4, format: 'uint32' }, { shaderLocation: 2, offset: 8, format: 'uint32' }] },
+  { arrayStride: 0, stepMode: 'instance', attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x4' }] }]; // второй буфер один на кусок: сколько секунд он уже падает, где его западный край и низ
 const dice = (x, y, z, f) => { let h = Math.imul(x * 73856093 ^ y * 19349663 ^ z * 83492791 ^ f * 7129, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); return (h ^ h >>> 16) >>> 0; };
 function tileName(kind, axis, y, covered) {
   const top = axis === 1;
@@ -30,10 +31,10 @@ export function sunHeights({ map, size: [W, H, D] }, sun) {
   for (let i = 1; i < M; i++) { const m = dir > 0 ? M - 1 - i : i, q = m + dir; for (let n = 0; n < N; n++) { const p = n + side, k = Math.floor(p), f = p - k, v = j => { if (j < 0 || j >= N) return 0; const e = id(q, j); return Math.max(high[e], out[e]); }; out[id(m, n)] = v(k) * (1 - f) + v(k + 1) * f - drop; } }
   return { high, low: out };
 }
-export function facesOf({ map, size: [W, H, D] }, [x0, x1, z0, z1] = [0, W, 0, D], shade = null) {
+export function facesOf({ map, size: [W, H, D] }, [x0, x1, z0, z1] = [0, W, 0, D], shade = null, all = false) { // all: у каждого блока все шесть сторон, кусок сейчас рассыплется
   const lit = (x, y, z, f) => { if (!shade) return 15; if (f === 3) return 0; const u = x + N[f][0], v = z + N[f][2]; if (u < 0 || v < 0 || u >= W || v >= D) return 15; const e = u + W * v; if (shade.high[e] > y + 1.01) return 0; return Math.round(15 * Math.max(0, Math.min(1, (y + (f === 2 ? 1 : .5) - shade.low[e]) / 1.4 + .5))); };
   const clear = new Uint8Array(256); clear[0] = clear[T.GLASS] = 1; clear[INK.WATER] = 2; // 1 не рисуем, 2 рисуем, но сквозь неё видно соседей
-  const X = W, Y = W * H, solid = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D && !clear[map[x + X * y + Y * z]]; let out = new Uint32Array(6000), n = 0, lo = H, hi = 0;
+  const X = W, Y = W * H, solid = (x, y, z) => !all && x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D && !clear[map[x + X * y + Y * z]]; let out = new Uint32Array(6000), n = 0, lo = H, hi = 0;
   for (let z = z0; z < z1; z++) for (let y = 0; y < H; y++) for (let x = x0, i = x0 + X * y + Y * z; x < x1; x++, i++) {
     const kind = map[i], lake = kind === INK.WATER; if (clear[kind] === 1) continue;
     for (let f = 0; f < 6; f++) {
@@ -50,6 +51,10 @@ export function facesOf({ map, size: [W, H, D] }, [x0, x1, z0, z1] = [0, W, 0, D
 }
 
 export const faceWGSL = `const LAKE=${INK.WATER}u;
+fn tumble(p:vec3f,a:u32,fall:vec4f)->vec3f{ // пройденный кусок рассыпается: каждый блок падает в свой черёд, с запада на восток, и тает
+  if(fall.x<=0.0){return p;} let q=vec3f(f32(a&511u),f32((a>>9u)&127u),f32((a>>16u)&511u)); let h=fract(sin(dot(q,vec3f(12.9898,78.233,37.719)))*43758.5453); let d=max(0.0,fall.x-h*0.8-(q.x-fall.y)*0.055-max(0.0,q.y-fall.z)*0.05);
+  return q+0.5+(p-q-0.5)*max(0.0,1.0-d*0.42)+vec3f(h-0.5,0.0,fract(h*7.0)-0.5)*d*2.0-vec3f(0.0,10.0*d*d,0.0);
+}
 fn sink(p:vec3f,a:u32,kind:u32)->vec3f{ return select(p,p-vec3f(0.0,0.14,0.0),kind==LAKE&&p.y>f32((a>>9u)&127u)+0.5); } // вода чуть ниже берегов
 fn facePos(vi:u32,a:u32,uv:ptr<function,vec2f>,n:ptr<function,vec3f>)->vec3f{ // угол грани в блоках
   let k=vi%6u; let c=vec2f(f32(k==1u||k==4u||k==5u),f32(k==2u||k==3u||k==5u)); let f=(a>>25u)&7u; let ax=f>>1u; var p=vec3f(f32(a&511u),f32((a>>9u)&127u),f32((a>>16u)&511u)); *uv=c;
@@ -59,11 +64,13 @@ fn facePos(vi:u32,a:u32,uv:ptr<function,vec2f>,n:ptr<function,vec3f>)->vec3f{ //
 
 // Земля на видеокарте: куски со своими буферами. ask(кусок) говорит, виден ли он
 export function createFaces(dev, buffer) {
-  let chunks = [], land = null, sun = null, shade = null; const U = GPUBufferUsage, me = { get count() { return chunks.reduce((a, c) => a + c.count, 0); } };
-  const span = k => [k * CHUNK, Math.min((k + 1) * CHUNK, 1e9)], build = c => { const f = facesOf(land, c.area, shade); c.count = f.count; c.box = f.box; c.runs = f.runs; if (!c.buf || c.buf.size < f.data.byteLength) { if (c.buf) c.buf.destroy(); c.buf = buffer(Math.max(48, Math.ceil(f.data.byteLength * (land.big ? 1.15 : 1))), U.VERTEX | U.COPY_DST); } if (f.count) dev.queue.writeBuffer(c.buf, 0, f.data); };
-  me.set = (l, to) => { if (l === land && me.count) return; for (const c of chunks) c.buf.destroy(); land = l; sun = to; shade = land.big && sun ? sunHeights(land, sun) : null; chunks = []; const [W, , D] = l.size; for (let z = 0; z < D; z += CHUNK) for (let x = 0; x < W; x += CHUNK) { const c = { area: [x, Math.min(W, x + CHUNK), z, Math.min(D, z + CHUNK)], buf: null, count: 0 }; build(c); chunks.push(c); } };
+  let chunks = [], land = null, sun = null, shade = null; const U = GPUBufferUsage, still = buffer(16, U.VERTEX | U.COPY_DST), me = { get count() { return chunks.reduce((a, c) => a + c.count, 0); } };
+  const span = k => [k * CHUNK, Math.min((k + 1) * CHUNK, 1e9)], build = (c, all) => { if (c.fall && !all) return; const f = facesOf(land, c.area, shade, all); c.count = f.count; c.box = f.box; c.runs = f.runs; if (!c.buf || c.buf.size < f.data.byteLength) { if (c.buf) c.buf.destroy(); c.buf = buffer(Math.max(48, Math.ceil(f.data.byteLength * (land.big ? 1.15 : 1))), U.VERTEX | U.COPY_DST); } if (f.count) dev.queue.writeBuffer(c.buf, 0, f.data); };
+  me.set = (l, to) => { if (l === land && me.count) return; for (const c of chunks) { c.buf.destroy(); if (c.fall) c.fall.buf.destroy(); } land = l; sun = to; shade = land.big && sun ? sunHeights(land, sun) : null; chunks = []; const [W, , D] = l.size; for (let z = 0; z < D; z += CHUNK) for (let x = 0; x < W; x += CHUNK) { const c = { area: [x, Math.min(W, x + CHUNK), z, Math.min(D, z + CHUNK)], buf: null, count: 0 }; build(c); chunks.push(c); } };
   me.touch = (x, z) => { if (shade) { const [W, H] = land.size; let y = H - 1; while (y >= 0 && !land.map[x + W * (y + H * z)]) y--; shade.high[x + W * z] = y + 1; } for (const c of chunks) if (x >= c.area[0] - 1 && x <= c.area[1] && z >= c.area[2] - 1 && z <= c.area[3]) c.stale = true; }; me.refresh = () => { for (const c of chunks) if (c.stale) { c.stale = false; build(c); } }; // после раскопок
-  me.draw = (r, ask, eye) => { for (const c of chunks) if (c.count && (!ask || ask(c.box))) { r.setVertexBuffer(0, c.buf); if (eye) for (const [a, n] of facing(c, eye)) r.draw(6, n, 0, a); else r.draw(6, c.count); } }; // eye: глаз в блоках, для тени от солнца его нет
+  me.tumble = (x, z) => { const c = chunks.find(q => q.area[0] === x && q.area[2] === z); if (!c || c.fall) return; build(c, true); let low = 1e9; for (let y = 0; y < land.size[1] && low > 1e8; y++) for (let a = x; a < x + CHUNK && low > 1e8; a++) for (let b = z; b < z + CHUNK; b++) if (land.map[a + land.size[0] * (y + land.size[1] * b)]) { low = y; break; } c.fall = { t: 0, low, buf: buffer(16, U.VERTEX | U.COPY_DST) }; c.box = [c.box[0], -80, c.box[2], c.box[3], c.box[4], c.box[5]]; };
+  me.step = dt => { for (const c of chunks) { const f = c.fall; if (!f) continue; if (!f.t) { for (const n of chunks) if (n !== c && !n.fall && n.area[1] >= c.area[0] && n.area[0] <= c.area[1] && n.area[3] >= c.area[2] && n.area[2] <= c.area[3]) build(n); } f.t += dt; if (f.t > 4.4) { f.buf.destroy(); c.fall = null; build(c); } else dev.queue.writeBuffer(f.buf, 0, new Float32Array([f.t, c.area[0], f.low, 0])); } }; // соседям открываются бока, упавшее исчезает
+  me.draw = (r, ask, eye) => { for (const c of chunks) if (c.count && (!ask || ask(c.box))) { r.setVertexBuffer(0, c.buf); r.setVertexBuffer(1, c.fall ? c.fall.buf : still); if (eye && !c.fall) for (const [a, n] of facing(c, eye)) r.draw(6, n, 0, a); else r.draw(6, c.count); } }; // eye: глаз в блоках, для тени от солнца его нет
   return me;
 }
 // Виден ли ящик из блоков через матрицу вида (матрица в клетках окна, org начало окна в блоках)

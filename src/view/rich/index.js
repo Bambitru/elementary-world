@@ -77,16 +77,19 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects, faces }) {
     for (const [k, [format, scale]] of Object.entries(TARGETS)) T[k] = make(format, scale); T.depth = make(DEPTH, 1, { sampleCount: MS }); T.wd = make(DEPTH, 1); if (MS > 1) T.color = make(HDR, 1, { sampleCount: MS, usage: TU.RENDER_ATTACHMENT }); else delete T.color; T.glow = make(HDR, .5, { mipLevelCount: STEPS });
   };
   me.setGround = (land, stage) => {
-    big = !!land.big; tall = land.size[1]; const q = land.map.includes(LAND.GLASS) ? paneMesh(land.map, land.size) : { data: new Float32Array(4), count: 0 }; if (panes) panes.destroy(); panes = B(Math.max(16, q.data.byteLength), U.VERTEX | U.COPY_DST); if (q.count) dev.queue.writeBuffer(panes, 0, q.data); paneN = q.count; if (items) items.destroy(); const make = n => B(n, U.STORAGE | U.COPY_DST);
+    big = !!land.big; tall = land.size[1]; ground = land; paneOf(land); goal = null; if (items) items.destroy(); const make = n => B(n, U.STORAGE | U.COPY_DST);
     if (big) { meadow = createMeadow({ stage, land, rich: weak ? .35 : .8, make, write: (b, a, off) => dev.queue.writeBuffer(b, off, a) }); items = meadow.buffer; plants = meadow.groups; }
     else { meadow = null; const d = decorOf(stage, land, weak ? .55 : 1); items = make(Math.max(64, d.data.byteLength)); dev.queue.writeBuffer(items, 0, d.data); plants = [{ first: 0, still: d.still, blades: d.blades }]; }
-    light = lightOf(stage); pad = stage.pad || [0, 0, 0, 0]; top = stage.top ?? 4; V.set(sunMatrix(light.sun, cfg), 16); age++;
+    light = lightOf(stage); pad = stage.pad || (stage.world === 'maze' ? [-1, 0, 0, 0] : [0, 0, 0, 0]); top = stage.top ?? 4; V.set(sunMatrix(light.sun, cfg), 16); age++;
   };
-  me.setLight = name => { light = LIGHTS[name] || light; };
+  let from = null, goal = null, turnT = 1; const blend = (a, b, k) => Object.fromEntries(Object.keys(b).map(q => [q, Array.isArray(b[q]) ? b[q].map((v, i) => a[q][i] + (v - a[q][i]) * k) : (a[q] || 0) + ((b[q] || 0) - (a[q] || 0)) * k])); // свет меняется плавно
+  me.setLight = (name, now) => { const l = LIGHTS[name]; if (!l) return; if (now || !light) { light = l; goal = null; } else { from = light; goal = l; turnT = 0; } };
+  const paneOf = land => { const q = land.map.includes(LAND.GLASS) ? paneMesh(land.map, land.size) : { data: new Float32Array(4), count: 0 }; if (panes) panes.destroy(); panes = B(Math.max(16, q.data.byteLength), U.VERTEX | U.COPY_DST); if (q.count) dev.queue.writeBuffer(panes, 0, q.data); paneN = q.count; }; let ground = null; me.glass = () => paneOf(ground);
   me.dug = list => { if (meadow) for (const [x, , z] of list) meadow.touch(x, z); };
 
   // ---------- кадр ----------
   me.paint = (en, out, view, stamp) => {
+    if (goal) { turnT = Math.min(1, turnT + (view.seconds || 0) / 2.5); light = turnT >= 1 ? goal : blend(from, goal, turnT * turnT * (3 - 2 * turnT)); if (turnT >= 1) goal = null; }
     const { cam, time, mix, bodies, org = [0, 0, 0] } = view, L = light, { near, far } = cam, t = time % 4096, at = cam.target; let soft = .16 * S / 4; tape += ((view.back ? 1 : 0) - tape) * (1 - Math.exp(-(view.seconds || 0) / .1));
     lush = !big || at.dist < 75; // с высоты травинок не видно
     if (big) { if (lush) meadow.around(at.tx, at.tz, view.seconds > .25 || !plants.some(Boolean) ? 25 : 1); const R = shadeReach(at.dist); V.set(sunMatrix(L.sun, cfg, { x: at.tx, y: at.ty, z: at.tz, R, H: tall, org, dots: cfg.shadow }), 16); soft = Math.max(soft, 2.6 * R * S / cfg.shadow); }

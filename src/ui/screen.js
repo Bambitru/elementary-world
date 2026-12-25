@@ -1,6 +1,7 @@
 // Всё, что поверх острова: счёт, меню, инструменты, подсказки, экран победы. Правил игры здесь нет
 import { drawIcon } from './icons.js';
-import { STAGES, SANDBOX } from '../stages.js';
+import { MAZE, STAGES, SANDBOX } from '../stages.js';
+import { KEYS } from '../maze/lands.js';
 import { KICK, START, STAR2, STAR3, WAYS_TOTAL, isOpen, openTools, rating, stars, waysFound } from '../score.js';
 
 export const TOOLS = { // название, подсказка, за что платят
@@ -43,8 +44,8 @@ export function createScreen() {
       b.setAttribute('aria-label', `Этап ${s.n}, ${s.name}, ${open ? 'звёзд ' + n : 'ещё закрыт'}`); b.append(big, small); b.onclick = () => onPick(s.id); box.append(b);
     }
     const free = stage === SANDBOX, tools = openTools(save); $('sandbox').disabled = !tools.length; $('sandbox').textContent = tools.length ? 'Песочница' : 'Песочница после 1 этапа'; $('sandbox').setAttribute('aria-pressed', free); $('openAll').setAttribute('aria-pressed', save.all);
-    $('rating').textContent = `Рейтинг ${num(rating(save))} из ${num(STAGES.length * START)}\nНайдено способов: ${waysFound(save)} из ${WAYS_TOTAL}`; $('score').hidden = free;
-    const w = $('ways'), got = save.ways[stage.id] || []; w.textContent = ''; if (!free) for (const t of stage.tools) { const c = icon(t, got.includes(t) ? 'got' : ''); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Способ ${BY[t]}: ${got.includes(t) ? 'найден' : 'не найден'}`); w.append(c); }
+    $('rating').textContent = `Рейтинг ${num(rating(save))} из ${num((STAGES.length + 1) * START)}\nНайдено способов: ${waysFound(save)} из ${WAYS_TOTAL}`; $('score').hidden = free || stage === MAZE; $('maze').setAttribute('aria-pressed', stage === MAZE); const run = save.maze && save.maze.run, top = save.maze && save.maze.best; $('maze').textContent = 'Лабиринт' + (run && run.part ? ': продолжить' : top ? ` ${'★'.repeat(stars(top.points))}` : '');
+    const w = $('ways'), got = save.ways[stage.id] || []; w.textContent = ''; if (!free && stage !== MAZE) for (const t of stage.tools) { const c = icon(t, got.includes(t) ? 'got' : ''); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Способ ${BY[t]}: ${got.includes(t) ? 'найден' : 'не найден'}`); w.append(c); }
   };
 
   me.won = (r, { stage, spent, kicks }) => { // r: итог из правил счёта
@@ -54,11 +55,26 @@ export function createScreen() {
     const all = stage.tools.length, got = (r.save.ways[stage.id] || []).length, text = [r.way ? `Пройдено ${BY[r.way]}.` : 'Пройдено без инструментов!', got < all ? `Найдено способов: ${got} из ${all}.` : 'Все способы найдены.'];
     if (r.stars < 3) text.push(`До ${starsText(r.stars)} звёзд не хватило ${num((r.stars === 2 ? STAR3 : STAR2) - r.points)}.`); text.push(`Рейтинг за все этапы: ${num(rating(r.save))}.`);
     $('gift').hidden = !r.rewards.length; $('gift').textContent = r.rewards.length ? 'В песочнице появилось: ' + r.rewards.map(t => TOOLS[t][0].toLowerCase()).join(', ') + '.' : '';
-    $('wonText').textContent = text.join(' '); $('next').textContent = stage.n < STAGES.length ? 'Дальше' : 'В песочницу'; $('won').hidden = false; $('next').focus({ preventScroll: true });
+    $('wonText').textContent = text.join(' '); $('next').textContent = stage.n < STAGES.length ? 'Дальше' : 'В лабиринт'; $('won').hidden = false; $('next').focus({ preventScroll: true });
   };
   me.place = p => me.hint(p.full + '. ' + p.note, 7000);
   me.closeWon = () => { $('won').hidden = true; }; me.isWon = () => !$('won').hidden;
-  me.world = on => { $('places').hidden = !on; $('howFly').hidden = !on; $('how').hidden = on; $('time').hidden = !on; $('return').textContent = on ? 'Шар сюда' : 'Вернуть шар'; };
+  me.world = (on, maze = false) => { $('places').hidden = !on; $('howFly').hidden = !on; $('how').hidden = on || maze; $('howRoll').hidden = !maze; $('time').hidden = !on; $('return').textContent = on ? 'Шар сюда' : 'Вернуть шар'; $('return').hidden = maze; $('quest').hidden = !maze; $('news').hidden = true; $('oops').hidden = true; $('won').classList.remove('maze'); document.body.classList.toggle('maze', maze); };
+  // ---------- лабиринт ----------
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let bagShown = '', newsUntil = 0;
+  me.land = name => { $('landName').textContent = name; };
+  me.quest = q => { // дорога, сумка, запас элементов
+    $('roadBar').firstChild.style.width = Math.round(q.part / (q.parts - 1) * 100) + '%'; $('roadText').textContent = `${clock(q.time)}, откатов ${q.backs}, кристаллов ${q.gems} из ${q.all}`; $('landName').textContent = q.land;
+    const skills = Object.entries(q.skills).filter(([, n]) => n > 0), key = q.keys.join() + skills.join(); if (key !== bagShown) { bagShown = key; const box = $('bag'); box.textContent = ''; for (const k of KEYS) box.append(icon(k, q.keys.includes(k) ? '' : 'none')); for (const [k, n] of skills) { const c = icon(k), w = document.createElement('span'); w.append(c); if (n > 1) { const b = document.createElement('i'); b.textContent = n; w.append(b); } box.append(w); } $('howMore').innerHTML = (q.skills.jump ? 'Пробел: прыжок' + (q.skills.hover ? ', держать: лететь' : '') + '<br>' : '') + (q.skills.dash ? 'Shift: рывок<br>' : ''); }
+    for (const b of $('bar').children) { const v = q.charge[b.dataset.tool]; if (v !== undefined) b.style.setProperty('--left', Math.round(v * 100) + '%'); } if (newsUntil && performance.now() > newsUntil) { newsUntil = 0; $('news').hidden = true; }
+  };
+  me.news = (id, { name, kind }, about) => { drawIcon($('news').firstElementChild, id); $('newsName').textContent = (kind === 'element' ? 'Новый элемент: ' : kind === 'skill' ? 'Новое умение: ' : '') + name; $('newsText').textContent = about; $('news').hidden = false; newsUntil = performance.now() + 6500; };
+  me.oops = why => { $('oops').hidden = !why; $('oopsText').textContent = why; };
+  me.mazeWon = (r, was, save) => {
+    const n = stars(r.points); [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i < n ? 'got' : ''; }); const row = (a, b) => { const d = document.createElement('div'), x = document.createElement('span'), y = document.createElement('b'); x.textContent = a; y.textContent = b; d.append(x, y); return d; };
+    $('sum').replaceChildren(row('Время', clock(r.time)), row('Откатов времени', r.backs), row('Кристаллы', `${r.gems} из ${r.all}`), row('Очки', num(r.points)), row(was && r.points > was.points ? 'Новый рекорд, было' : 'Рекорд', num(was ? r.points > was.points ? was.points : was.points : r.points))); $('gift').hidden = true;
+    $('wonText').textContent = `Лабиринт пройден! Каждый откат отнимает полтора процента, кристаллы дают до трети очков. Рейтинг за все этапы: ${num(rating(save))}.`; $('next').textContent = 'В песочницу'; $('won').hidden = false; $('next').focus({ preventScroll: true });
+  };
   me.time = name => { $('time').textContent = 'Время суток: ' + name; };
   me.wait = text => { $('load').lastElementChild.textContent = text; $('load').hidden = false; };
   me.panel = open => { const v = open ?? $('panel').hidden; $('panel').hidden = !v; $('more').setAttribute('aria-expanded', v); };

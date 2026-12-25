@@ -12,8 +12,8 @@ const corner = `fn corner(vi:u32,to:vec3f,n:ptr<function,vec3f>,q:ptr<function,v
 
 export const LAND = (c, shade) => base(c) + at(shade) + faceWGSL + (shade ? '' : skyFn + lightFn(c)) + `
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:vec2f, @location(2) @interpolate(flat) a:u32, @location(3) @interpolate(flat) b:u32, @location(4) @interpolate(flat) f:u32 }
-@vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:u32,@location(1) b:u32,@location(2) kind:u32)->VO{
-  var o:VO; var uv:vec2f; var n:vec3f; o.w=(sink(facePos(vi,a,&uv,&n),a,kind)-V.org.xyz)*S; o.p=proj(o.w); o.a=b; o.b=kind; o.f=a>>25u; o.uv=uv; return o;
+@vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:u32,@location(1) b:u32,@location(2) kind:u32,@location(3) fall:vec4f)->VO{
+  var o:VO; var uv:vec2f; var n:vec3f; o.w=(tumble(sink(facePos(vi,a,&uv,&n),a,kind),a,fall)-V.org.xyz)*S; o.p=proj(o.w); o.a=b; o.b=kind; o.f=a>>25u; o.uv=uv; return o;
 }` + (shade ? '' : `
 fn lake(w:vec3f,q:vec3f,sh:f32,shore:f32)->vec3f{ // озёра и реки: небо в воде, рябь, блики и пена у берега
   let t=V.eye.w; let a=noise4(q.xz*0.043+t*vec2f(0.011,0.007)); let b=noise4(q.xz*0.107-t*vec2f(0.013,0.018)); let v=normalize(V.eye.xyz-w); let d=length(V.eye.xyz-w)/S; let calm=1.0/(1.0+d*0.012);
@@ -21,9 +21,11 @@ fn lake(w:vec3f,q:vec3f,sh:f32,shore:f32)->vec3f{ // озёра и реки: н�
   let deep=mix(vec3f(0.006,0.105,0.170),vec3f(0.012,0.200,0.235),a.b)*(V.sunC.rgb*(0.20+0.30*sh)+V.zen.rgb*0.42); let foam=(1.0-smoothstep(0.55,0.98,shore))*smoothstep(0.42,0.62,b.b+0.10*sin(t*0.9+a.r*9.0));
   return mix(deep,sky(normalize(R))*(0.45+0.55*sh),F*0.95)+V.sunC.rgb*sh*(pow(nh,240.0)*2.6+pow(nh,40.0)*0.10)+vec3f(0.80,0.92,0.96)*foam*(V.sunC.rgb*sh*0.26+V.zen.rgb*0.30);
 }
+fn veil(w:vec3f,px:vec2f)->bool{ // стены между глазом и шаром тают точками
+  if(V.pad.x>-0.5||w.y<V.ball.y-0.42*S){return false;} let v=V.ball.xyz-V.eye.xyz; let t=dot(w-V.eye.xyz,v)/dot(v,v); if(t<0.0||t>0.95){return false;} let d=length(w-V.eye.xyz-v*t)/S; return dots(px)>smoothstep(1.0,2.1,d)*0.86+0.14; }
 fn fat(t:vec2f,w:vec2f)->vec2f{ let s=floor(t+0.5); return (s+clamp((t-s)/w,vec2f(-0.5),vec2f(0.5)))/16.0; } // резкие, но гладкие края пикселей
 @fragment fn fs(i:VO)->@location(0) vec4f{
-  let t=i.uv*16.0; let fw=max(fwidth(t),vec2f(0.0001)); let lv=clamp(log2(max(fw.x,fw.y)),0.0,4.0); let uv=fat(t,fw); let layer=i.a&255u; let face=i.f&7u; let sunny=f32(i.f>>3u)/15.0;
+  let t=i.uv*16.0; let fw=max(fwidth(t),vec2f(0.0001)); if(veil(i.w,i.p.xy)){ discard; } let lv=clamp(log2(max(fw.x,fw.y)),0.0,4.0); let uv=fat(t,fw); let layer=i.a&255u; let face=i.f&7u; let sunny=f32(i.f>>3u)/15.0;
   var n=vec3f(0.0); n[face>>1u]=select(1.0,-1.0,(face&1u)==1u); var X=vec3f(1.0,0.0,0.0); var Y=vec3f(0.0,1.0,0.0); if(face<2u){X=vec3f(0.0,0.0,1.0);} else if(face<4u){Y=vec3f(0.0,0.0,1.0);}
   let C=textureSampleLevel(tiles,smp,uv,layer,lv); let D=textureSampleLevel(tileN,smp,uv,layer,lv); let near=1.0-smoothstep(1.5,3.0,lv);
   let e=vec4f(i.uv.x,1.0-i.uv.x,i.uv.y,1.0-i.uv.y); let on=vec4f(f32((i.a>>8u)&1u),f32((i.a>>9u)&1u),f32((i.a>>10u)&1u),f32((i.a>>11u)&1u)); let bev=on*(1.0-smoothstep(vec4f(0.02),vec4f(0.085),e)); // скруглённые рёбра

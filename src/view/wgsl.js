@@ -67,10 +67,12 @@ export const PICK = c => common(c) + `
 }`;
 
 const rcommon = c => common(c) + `
-struct Cam { vp:mat4x4f, eye:vec4f, sun:vec4f, view:vec4f, axes:mat4x4f, org:vec4f, amb:vec4f, day:vec4f, hor:vec4f, zen:vec4f } // amb, day: оттенок неба и солнца; hor, zen: небо у горизонта и вверху; hor.w: ночь, zen.w: небо своё, а не дневное
+struct Cam { vp:mat4x4f, eye:vec4f, sun:vec4f, view:vec4f, axes:mat4x4f, org:vec4f, amb:vec4f, day:vec4f, hor:vec4f, zen:vec4f, cut:vec4f } // amb, day: оттенок неба и солнца; hor, zen: небо у горизонта и вверху; hor.w: ночь, zen.w: небо своё, а не дневное
 fn litOr(tex:texture_3d<f32>,sm:sampler,p:vec3f,sun:f32)->vec4f{ // за окном физики в большой стране вещества нет, там светит sun
   let D=vec3f(f32(NX),f32(NY),f32(NZ)); let a=min(p,D-p); let k=clamp((min(a.x,min(a.y,a.z))-0.6)/(1.6*S),0.0,1.0); if(C.view.y>0.5&&k<=0.0){ return vec4f(sun,0.0,0.0,0.0); }
   let v=textureSampleLevel(tex,sm,(p+0.5)/D,0.0); if(C.view.y<0.5){return v;} return mix(vec4f(sun,0.0,0.0,0.0),v,k); }
+fn veil(w:vec3f,px:vec2f)->bool{ // стены между глазом и шаром тают точками; cut: шар, w: нужно ли
+  if(C.cut.w<0.5||w.y<C.cut.y-0.42*S){return false;} let v=C.cut.xyz-C.eye.xyz; let t=dot(w-C.eye.xyz,v)/dot(v,v); if(t<0.0||t>0.95){return false;} let d=length(w-C.eye.xyz-v*t)/S; return fract(52.9829189*fract(dot(px,vec2f(0.06711056,0.00583715))))>smoothstep(1.0,2.1,d)*0.86+0.14; }
 fn lit(tex:texture_3d<f32>,sm:sampler,p:vec3f)->vec4f{ return litOr(tex,sm,p,1.0); }
 fn heat(T:f32)->vec3f{ let t=clamp((T+20.0)/1300.0,0.0,1.0);
   return mix(mix(vec3f(0.10,0.18,0.55),vec3f(0.12,0.65,0.70),smoothstep(0.0,0.09,t)),mix(vec3f(0.95,0.80,0.20),vec3f(1.0,0.25,0.10),smoothstep(0.35,0.8,t)),smoothstep(0.08,0.35,t)); }
@@ -169,10 +171,10 @@ export const TERR = c => rcommon(c) + faceWGSL + `
 @group(0) @binding(4) var tex:texture_3d<f32>;
 @group(0) @binding(5) var sm:sampler;
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f, @location(2) @interpolate(flat) t:u32, @location(3) q:vec3f }
-@vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:u32,@location(1) b:u32,@location(2) kind:u32)->VO{ var o:VO; var uv:vec2f; var n:vec3f; let p=sink(facePos(vi,a,&uv,&n),a,kind); o.q=p; o.w=(p-C.org.xyz)*S; o.p=C.vp*vec4f(o.w,1.0); o.n=n; o.t=kind|((a>>28u)<<8u); return o; }
+@vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:u32,@location(1) b:u32,@location(2) kind:u32,@location(3) fall:vec4f)->VO{ var o:VO; var uv:vec2f; var n:vec3f; let p=tumble(sink(facePos(vi,a,&uv,&n),a,kind),a,fall); o.q=p; o.w=(p-C.org.xyz)*S; o.p=C.vp*vec4f(o.w,1.0); o.n=n; o.t=kind|((a>>28u)<<8u); return o; }
 fn h3(p:vec3i)->f32{ return hash(u32(p.x*73856093)^u32(p.y*19349663)^u32(p.z*83492791)); }
 @fragment fn fs(i:VO)->@location(0) vec4f{
-  let kd=i.t&255u; let sunny=f32(i.t>>8u)/15.0;
+  let kd=i.t&255u; let sunny=f32(i.t>>8u)/15.0; if(veil(i.w,i.p.xy)){ discard; }
   // пиксельная раскраска: 8 точек на сторону блока
   let q=vec3i(floor((i.q-i.n*0.02)*8.0)); let h=h3(q); let h2=h3(q/2+vec3i(91,7,33)); let top=i.n.y>0.5; let fy=q.y&7;
   var b=vec3f(0.5);

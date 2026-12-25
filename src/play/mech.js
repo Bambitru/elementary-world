@@ -10,8 +10,9 @@ const TRAVEL = .17, STEP = .36, OFF = [.30, .33, .42, .95], WARM = [1, .74, .22,
 export function createMech({ cfg, matter, bodies, bus }) {
   const { S } = cfg, me = { spec: null, fill: 0, on: false, open: 0, angle: 0, turned: 0, spin: 0, wait: 0, parts: { plate: null, moves: [], wheel: [] } }; let dots = [], home = null, shown = '';
   const body = p => p && bodies.list[p.slot], put = (kind, at, rot) => { const o = bodies.make(kind, ...at, { rot }); return o && { slot: o.slot, at }; };
-  me.reset = stage => {
-    const m = me.spec = stage.mech || null; Object.assign(me, { fill: 0, on: false, open: 0, angle: 0, turned: 0, spin: 0, wait: 0, parts: { plate: null, moves: [], wheel: [] } }); home = stage.ball; dots = []; shown = ''; matter.watch(m && m.press ? [m.press.zone] : []); if (!m) return;
+  me.wake = () => { const m = me.spec; matter.watch(m && m.press ? [m.press.zone] : []); };
+  me.reset = (stage, quiet = false) => { // quiet: механизм следующей комнаты уже стоит, но давление меряем пока в этой
+    const m = me.spec = stage.mech || null; Object.assign(me, { fill: 0, on: false, open: 0, angle: 0, turned: 0, spin: 0, wait: 0, parts: { plate: null, moves: [], wheel: [] } }); home = stage.ball; dots = []; shown = ''; if (!quiet) me.wake(); if (!m) return;
     if (m.press && m.press.at) me.parts.plate = put('plate', m.press.at, m.press.face === 'down' ? TURN : undefined);
     if (m.moves) me.parts.moves = m.moves.at.map(at => put(m.moves.kind, at)).filter(Boolean);
     if (m.wheel) { me.parts.wheel = Array.from({ length: m.wheel.n }, (_, i) => { const { at, rot } = blade(i); return put('blade', at, rot); }).filter(Boolean); }
@@ -39,7 +40,7 @@ export function createMech({ cfg, matter, bodies, bus }) {
     const was = me.on; if (!me.on && me.fill >= .999) me.on = true; else if (me.on && m.press && !m.press.latch && !m.gun && me.fill < .8) me.on = false;
     const at = m.press && m.press.at || m.wheel && m.wheel.at || home; if (me.on !== was) bus.emit(me.on ? 'press' : 'release', { x: at[0], y: at[1], z: at[2] });
     if (m.gun && me.on) { me.wait += dt; if (me.wait >= m.gun.wait) shoot(); }
-    if (m.moves) { const to = m.moves.follow && !me.on ? me.fill : me.on ? 1 : 0; me.open += clamp(to - me.open, -dt / m.moves.sec, dt / m.moves.sec); }
+    if (m.moves) { let to = m.moves.follow && !me.on ? me.fill : me.on ? 1 : 0; if (m.moves.wait && to && me.open < .02) { const [x0, x1, z0, z1] = m.moves.wait, t = bodies.ball.rb.translation(); if (!(t.x > x0 && t.x < x1 && t.z > z0 && t.z < z1)) to = 0; } me.open += clamp(to - me.open, -dt / m.moves.sec, dt / m.moves.sec); }
     const key = me.open.toFixed(4) + me.fill.toFixed(3) + me.on; if (key === shown) return; shown = key; const k = m.moves && !m.moves.follow ? ease(me.open) : me.open;
     for (const p of me.parts.moves) { const o = body(p); if (o) bodies.move(o, p.at.map((v, a) => v + m.moves.by[a] * k)); }
     const p = me.parts.plate, o = body(p); if (o) { bodies.move(o, [p.at[0], p.at[1] + (m.press.face === 'down' ? 1 : -1) * TRAVEL * me.fill, p.at[2]]); bodies.paint(o, me.on); }

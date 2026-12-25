@@ -17,7 +17,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   let world = null, events = null, byCollider = new Map(), frame = 0, tick = DT;
   const me = { // newborn: места новых предметов, на видеокарте там ещё записаны силы прежних
     list: new Array(MAXB).fill(null), ball: null, held: null, newborn: [], get world() { return world; },
-    origin: [0, 0, 0] // начало окна физики: видеокарта считает от него
+    origin: [0, 0, 0], pull: G, // начало окна физики: видеокарта считает от него; pull: притяжение, на Луне слабое
   }, gone = [], near = new Map(); let land = null, soon = []; // near: куски земли, которые сейчас есть у Rapier; soon: понадобятся скоро, строим по одному за шаг
 
   // ---------- появление и форма ----------
@@ -40,6 +40,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function free(o) { if (!o.pinned) return; o.pinned = false; if (o.together) { const how = o.together; o.together = ''; collapse(o, how); } o.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.mass = o.rb.mass() || 1; o.age = 0; o.used = []; o.now = o.mean = null; me.newborn.push(o.slot); } // отколоть от места
   function move(o, [x, y, z], q) { o.rb.setNextKinematicTranslation({ x, y, z }); if (q) o.rb.setNextKinematicRotation(q); }
   function paint(o, on) { if (o.on !== on) { o.on = on; o.dirty = true; } }
+  me.gravity = g => { me.pull = g; if (world) world.gravity = { x: 0, y: -g, z: 0 }; };
   const box = ([a, b, c, d, e, f], k, shift) => RAPIER.ColliderDesc.cuboid((d - a) * k / 2, (e - b) * k / 2, (f - c) * k / 2).setTranslation((a + d) * k / 2 + shift, (b + e) * k / 2 + shift, (c + f) * k / 2 + shift);
   function kill(o) { for (let i = 0; i < o.rb.numColliders(); i++) byCollider.delete(o.rb.collider(i).handle); world.removeRigidBody(o.rb); me.list[o.slot] = null; if (me.held === o) me.held = null; gone.push(o.slot); }
   const own = o => { if (o.shared) { o.vox = o.vox.slice(); o.T = o.T.slice(); o.shared = false; } }; // снимок перемотки хранит старые массивы, меняем копию
@@ -215,16 +216,16 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
       if (!s) { if (old[i]) gone.push(i); return null; } const { handle, pose, ...rest } = s, o = { ...rest, K: KINDS[s.kind], rb: world.getRigidBody(handle), dirty: !old[i] || old[i].vox !== s.vox || old[i].T !== s.T, s0: pose, s1: next && next.list[i] && next.list[i].kind === s.kind && Math.hypot(next.list[i].pose.t.x - pose.t.x, next.list[i].pose.t.y - pose.t.y, next.list[i].pose.t.z - pose.t.z) < 3 ? next.list[i].pose : pose, shared: true, now: null, mean: null, used: [], born: frame };
       for (let c = 0; c < o.rb.numColliders(); c++) byCollider.set(o.rb.collider(c).handle, o); o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); return o;
     });
-    me.ball = me.list[0];
+    me.ball = me.list[0]; me.gravity(me.pull);
   }
 
   function reset(l) { // l: карта блоков
     land = l;
-    if (world) world.free(); world = new RAPIER.World({ x: 0, y: -G, z: 0 }); events ||= new RAPIER.EventQueue(true); byCollider = new Map(); me.list.forEach((o, i) => { if (o) gone.push(i); }); me.list = new Array(MAXB).fill(null); me.ball = null; me.held = null;
+    if (world) world.free(); world = new RAPIER.World({ x: 0, y: -me.pull, z: 0 }); events ||= new RAPIER.EventQueue(true); byCollider = new Map(); me.list.forEach((o, i) => { if (o) gone.push(i); }); me.list = new Array(MAXB).fill(null); me.ball = null; me.held = null;
     near.clear(); soon = []; around();
   }
   // Земля приходит кусками 16×16×16 вокруг окна физики. Стекло и лёд скользкие, в воду предмет погружается до половины блока
-  const CUBE = 16, FEEL = [[.8, .2], [.2, .2], [.03, .05], [.5, .05]], feel = t => !t ? -1 : t === LAND.GLASS || t === LAND.METAL ? 1 : t === INK.LAKEICE ? 2 : t === INK.WATER ? 3 : 0;
+  const CUBE = 16, FEEL = [[.8, .2], [.2, .2], [.03, .05], [.5, .05]], feel = t => !t || t === INK.MUD ? -1 : t === LAND.GLASS || t === LAND.METAL ? 1 : t === INK.LAKEICE ? 2 : t === INK.WATER ? 3 : 0;
   const keyOf = (x, y, z) => x + 64 * (y + 64 * z);
   function around() { // вокруг окна и вокруг каждого предмета; дальние куски убираем не сразу, чтобы не строить их снова на обратном пути
     const n = land.size.map(v => Math.ceil(v / CUBE)), mark = (set, lo, hi) => { const a = lo.map(v => Math.max(0, Math.floor(v / CUBE))), b = hi.map((v, i) => Math.min(n[i] - 1, Math.floor(v / CUBE))); for (let z = a[2]; z <= b[2]; z++) for (let y = a[1]; y <= b[1]; y++) for (let x = a[0]; x <= b[0]; x++) set.add(keyOf(x, y, z)); };
@@ -250,9 +251,16 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     const p = from.map(Math.floor), st = dir.map(v => v > 0 ? 1 : -1), inv = dir.map(v => Math.abs(1 / (v || 1e-9))), t = p.map((v, i) => (dir[i] > 0 ? v + 1 - from[i] : from[i] - v) * inv[i]); let T = 0, a = 1, inside = true;
     while (T < far) { const k = land.at(...p); if (!k || k === LAND.GLASS) inside = false; else if (!inside) { const n = { x: 0, y: 0, z: 0 }; n['xyz'[a]] = -st[a]; return { t: T, normal: n, body: null, block: p, kind: k }; } a = t[0] < t[1] && t[0] < t[2] ? 0 : t[1] < t[2] ? 1 : 2; T = t[a]; t[a] += inv[a]; p[a] += st[a]; if (p[1] < -40 && dir[1] < 0) break; } return null;
   }
+  function probe(from, dir, far) { // короткий луч от шара: на что он опирается. Трясина не опора
+    const h = world.castRayAndGetNormal(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] }), far, true, undefined, undefined, undefined, me.ball.rb, c => byCollider.has(c.handle)), g = hitLand(from, dir, h ? h.timeOfImpact : far);
+    return g && g.kind !== INK.MUD ? g : h ? { t: h.timeOfImpact, normal: h.normal, body: byCollider.get(h.collider.handle) } : null;
+  }
+  function lose(x, z, size) { // кусок страны отвалился: опоры там больше нет
+    for (const [key, rb] of near) if ((key % 64) * CUBE >= x && (key % 64) * CUBE < x + size && (key >> 12) * CUBE >= z && (key >> 12) * CUBE < z + size) { world.removeRigidBody(rb); near.delete(key); }
+  }
   function ray(from, dir, except) { // первый предмет или блок земли на луче
     const far = land.big ? 400 : 80, h = world.castRayAndGetNormal(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] }), far, true, undefined, undefined, undefined, except && except.rb, c => byCollider.has(c.handle)), g = hitLand(from, dir, h ? h.timeOfImpact : far);
     return g || (h ? { t: h.timeOfImpact, normal: h.normal, body: byCollider.get(h.collider.handle) } : null);
   }
-  return Object.assign(me, { reset, around, park, dug, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, ray, local });
+  return Object.assign(me, { probe, lose, reset, around, park, dug, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, ray, local });
 }

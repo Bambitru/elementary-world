@@ -12,11 +12,12 @@ export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, 
   let map = null, stage = null, off = null, w = 0, h = 0; const mode = () => (me.rich ? 'rich' : 'simple') + (gpu.weak ? 'Weak' : ''), ratio = () => Math.min(devicePixelRatio || 1, 1.5), top = () => Math.max(LOW, Math.min(BEST[mode()], Math.sqrt(MOST[mode()] / Math.max(1, canvas.clientWidth * canvas.clientHeight)) / ratio()));
   const beat = createBeat(), tune = createTune({ best: 1, low: LOW, goal: 60 });
   const me = { rich: false, refused: '', get aspect() { return w / h || 1; }, get size() { return [w, h]; }, get sharp() { return tune.sharp; }, get hz() { return beat.hz; }, beat: beat.tick };
-  const dress = p => { if (me.light && p.setLight) p.setLight(me.light); }; me.setLight = name => { me.light = name; for (const p of Object.values(made)) dress(p); }; // время суток
+  const dress = p => { if (me.light && p.setLight) p.setLight(me.light, offscreen); }; me.setLight = name => { me.light = name; for (const p of Object.values(made)) dress(p); }; // время суток
   const hiring = {}; // художник собирается один раз, даже если на кнопку нажали дважды
   const hire = name => hiring[name] ||= gpu.attempt(() => (name === 'rich' ? createRich : createSimple)(gpu, cfg, matter, { fmt, smooth, effects, faces })).then(p => { if (map) p.setGround(map, stage); dress(p); if (w) p.resize(w, h); made[name] = p; });
   me.setGround = (m, s) => { map = m; stage = s; me.light = ''; effects.clear(); faces.set(m, lightOf(s).sun); for (const p of Object.values(made)) p.setGround(map, stage); };
   me.dug = list => { for (const [x, , z] of list) faces.touch(x, z); faces.refresh(); for (const p of Object.values(made)) if (p.dug) p.dug(list); }; // блоки земли изменились
+  me.tumble = (x, z) => { faces.tumble(x, z); const list = []; for (let a = x; a < x + 16; a++) for (let c = z; c < z + 16; c++) list.push([a, 0, c]); for (const p of Object.values(made)) { if (p.dug) p.dug(list); if (p.glass) p.glass(); } }; // кусок лабиринта отвалился
   me.choose = async on => { if (on) try { await hire('rich'); } catch (e) { me.refused = e.message; gpu.error = ''; return; } me.rich = on; tune.reset({ best: top(), low: LOW, goal: GOAL[mode()] }); }; // не подошла видеокарте: остаёмся с простой
   me.resize = () => {
     const k = Math.min(Math.max(.5, ratio() * (offscreen ? 1 : tune.sharp)), Math.sqrt(MOST[mode()] / Math.max(1, canvas.clientWidth * canvas.clientHeight))), a = Math.max(2, Math.round(canvas.clientWidth * k)), c = Math.max(2, Math.round(canvas.clientHeight * k)); if (a === w && c === h) return; w = a; h = c; canvas.width = w; canvas.height = h; if (off) off.destroy();
@@ -26,7 +27,7 @@ export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, 
   me.strained = () => me.rich && tune.sharp <= LOW + .01; // чёткость уже снижена до предела
   // view: { uniform, cam, time, seconds, mix, heat, bodies: { data, nb }, eye, dir, blend, marks: [[x, y, z, размер, [цвет]]] }; lite: только свет и ответ; shot: снять кадр
   me.frame = (view, { lite = false, shot = null } = {}) => {
-    if (me.rich) effects.step(view.seconds || 0); else effects.clear();
+    faces.step(view.seconds || 0); if (me.rich) effects.step(view.seconds || 0); else effects.clear();
     matter.write(matter.buf.body, view.bodies.data); const en = dev.createCommandEncoder(); matter.light(en, { nb: view.bodies.nb, blend: view.blend, eye: view.eye.map(v => v * cfg.S), dir: view.dir }); let grab = null;
     if (!lite) {
       const out = offscreen ? off : ctx.getCurrentTexture(), p = me.rich && !view.heat && made.rich.minimum() ? made.rich : made.simple; p.paint(en, out.createView(), view, matter.stamp(null, 3) || {});
