@@ -16,7 +16,7 @@ export function createRewind({ matter, bodies, meta, snap: { every, count } }) {
   me.find = (ok, seconds) => { for (let k = tape.length - 1 - Math.ceil(seconds / gap); k >= 0; k--) if (ok(tape[k].meta)) return k; return -1; }; // последний подходящий снимок не ближе стольких секунд
   me.back = (dt, aim) => { // держим кнопку: null, если перематывать нечего; aim: до какого снимка, тогда лента идёт быстрее
     if (!me.active) { if (!tape.length) return null; record(); if (tape.length < 2) return null; me.active = true; held = 0; pos = tape.length - 1; at = -1; }
-    held += dt; pos = Math.max(aim ?? 0, pos - dt * (aim === undefined ? Math.min(3, 1 + held) : 2.6) / gap); const k = Math.min(tape.length - 2, Math.floor(pos)); show(k);
+    held += dt; pos = Math.max(aim ?? 0, pos - dt * (aim === undefined ? Math.min(3, 1 + held) : 1.7) / gap); const k = Math.min(tape.length - 2, Math.floor(pos)); show(k);
     return { mix: pos - k, left: pos * gap, done: aim !== undefined && pos <= aim };
   };
   me.release = () => { if (!me.active) return; me.active = false; const a = tape[at]; matter.restore(a.slot, a.slot, a.org); bodies.load(a.bodies); meta.set(a.meta); tape.length = at + 1; next = (a.slot + 1) % count; step = 0; at = -1; };
