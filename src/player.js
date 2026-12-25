@@ -18,7 +18,7 @@ import { expose } from './testkit.js';
 
 // n: какой по счёту игрок; seat: его место на странице; room: общее для всех, что знает main.js
 export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
-  const { query, TEST, LIVE, FLIGHT, hardware, remember, store } = room, hw = hardware(), S = hw.coarse || n ? 3 : +query.get('s') || (gpu.weak || room.tablet ? 3 : 4), cfg = makeConfig(S === 4 ? 4 : 3), canvas = screen.el('view'), bus = createBus(), camera = createCamera(), SAVE = room.saves[n];
+  const { query, TEST, LIVE, FLIGHT, hardware, remember, store } = room, hw = hardware(), S = hw.coarse || n ? 3 : +query.get('s') || (gpu.weak ? 3 : 4), cfg = makeConfig(S === 4 ? 4 : 3), canvas = screen.el('view'), bus = createBus(), camera = createCamera(), SAVE = room.saves[n];
   gpu.progress = screen.loading; const smooth = query.has('smooth') ? query.get('smooth') === '1' : undefined, rich = query.has('rich') ? query.get('rich') !== '0' : hw.rich !== false;
   const matter = await gpu.attempt(() => createMatter(gpu, cfg)), draw = await createDraw(gpu, cfg, matter, canvas, { offscreen: !LIVE, smooth, rich, bus });
   const bodies = createBodies({ RAPIER: rapier, cfg, spit: matter.add, bus }); bodies.origin = matter.origin; const input = createInput(canvas, camera);

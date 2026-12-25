@@ -8,7 +8,7 @@ export function gpuKind(info, agent) { // weak: сетка крупнее, бе�
 }
 
 export async function openGPU() {
-  if (!navigator.gpu) throw new Error('Этот браузер не умеет WebGPU, а воду и песок считает именно он. Нужен свежий Chrome или Edge, на Mac подойдёт Safari 26 и новее.');
+  if (!navigator.gpu) throw new Error('Этот браузер не умеет WebGPU, а воду и песок считает именно он. Нужен свежий Chrome или Edge, на Mac подойдёт Safari 26 и новее, на iPad система iPadOS 26 и новее.');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
   if (!adapter) throw new Error('Браузер не дал доступ к видеокарте. Проверьте, что в настройках браузера включено аппаратное ускорение.');
   const timing = adapter.features.has('timestamp-query');

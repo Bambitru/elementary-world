@@ -10,11 +10,13 @@ import { mergeSaves } from './score.js';
 import { openMemory } from './memory.js';
 
 const query = new URLSearchParams(location.search), TEST = query.has('test'), LIVE = !TEST || query.get('test') === 'live', FLIGHT = !TEST || query.has('flight'), HARDWARE = 'elementary-world-gpu', SAVES = ['elementary-world', 'elementary-world-2'];
+const TABLET = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches; // главный указатель это палец
 let store = { get: () => null, set() { }, lasting: false }; // в проверках без живого цикла ничего не помним
 const hardware = () => { try { const h = JSON.parse(store.get(HARDWARE)); return h && typeof h === 'object' ? h : {}; } catch { return {}; } }, remember = o => store.set(HARDWARE, JSON.stringify({ ...hardware(), ...o }));
 
 async function start() {
   const table = createTable(), screen = createScreen(document), memory = LIVE ? openMemory({ [SAVES[0]]: mergeSaves, [SAVES[1]]: mergeSaves, [HARDWARE]: null }) : store; let gpu; try { gpu = await openGPU(); } catch (e) { return screen.fail(e.message); }
+  if (TABLET) gpu.weak = true; // планшету начинаем с картинки полегче, дальше чёткость подстроится сама
   const quiet = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = quiet; // Rapier ругается на собственный запуск
   store = await memory; const players = []; let dead = false;
 
@@ -30,7 +32,7 @@ async function start() {
   gpu.dev.lost.then(i => { if (i.reason !== 'destroyed') rescue(i.message || 'видеокарта сбросилась', true); });
 
   // ---------- кто сидит за столом ----------
-  const tablet = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches, room = { query, TEST, LIVE, FLIGHT, tablet, saves: SAVES, store, hardware, remember, lighten }; let busy = false;
+  const room = { query, TEST, LIVE, FLIGHT, tablet: TABLET, saves: SAVES, store, hardware, remember, lighten }; let busy = false;
   async function sit(n) { const seat = n ? table.open() : document, own = n ? createScreen(seat) : screen, lent = gpu.lend(), p = await createPlayer({ n, seat, screen: own, gpu: lent, rapier: RAPIER, room }); p.gpu = lent; players[n] = p; own.on('two', () => two(players.length < 2)); own.on('turn', () => { table.flip(); remember({ facing: table.flipped }); p.flip(table.flipped); own.pressed('turn', table.flipped); }); if (document.fullscreenEnabled) { own.el('full').hidden = false; own.on('full', wide); } return p; }
   const wide = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { }); }; document.addEventListener('fullscreenchange', () => { for (const p of players) p.screen.pressed('full', !!document.fullscreenElement); });
   async function two(on) { // второй игрок садится или уходит. Первый в это время играет дальше
@@ -45,6 +47,7 @@ async function start() {
     p[down ? 'keydown' : 'keyup']({ code, shift: who ? code.startsWith('Shift') && down : e.shiftKey, repeat: e.repeat, free: !at || at === document.body, stop: () => e.preventDefault() });
   };
   addEventListener('keydown', e => key(e, true)); addEventListener('keyup', e => key(e, false)); addEventListener('blur', () => { for (const p of players) p.letGo(); });
+  for (const t of ['gesturestart', 'gesturechange', 'dblclick']) addEventListener(t, e => e.preventDefault(), { passive: false }); // Safari на iPad иначе увеличивает всю страницу
   addEventListener('click', e => { if (e.detail) { const a = table.active(); if (a && a.blur) a.blur(); } }); // после щелчка мышью пробел снова ставит паузу, а не жмёт ту же кнопку
 
   const hw = hardware(); try { await sit(0); } catch (e) { return screen.fail('Видеокарта не приняла программу игры. Обновите браузер, а если не поможет, пришлите мне этот текст: ' + e.message.slice(0, 300)); }
