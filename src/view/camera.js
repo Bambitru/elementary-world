@@ -6,15 +6,15 @@ const NARROW = .72, WIDE = .92, ease = k => k * k * (3 - 2 * k); // угол з�
 export function createCamera() {
   const to = { yaw: 0, pitch: .8, dist: 18, tx: 8, ty: 3, tz: 8 }, at = { ...to }; let flight = 0, land = null, trip = null, room = 1;
   const me = { eye: [0, 0, 0], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], aspect: 1, tan: Math.tan(NARROW / 2), lift: 0, target: at, goal: to, get free() { return !!land; }, get travelling() { return !!trip; } };
-  me.set = ({ land: l = null, ...c }) => { land = l; trip = null; me.lift = 0; room = 1; me.tan = Math.tan((land ? WIDE : NARROW) / 2); Object.assign(to, c); if (land) to.ty = me.ground(to.tx, to.tz) + 1; Object.assign(at, to); flight = 0; };
-  const stop = () => { flight = 0; if (trip) { trip = null; Object.assign(to, at); if (land) me.lift = Math.max(0, at.ty - me.ground(at.tx, at.tz) - 1); } };
+  me.set = ({ land: l = null, ...c }) => { land = l; trip = null; me.lift = 0; room = 1; me.tan = Math.tan((land ? WIDE : NARROW) / 2); Object.assign(to, c); if (land) to.ty = me.ground(to.tx, to.tz, 1e3) + 1; Object.assign(at, to); flight = 0; };
+  const stop = () => { flight = 0; if (trip) { trip = null; Object.assign(to, at); if (land) me.lift = Math.max(0, at.ty - me.ground(at.tx, at.tz, at.ty) - 1); } };
   me.turn = (dx, dy) => { stop(); to.yaw -= dx * .006; to.pitch = clamp(to.pitch + dy * .005, land ? .04 : .12, 1.45); };
   me.zoom = k => { stop(); to.dist = clamp(to.dist * k, land ? 4 : 7, land ? 170 : 40); };
   me.intro = () => { if (land) return me.arrive(); at.yaw = to.yaw - .85; at.pitch = Math.min(1.3, to.pitch + .22); at.dist = to.dist * 1.55; flight = 2.2; }; // короткий облёт в начале этапа
 
   // ---------- полёт над страной ----------
-  me.ground = (x, z) => { // высота земли под камерой: середина из девяти соседних, чтобы башни и заборы не подбрасывали
-    const a = []; for (const i of [-4, 0, 4]) for (const j of [-4, 0, 4]) a.push(land.top(Math.floor(x + i), Math.floor(z + j)) + 1); a.sort((p, q) => p - q); return Math.max(a[4], 1);
+  me.ground = (x, z, near = to.ty + 6) => { // высота земли под камерой: середина из девяти соседних, чтобы башни и заборы не подбрасывали. near: не выше этого, чтобы под крышей не выскакивать на крышу
+    const a = []; for (const i of [-4, 0, 4]) for (const j of [-4, 0, 4]) a.push(land.floor(Math.floor(x + i), Math.floor(z + j), near)); a.sort((p, q) => p - q); return Math.max(a[4], 1);
   };
   me.fly = (right, ahead, up, seconds) => { // right, ahead, up от −1 до 1. Чем дальше камера, тем быстрее
     if (!land || !(right || ahead || up)) return false; stop(); const v = (6 + to.dist * .75) * seconds, s = Math.sin(to.yaw), c = Math.cos(to.yaw), l = Math.hypot(right, ahead) || 1;
@@ -22,8 +22,8 @@ export function createCamera() {
   };
   me.look = (p, lift = 0) => { if (trip) return; to.tx = p.x; to.tz = p.z; to.ty = p.y; me.lift = lift; }; // следить за точкой
   me.go = (place, seconds) => { // перелёт дугой к месту { x, z, yaw, pitch, dist }
-    const end = { yaw: place.yaw ?? to.yaw, pitch: place.pitch ?? .6, dist: place.dist ?? 26, tx: place.x, tz: place.z, ty: place.y ?? me.ground(place.x, place.z) + 1 }, far = Math.hypot(end.tx - at.tx, end.tz - at.tz); end.yaw = at.yaw + Math.atan2(Math.sin(end.yaw - at.yaw), Math.cos(end.yaw - at.yaw));
-    trip = { from: { ...at }, to: end, t: 0, T: seconds ?? clamp(.7 + far / 90, .7, 3.2), up: Math.min(95, far * .34) }; me.lift = Math.max(0, end.ty - me.ground(place.x, place.z) - 1); Object.assign(to, end);
+    const end = { yaw: place.yaw ?? to.yaw, pitch: place.pitch ?? .6, dist: place.dist ?? 26, tx: place.x, tz: place.z, ty: place.y ?? me.ground(place.x, place.z, 1e3) + 1 }, far = Math.hypot(end.tx - at.tx, end.tz - at.tz); end.yaw = at.yaw + Math.atan2(Math.sin(end.yaw - at.yaw), Math.cos(end.yaw - at.yaw));
+    trip = { from: { ...at }, to: end, t: 0, T: seconds ?? clamp(.7 + far / 90, .7, 3.2), up: Math.min(95, far * .34) }; me.lift = Math.max(0, end.ty - me.ground(place.x, place.z, end.ty) - 1); Object.assign(to, end);
   };
   me.arrive = () => { const end = { ...to }; at.yaw = to.yaw + .9; at.pitch = .85; at.dist = 150; trip = { from: { ...at }, to: end, t: 0, T: 3.4, up: 0 }; }; // первый раз прилетаем издалека, видно всю страну
   const tight = p => { const a = p.map(v => Math.floor(v - .6)), b = p.map(v => Math.floor(v + .6)); for (let x = a[0]; x <= b[0]; x++) for (let y = a[1]; y <= b[1]; y++) for (let z = a[2]; z <= b[2]; z++) if (land.at(x, y, z)) return true; return false; };

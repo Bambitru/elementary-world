@@ -56,7 +56,7 @@ export function createTravel({ cfg, matter, bodies, camera, screen, bus }) {
     const t = bodies.ball.rb.translation(); if (!world.park.goals.some(([x0, y0, z0, x1, y1, z1]) => t.x > x0 && t.x < x1 && t.y > y0 && t.y < y1 + .4 && t.z > z0 && t.z < z1)) return; me.goals++; scored = 2.4; bus.emit('goal', { x: t.x, y: t.y, z: t.z, n: me.goals }); screen.hint(me.goals === 1 ? 'Гол! Шар вернётся на центр поля' : `Гол! Уже ${me.goals}`, 4000);
   }
   me.put = p => { const b = bodies.ball.rb; b.setEnabled(true); bodies.ball.parked = false; b.setTranslation(p, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); b.setLinearDamping(.05); bodies.ball.s1 = null; };
-  const firm = (x, z) => { const l = world.land, y = l.top(Math.floor(x), Math.floor(z)), k = l.at(Math.floor(x), y, Math.floor(z)); return y > 0 && k !== T.MAGMA && k !== INK.WATER && Math.abs(y + 1 - camera.ground(x, z)) < 1.5 && !bodies.blocked(x, y + 1.8, z) ? y + 1.8 : 0; };
+  const firm = (x, z) => { const l = world.land, g = camera.ground(x, z), y = l.floor(Math.floor(x), Math.floor(z), g + 1), k = l.at(Math.floor(x), y - 1, Math.floor(z)); return y > 0 && k !== T.MAGMA && k !== INK.WATER && Math.abs(y - g) < 1.5 && !bodies.blocked(x, y + .8, z) ? y + .8 : 0; };
   me.call = () => { // шар туда, куда смотрим: на ближайшую твёрдую землю, не в лаву и не в воду
     const t = camera.goal; me.follow = false; for (let r = 0; r < 14; r += .75) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, x = t.tx + Math.cos(a) * r, z = t.tz + Math.sin(a) * r, y = firm(x, z); if (y) return me.put({ x, y, z }); if (!r) break; }
     me.put({ x: t.tx, y: camera.ground(t.tx, t.tz) + 1.5, z: t.tz });
