@@ -174,6 +174,10 @@ export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, dra
     follow(seconds);
   };
 
+  me.faded = (x, y, z) => { // стена между глазом и шаром тает: курсор её тоже не замечает. Та же мера, что в картинке
+    const t = at(), e = camera.eye, v = [t.x - e[0], t.y - e[1], t.z - e[2]], c = [x + .5 - e[0], y + .5 - e[1], z + .5 - e[2]], k = (c[0] * v[0] + c[1] * v[1] + c[2] * v[2]) / (v[0] ** 2 + v[1] ** 2 + v[2] ** 2); return y + 1 > t.y - .4 && k > 0 && k < .95 && Math.hypot(...c.map((q, i) => q - v[i] * k)) < 1.55;
+  };
+
   // ---------- значки в мире ----------
   me.marks = (put, now) => {
     if (!me.on) return; const t = at(), a = now / 700, spin = (p, shape, k, c, at2) => { const s = Math.sin(a), q = Math.cos(a), bob = Math.sin(now / 420) * .1; for (const [x, y, z] of shape) put(at2[0] + (x * q + z * s) * k, at2[1] + y * k + bob, at2[2] + (z * q - x * s) * k, k * .52, c); };
