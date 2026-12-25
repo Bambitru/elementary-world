@@ -72,7 +72,7 @@ fn litOr(tex:texture_3d<f32>,sm:sampler,p:vec3f,sun:f32)->vec4f{ // за окн�
   let D=vec3f(f32(NX),f32(NY),f32(NZ)); let a=min(p,D-p); let k=clamp((min(a.x,min(a.y,a.z))-0.6)/(1.6*S),0.0,1.0); if(C.view.y>0.5&&k<=0.0){ return vec4f(sun,0.0,0.0,0.0); }
   let v=textureSampleLevel(tex,sm,(p+0.5)/D,0.0); if(C.view.y<0.5){return v;} return mix(vec4f(sun,0.0,0.0,0.0),v,k); }
 fn veil(w:vec3f,px:vec2f)->bool{ // стены между глазом и шаром тают точками; cut: шар, w: нужно ли
-  if(C.cut.w<0.5||w.y<C.cut.y-0.42*S){return false;} let v=C.cut.xyz-C.eye.xyz; let t=dot(w-C.eye.xyz,v)/dot(v,v); if(t<0.0||t>0.95){return false;} let d=length(w-C.eye.xyz-v*t)/S; return fract(52.9829189*fract(dot(px,vec2f(0.06711056,0.00583715))))>smoothstep(1.0,2.1,d)*0.86+0.14; }
+  if(C.cut.w<0.5||w.y<C.cut.y-0.42*S){return false;} let v=C.cut.xyz-C.eye.xyz; let t=dot(w-C.eye.xyz,v)/dot(v,v); if(t<0.0||t>0.95){return false;} let d=length(w-C.eye.xyz-v*t)/S; return fract(52.9829189*fract(dot(px,vec2f(0.06711056,0.00583715))))>=smoothstep(1.0,2.1,d); }
 fn lit(tex:texture_3d<f32>,sm:sampler,p:vec3f)->vec4f{ return litOr(tex,sm,p,1.0); }
 fn heat(T:f32)->vec3f{ let t=clamp((T+20.0)/1300.0,0.0,1.0);
   return mix(mix(vec3f(0.10,0.18,0.55),vec3f(0.12,0.65,0.70),smoothstep(0.0,0.09,t)),mix(vec3f(0.95,0.80,0.20),vec3f(1.0,0.25,0.10),smoothstep(0.35,0.8,t)),smoothstep(0.08,0.35,t)); }

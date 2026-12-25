@@ -75,7 +75,8 @@ export function labyrinth() {
       cx += size[0]; y += out - into; cz = cz - up + Math.floor(leave / CELL);
     });
   }
-  scenery.push(...landmarks(b)); return { map: b.map, size: SIZE, parts, lands: LANDS, scenery, maze: true };
+  const sills = new Uint8Array(256); for (const L of LANDS) sills[L.floor] = 1;
+  scenery.push(...landmarks(b)); return { map: b.map, size: SIZE, parts, lands: LANDS, scenery, sills, maze: true };
 }
 function landmarks(b) { // видно издалека: голубой шар Земли над Луной, конус вулкана, пирамида, ледяные шпили
   const out = []; for (let x = -13; x <= 13; x++) for (let y = -13; y <= 13; y++) for (let z = -13; z <= 13; z++) { const r = Math.hypot(x, y, z); if (r > 13 || r < 11.6) continue; const k = noise(x * .22 + 9, z * .22 + y * .17, 77) + noise(y * .3, x * .2, 78) * .4; b.set(296 + x, 74 + y, 292 + z, Math.abs(y) > 11 ? P.WHITE : k > .82 ? P.FOLIAGE : P.BLUE); } out.push('земля');

@@ -61,7 +61,7 @@ export function createScreen() {
   me.closeWon = () => { $('won').hidden = true; }; me.isWon = () => !$('won').hidden;
   me.world = (on, maze = false) => { $('places').hidden = !on; $('howFly').hidden = !on; $('how').hidden = on || maze; $('howRoll').hidden = !maze; $('time').hidden = !on; $('return').textContent = on ? 'Шар сюда' : 'Вернуть шар'; $('return').hidden = maze; $('quest').hidden = !maze; $('news').hidden = true; $('oops').hidden = true; $('won').classList.remove('maze'); document.body.classList.toggle('maze', maze); };
   // ---------- лабиринт ----------
-  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let bagShown = '', newsUntil = 0;
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let bagShown = null, newsUntil = 0;
   me.land = name => { $('landName').textContent = name; };
   me.quest = q => { // дорога, сумка, запас элементов
     $('roadBar').firstChild.style.width = Math.round(q.part / (q.parts - 1) * 100) + '%'; $('roadText').textContent = `${clock(q.time)}, откатов ${q.backs}, кристаллов ${q.gems} из ${q.all}`; $('landName').textContent = q.land;

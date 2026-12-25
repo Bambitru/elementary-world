@@ -18,5 +18,5 @@ test('шесть секунд подряд тяжело даже без куби
 test('видеокарта не сообщает время: судим по кадрам', () => { const r = run(createPace(), 12, { fps: 24, alive: 30000, ms: 0 }); assert.ok(r.budget < LIMIT); assert.equal(r.asked, 1); });
 test('на крупной сетке видеокарта почти свободна: в следующий раз можно мелкую', () => {
   const calm = { fps: 60, alive: 3000, ms: 2.5 }; const seen = (n, o) => { const p = createPace(); let got = 0; for (let i = 0; i < n; i++) if (p.tick({ budget: LIMIT, ...o }).roomy) got++; return got; };
-  assert.equal(seen(19, calm), 0); assert.equal(seen(60, calm), 1); assert.equal(seen(60, { ...calm, ms: 6 }), 0); assert.equal(seen(60, { ...calm, ms: 0 }), 0); assert.equal(seen(60, { ...calm, fps: 40 }), 0);
+  assert.equal(seen(19, calm), 0); assert.equal(seen(60, calm), 1); assert.equal(seen(60, { ...calm, ms: 6 }), 0); assert.equal(seen(60, { ...calm, ms: 0 }), 0); assert.equal(seen(60, { ...calm, fps: 40 }), 0); assert.equal(seen(60, { ...calm, alive: 0 }), 0); // в пустом мире свободна любая
 });

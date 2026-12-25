@@ -5,7 +5,7 @@ import { P } from '../world/paint.js';
 export const LANDS = [
   { id: 'garden', name: 'Сад', at: [1, 2], y: 20, light: 'garden', floor: T.GRASS, soil: T.DIRT, deep: P.ROCK, wall: P.HEDGE, trim: P.PATH, stone: T.STONE, lock: P.LOCK1, key: 'bronze' },
   { id: 'desert', name: 'Пустыня', at: [11, 1], y: 24, light: 'dunes', floor: T.DUNE, soil: T.SANDSTONE, deep: P.CLAY, wall: T.SANDSTONE, trim: P.CREAM, stone: T.SANDSTONE, lock: P.LOCK2, key: 'gold' },
-  { id: 'swamp', name: 'Болото', at: [11, 7], y: 16, light: 'swamp', floor: P.MOSS, soil: T.DIRT, deep: P.ROCK, wall: P.TIMBER, trim: P.WOOD, stone: P.ROCK, lock: P.LOCK3, key: 'emerald' },
+  { id: 'swamp', name: 'Болото', at: [11, 7], y: 16, light: 'swamp', floor: P.BOG, soil: T.DIRT, deep: P.ROCK, wall: P.TIMBER, trim: P.WOOD, stone: P.ROCK, lock: P.LOCK3, key: 'emerald' },
   { id: 'frost', name: 'Лёд', at: [1, 7], y: 30, light: 'frost', floor: T.SNOW, soil: T.FROST, deep: P.ROCK, wall: T.FROST, trim: P.FIRN, stone: T.FROST, lock: P.LOCK4, key: 'sapphire' },
   { id: 'volcano', name: 'Вулкан', at: [1, 13], y: 22, light: 'ember', floor: T.ASH, soil: P.BASALT, deep: P.BASALT, wall: P.BASALT, trim: P.PAVING, stone: P.BASALT, lock: P.LOCK5, key: 'ruby' },
   { id: 'moon', name: 'Луна', at: [12, 14], y: 58, light: 'space', floor: P.LUNAR, soil: P.LUNARROCK, deep: P.LUNARROCK, wall: P.LUNARROCK, trim: P.CONCRETE, stone: P.CONCRETE, lock: P.LOCK6, key: 'star', gravity: 4 }

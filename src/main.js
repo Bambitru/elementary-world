@@ -34,6 +34,7 @@ async function start() {
   const game = createGame({ cfg, matter, bodies, draw, camera, screen, bus, save: LIVE ? readSave(store.get(SAVE)) : undefined, onSave: s => { if (LIVE) store.set(SAVE, JSON.stringify(s)); }, defer: LIVE ? build => { screen.wait(game.building || 'Строю страну…'); requestAnimationFrame(() => setTimeout(() => { build(); requestAnimationFrame(() => setTimeout(screen.ready, 60)); }, 40)); } : null });
   const map = createMap({ onGo: p => game.travel.go(p), onPoint: (x, z) => game.travel.go({ x, z, yaw: camera.goal.yaw, pitch: Math.max(.45, camera.goal.pitch), dist: Math.max(24, Math.min(70, camera.goal.dist)) }) });
   const tools = createTools({ cfg, matter, bodies, camera, input, game, screen, bus }), pace = createPace(), rewind = createRewind({ matter, bodies, snap: cfg.snap, meta: { get: game.meta, set: game.setMeta } });
+  input.turn = (dx, dy) => game.quest.on ? game.quest.turned(dx, dy) : camera.turn(dx, dy); input.zoom = k => game.quest.on ? game.quest.zoom(k) : camera.zoom(k);
   matter.budget = Math.max(FLOOR, Math.min(LIMIT, +query.get('budget') || hw.budget || LIMIT));
 
   // ---------- сбой или слабая видеокарта: запомнить, на каком этапе были, и начать полегче ----------
@@ -87,8 +88,8 @@ async function start() {
   let tipped = false, tired = 0;
   function every(now, fps) { // дважды в секунду
     screen.fps(fps); draw.tune(fps); screen.canRewind(rewind.length > 1 || rewind.active); const t = matter.time;
-    if (!view.pause && !view.slow && !rewind.active && now - begun > 6000) { const p = pace.tick({ fps, alive: matter.alive(), budget: matter.budget, ms: t.sim && t.sim + Math.min(t.draw, 4) }); if (p.budget !== matter.budget) { matter.budget = p.budget; remember({ budget: Math.round(p.budget) }); } if (p.coarse && S > 3) lighten(); if (p.roomy && hardware().coarse) remember({ coarse: undefined }); }
-    const n = v => Math.round(v).toLocaleString('ru-RU'); screen.info(gpu.error && !draw.refused ? 'Ошибка: ' + gpu.error.slice(0, 120) : `Кубиков: ${n(matter.alive())} из ${n(matter.budget)}\nПредметов: ${bodies.list.filter(Boolean).length}\n${t.sim ? `Физика ${t.sim.toFixed(1)} мс, картинка ${t.draw.toFixed(1)} мс\n` : ''}Видеокарта: ${gpu.name}`);
+    if (!view.pause && !view.slow && !rewind.active && now - begun > 6000) { const p = pace.tick({ fps, alive: matter.alive(), budget: matter.budget, ms: t.known && t.sim + Math.min(t.draw, 4) }); if (p.budget !== matter.budget) { matter.budget = p.budget; remember({ budget: Math.round(p.budget) }); } if (p.coarse && S > 3) lighten(); if (p.roomy && hardware().coarse) remember({ coarse: undefined }); }
+    const n = v => Math.round(v).toLocaleString('ru-RU'); screen.info(gpu.error && !draw.refused ? 'Ошибка: ' + gpu.error.slice(0, 120) : `Кубиков: ${n(matter.alive())} из ${n(matter.budget)}\nПредметов: ${bodies.list.filter(Boolean).length}\n${t.known ? `Физика ${t.sim.toFixed(1)} мс, картинка ${t.draw.toFixed(1)} мс\n` : ''}Видеокарта: ${gpu.name}`);
     tired = draw.strained() && fps < 28 && !view.pause ? tired + 1 : 0; if (tired === 16) screen.hint('Красивая графика тяжела для этой видеокарты. Выключить её можно в меню «Ещё»', 10000);
     if (!tipped && gpu.windowsBuiltIn && fps < 45 && now - begun > 12000) { tipped = true; screen.hint('Игра идёт на встроенной видеокарте. Как включить мощную, написано в меню «Ещё»', 9000); }
   }

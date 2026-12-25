@@ -22,6 +22,9 @@ fn rayAt(uv:vec2f)->vec3f{ return V.f.xyz+V.r.xyz*((uv.x*2.0-1.0)*V.r.w)-V.u.xyz
 fn depthOf(z:f32)->f32{ return V.lens.y*(z-V.lens.x)/(z*(V.lens.y-V.lens.x)); }
 fn zOf(d:f32)->f32{ return V.lens.x*V.lens.y/(V.lens.y-d*(V.lens.y-V.lens.x)); }
 fn dots(p:vec2f)->f32{ return fract(52.9829189*fract(dot(p,vec2f(0.06711056,0.00583715)))); } // ровный узор случайных сдвигов
+fn thin(w:vec3f)->f32{ // лабиринт: стены между глазом и шаром тают. 0 не видно, 1 на месте
+  if(V.pad.x>-0.5||w.y<V.ball.y-0.42*S){return 1.0;} let v=V.ball.xyz-V.eye.xyz; let t=dot(w-V.eye.xyz,v)/dot(v,v); if(t<0.0||t>0.95){return 1.0;} return smoothstep(1.0,2.1,length(w-V.eye.xyz-v*t)/S);
+}
 fn lin3(c:vec3f)->vec3f{ return c*c*(c*0.305306+0.682171)+c*0.012523; }
 `;
 

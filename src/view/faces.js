@@ -31,14 +31,14 @@ export function sunHeights({ map, size: [W, H, D] }, sun) {
   for (let i = 1; i < M; i++) { const m = dir > 0 ? M - 1 - i : i, q = m + dir; for (let n = 0; n < N; n++) { const p = n + side, k = Math.floor(p), f = p - k, v = j => { if (j < 0 || j >= N) return 0; const e = id(q, j); return Math.max(high[e], out[e]); }; out[id(m, n)] = v(k) * (1 - f) + v(k + 1) * f - drop; } }
   return { high, low: out };
 }
-export function facesOf({ map, size: [W, H, D] }, [x0, x1, z0, z1] = [0, W, 0, D], shade = null, all = false) { // all: у каждого блока все шесть сторон, кусок сейчас рассыплется
+export function facesOf({ map, size: [W, H, D], sills = null }, [x0, x1, z0, z1] = [0, W, 0, D], shade = null, all = false) { // sills: блоки, у которых верх виден и под стеной: в лабиринте стены перед шаром тают. all: у каждого блока все шесть сторон, кусок сейчас рассыплется
   const lit = (x, y, z, f) => { if (!shade) return 15; if (f === 3) return 0; const u = x + N[f][0], v = z + N[f][2]; if (u < 0 || v < 0 || u >= W || v >= D) return 15; const e = u + W * v; if (shade.high[e] > y + 1.01) return 0; return Math.round(15 * Math.max(0, Math.min(1, (y + (f === 2 ? 1 : .5) - shade.low[e]) / 1.4 + .5))); };
   const clear = new Uint8Array(256); clear[0] = clear[T.GLASS] = 1; clear[INK.WATER] = 2; // 1 не рисуем, 2 рисуем, но сквозь неё видно соседей
   const X = W, Y = W * H, solid = (x, y, z) => !all && x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D && !clear[map[x + X * y + Y * z]]; let out = new Uint32Array(6000), n = 0, lo = H, hi = 0;
   for (let z = z0; z < z1; z++) for (let y = 0; y < H; y++) for (let x = x0, i = x0 + X * y + Y * z; x < x1; x++, i++) {
     const kind = map[i], lake = kind === INK.WATER; if (clear[kind] === 1) continue;
     for (let f = 0; f < 6; f++) {
-      const [a, b, c] = N[f], ux = x + a, uy = y + b, uz = z + c; if (solid(ux, uy, uz) || lake && ux >= 0 && uz >= 0 && ux < W && uz < D && uy < H && map[ux + X * uy + Y * uz] === INK.WATER) continue; const p = A[f], q = B[f], [first, many] = tileOf(kind, f >> 1, y, solid(x, y + 1, z)), h = dice(x, y, z, f);
+      const [a, b, c] = N[f], ux = x + a, uy = y + b, uz = z + c; if (solid(ux, uy, uz) && !(f === 2 && sills && sills[kind]) || lake && ux >= 0 && uz >= 0 && ux < W && uz < D && uy < H && map[ux + X * uy + Y * uz] === INK.WATER) continue; const p = A[f], q = B[f], [first, many] = tileOf(kind, f >> 1, y, solid(x, y + 1, z)), h = dice(x, y, z, f);
       const l = solid(ux - p[0], uy - p[1], uz - p[2]), r = solid(ux + p[0], uy + p[1], uz + p[2]), d = solid(ux - q[0], uy - q[1], uz - q[2]), u = solid(ux + q[0], uy + q[1], uz + q[2]); let word = first + h % many;
       if (!l && !solid(x - p[0], y - p[1], z - p[2])) word |= 256; if (!r && !solid(x + p[0], y + p[1], z + p[2])) word |= 512; if (!d && !solid(x - q[0], y - q[1], z - q[2])) word |= 1024; if (!u && !solid(x + q[0], y + q[1], z + q[2])) word |= 2048;
       const corner = (s, t, i, j) => s && t ? 0 : 3 - s - t - solid(ux + p[0] * i + q[0] * j, uy + p[1] * i + q[1] * j, uz + p[2] * i + q[2] * j); word |= corner(l, d, -1, -1) << 12 | corner(r, d, 1, -1) << 14 | corner(l, u, -1, 1) << 16 | corner(r, u, 1, 1) << 18;

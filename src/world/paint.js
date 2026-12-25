@@ -8,8 +8,8 @@ const LIST = {
   LOG: ['#8d7a66', 'log'], SHINGLE: ['#a39c94', 'tile'], WOOD: ['#b98a55', 'plank'], TIMBER: ['#6d4a30', 'plank'], PATH: ['#e3d9c5', 'slab'], PAVING: ['#6f6a68', 'brick'], TURF: ['#4aa23f', 'lines'], HEDGE: ['#2f6b33', 'leaf'],
   LAVENDER: ['#8f6fd0', 'leaf'], SUNFLOWER: ['#f2b01e', 'leaf'], CHERRY: ['#f3a3c4', 'leaf'], PINE: ['#245a3a', 'leaf'], BIRCH: ['#eceae4', 'noise'], FOLIAGE: ['#5aa348', 'leaf'], WATER: ['#2c7fc0', 'water'], LAKEICE: ['#3f97c8', 'ice'],
   ROCK: ['#7d7f88', 'rock'], BASALT: ['#3e3a42', 'rock'], MOSS: ['#7c9a4a', 'noise'], GEYSERITE: ['#d9a95a', 'noise'], GRAVEL: ['#e7e2d4', 'lines'], VERMILION: ['#c8402a', 'plain'], TILEBLUE: ['#3d5f8f', 'tile'], GRATE: ['#30343c', 'metal'], DIAL: ['#20242c', 'plain'], FIRN: ['#eef5fc', 'noise'], CLAY: ['#a86a3f', 'noise'], TAIGA: ['#3f7f3d', 'noise'], STEPPE: ['#b9b55a', 'noise'], ROAD: ['#50535b', 'noise'], MAGMAROCK: ['#ff7a1a', 'glow'], PITCH: ['#37872f', 'lines'],
-  MUD: ['#4a3d26', 'noise'], BRAMBLE: ['#6a3358', 'leaf'], LUNAR: ['#b4b6c2', 'noise'], LUNARROCK: ['#7f8290', 'rock'], CRUMBLE: ['#b98a63', 'slab'], VENT: ['#f3ead2', 'noise'], PORT: ['#66e0ff', 'glow'], BARS: ['#8b93a5', 'metal'],
-  LOCK1: ['#c9803c', 'metal'], LOCK2: ['#ffc63a', 'metal'], LOCK3: ['#22b86e', 'metal'], LOCK4: ['#3a7bf0', 'metal'], LOCK5: ['#e0345a', 'metal'], LOCK6: ['#8d7bff', 'glow'], REED: ['#6f8f3a', 'leaf'], SPORE: ['#d85a8a', 'noise']
+  MUD: ['#3f3322', 'noise'], BRAMBLE: ['#6a3358', 'leaf'], LUNAR: ['#b4b6c2', 'noise'], LUNARROCK: ['#7f8290', 'rock'], CRUMBLE: ['#b98a63', 'slab'], VENT: ['#f3ead2', 'noise'], PORT: ['#66e0ff', 'glow'], BARS: ['#8b93a5', 'metal'],
+  LOCK1: ['#c9803c', 'metal'], LOCK2: ['#ffc63a', 'metal'], LOCK3: ['#22b86e', 'metal'], LOCK4: ['#3a7bf0', 'metal'], LOCK5: ['#e0345a', 'metal'], LOCK6: ['#8d7bff', 'glow'], REED: ['#6f8f3a', 'leaf'], SPORE: ['#d85a8a', 'noise'], BOG: ['#56703a', 'noise']
 };
 export const PAINT = Object.entries(LIST).map(([key, [color, style]], i) => ({ key, color, style, id: FIRST + i }));
 export const P = Object.fromEntries(PAINT.map(p => [p.key, p.id]));
