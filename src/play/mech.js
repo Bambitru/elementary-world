@@ -1,0 +1,51 @@
+// Механизмы этапа: чем нажать кнопку и что от этого движется. Описание лежит в этапе:
+// press { by: 'steam' пар или 'weight' груз, zone: место в блоках, need: сколько блоков пара или веса в блоках воды, latch: нажатая остаётся нажатой, at, face: кнопка на полу 'up' или на потолке 'down' }
+// wheel { at, r, n, turns, dir } колесо вместо кнопки: его крутит то, что падает на лопасти
+// moves { kind, at: места блоков, by: куда едут, sec, follow: идут вслед за давлением, а не рывком }; gun { to: скорость шара, wait }; wire: провод от кнопки, по нему бежит огонёк
+import { M } from '../materials.js';
+import { clamp, jitter } from '../math.js';
+
+const TRAVEL = .17, STEP = .36, OFF = [.30, .33, .42, .95], WARM = [1, .74, .22, 1], DONE = [.42, 1, .52, 1], TURN = { x: 0, y: 0, z: 1, w: 0 }, ease = t => t * t * (3 - 2 * t);
+
+export function createMech({ cfg, matter, bodies, bus }) {
+  const { S } = cfg, me = { spec: null, fill: 0, on: false, open: 0, angle: 0, turned: 0, spin: 0, wait: 0, parts: { plate: null, moves: [], wheel: [] } }; let dots = [], home = null, shown = '';
+  const body = p => p && bodies.list[p.slot], put = (kind, at, rot) => { const o = bodies.make(kind, ...at, { rot }); return o && { slot: o.slot, at }; };
+  me.reset = stage => {
+    const m = me.spec = stage.mech || null; Object.assign(me, { fill: 0, on: false, open: 0, angle: 0, turned: 0, spin: 0, wait: 0, parts: { plate: null, moves: [], wheel: [] } }); home = stage.ball; dots = []; shown = ''; matter.watch(m && m.press ? [m.press.zone] : []); if (!m) return;
+    if (m.press && m.press.at) me.parts.plate = put('plate', m.press.at, m.press.face === 'down' ? TURN : undefined);
+    if (m.moves) me.parts.moves = m.moves.at.map(at => put(m.moves.kind, at)).filter(Boolean);
+    if (m.wheel) { me.parts.wheel = Array.from({ length: m.wheel.n }, (_, i) => { const { at, rot } = blade(i); return put('blade', at, rot); }).filter(Boolean); }
+    if (m.wire) for (let i = 0, left = 0; i + 1 < m.wire.length; i++) { const a = m.wire[i], b = m.wire[i + 1], d = b.map((v, k) => v - a[k]), l = Math.hypot(...d); for (; left < l; left += STEP) dots.push(a.map((v, k) => v + d[k] * left / l)); left -= l; }
+  };
+  const blade = i => { const { at, r, n } = me.spec.wheel, a = me.angle + i / n * Math.PI * 2; return { at: [at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r, at[2]], rot: { x: 0, y: 0, z: Math.sin(a / 2), w: Math.cos(a / 2) } }; };
+  function load([x0, y0, z0, x1, y1, z1]) { let w = 0; for (const o of bodies.list) { if (!o || o.fixed || o.pinned || o === bodies.held) continue; const t = o.rb.translation(); if (t.x > x0 && t.x < x1 && t.y > y0 && t.y < y1 && t.z > z0 && t.z < z1) w += o.mass / S ** 3; } return w; } // вес предметов над плитой, в блоках воды
+  function roll(dt) { // колесо: моменты сил от всего, что ударило по лопастям
+    const { at, turns, dir = 1 } = me.spec.wheel; let push = 0; for (const p of me.parts.wheel) { const o = body(p); if (!o || !o.force) continue; const t = o.rb.translation(), { J, L } = o.force; push += (t.x - at[0]) * J[1] - (t.y - at[1]) * J[0] + L[2]; o.force = null; }
+    me.spin = clamp(me.spin + push / (3.4 * S ** 3), -5, 5); const drag = dt * (.25 + Math.abs(me.spin) * .7); me.spin = Math.abs(me.spin) <= drag ? 0 : me.spin - Math.sign(me.spin) * drag;
+    const d = me.spin * dt; me.angle += d; me.turned = Math.max(me.turned, me.turned + d * dir); me.fill = Math.min(1, me.turned / (turns * Math.PI * 2)); if (!d) { for (const p of me.parts.wheel) { const o = body(p); if (o) o.spin = null; } return; }
+    me.parts.wheel.forEach((p, i) => { const o = body(p), { at, rot } = blade(i); if (o) { bodies.move(o, at, rot); o.spin = { x: 0, y: 0, z: me.spin }; } });
+  }
+  function shoot() {
+    const { to } = me.spec.gun, rb = bodies.ball.rb, t = rb.translation(); if (Math.hypot(t.x - home[0], t.y - home[1], t.z - home[2]) > .9) return; // ждём, пока шар снова окажется в стволе
+    rb.setTranslation({ x: home[0], y: home[1], z: home[2] }, true); rb.setLinearDamping(.05); rb.setLinvel({ x: to[0], y: to[1], z: to[2] }, true); rb.setAngvel({ x: 0, y: 0, z: -4 }, true); const l = Math.hypot(...to);
+    for (let i = 0; i < 120; i++) { const v = (4 + Math.random() * 7) * S / l; matter.add((home[0] + jitter(1.2)) * S, (home[1] + .3 + jitter(.6)) * S, (home[2] + jitter(1.2)) * S, M.steam, to[0] * v + jitter(4) * S, to[1] * v + jitter(3) * S, to[2] * v + jitter(4) * S, 130); }
+    me.on = false; me.fill = 0; me.wait = 0; bus.emit('shot', { x: home[0], y: home[1], z: home[2], power: l });
+  }
+  me.step = dt => {
+    const m = me.spec; if (!m) return;
+    if (m.wheel) roll(dt); else if (m.press) {
+      const z = matter.zones[0], { by, zone, need } = m.press, v = Math.min(1, ((z ? z[by === 'steam' ? 'steam' : 'weight'] : 0) + (by === 'weight' ? load(zone) : 0)) / need), k = by === 'steam' ? [1.4, .8] : [3, 3]; if (!(me.on && (m.press.latch || m.gun))) me.fill += clamp(v - me.fill, -dt * k[1], dt * k[0]);
+    }
+    const was = me.on; if (!me.on && me.fill >= .999) me.on = true; else if (me.on && m.press && !m.press.latch && !m.gun && me.fill < .8) me.on = false;
+    const at = m.press && m.press.at || m.wheel && m.wheel.at || home; if (me.on !== was) bus.emit(me.on ? 'press' : 'release', { x: at[0], y: at[1], z: at[2] });
+    if (m.gun && me.on) { me.wait += dt; if (me.wait >= m.gun.wait) shoot(); }
+    if (m.moves) { const to = m.moves.follow && !me.on ? me.fill : me.on ? 1 : 0; me.open += clamp(to - me.open, -dt / m.moves.sec, dt / m.moves.sec); }
+    const key = me.open.toFixed(4) + me.fill.toFixed(3) + me.on; if (key === shown) return; shown = key; const k = m.moves && !m.moves.follow ? ease(me.open) : me.open;
+    for (const p of me.parts.moves) { const o = body(p); if (o) bodies.move(o, p.at.map((v, a) => v + m.moves.by[a] * k)); }
+    const p = me.parts.plate, o = body(p); if (o) { bodies.move(o, [p.at[0], p.at[1] + (m.press.face === 'down' ? 1 : -1) * TRAVEL * me.fill, p.at[2]]); bodies.paint(o, me.on); }
+  };
+  me.shift = () => me.spec && me.spec.moves ? me.spec.moves.by.map(v => v * me.open) : [0, 0, 0]; // насколько уехал поршень
+  me.marks = put => { const n = Math.round(me.fill * dots.length); dots.forEach((p, i) => put(...p, i < n ? .075 : .06, me.on ? DONE : i < n ? WARM : OFF)); };
+  me.meta = () => ({ fill: me.fill, on: me.on, open: me.open, angle: me.angle, turned: me.turned, spin: me.spin, wait: me.wait }); me.setMeta = v => { Object.assign(me, v); shown = ''; };
+  return me;
+}

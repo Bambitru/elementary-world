@@ -19,7 +19,9 @@ struct Par {
   tool:u32, power:f32, radius:f32, first:u32,
   tdir:vec4f,
   ro:vec4f, rd:vec4f, // глаз и луч под курсором
-  late:vec4u          // x: сколько прошлых шагов процессор ещё не учёл
+  late:vec4u,         // x: сколько прошлых шагов процессор ещё не учёл; y: радиус взрыва
+  blast:vec4f,        // взрыв на этом шаге: место и сила
+  zone:array<vec4f,8> // до четырёх мест, где считают вещества: угол (w: место занято) и противоположный угол
 }
 struct Body { p:vec4f, q:vec4f, v:vec4f, w:vec4f, e:vec4f, bits:array<vec4u,4>, gv:vec4f, gw:vec4f } // gv, gw: скорость и вращение, добавленные наугад за шаги, про которые процессор ещё не знает
 fn matOf(w:f32)->u32{ return u32(w+0.5)&15u; }

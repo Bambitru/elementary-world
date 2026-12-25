@@ -2,8 +2,8 @@
 // rho плотность; shear жёсткость на сдвиг (0 = жидкость или газ); mu трение; coh сцепление; bond сцеплено ли при появлении;
 // grav доля притяжения (меньше нуля: поднимается); cond как быстро выравнивает температуру; rest сжатие, при котором нет давления;
 // visc вязкость; thick { at, per } чем холоднее, тем дольше держит форму; grip цепляется за землю; gas газ; burns сжигает шар;
-// look: цвет между a и b, shape капля или облачко, glow светится раскалённым, gloss блеск, loose как вразнобой лежит, flow течёт огненными реками;
-// cool теряет градусов за шаг; life живёт столько шагов; fuel горит; turns превращения: over/under порог, latent скрытая теплота, to во что.
+// look: цвет между a и b, shape капля или облачко, glow светится раскалённым, gloss блеск, loose как вразнобой лежит, flow течёт огненными реками, amber янтарная жидкость;
+// cool теряет градусов за шаг; life живёт столько шагов; fuel { over загорается, heat греется за шаг, top не жарче, steps горит шагов } горит; turns превращения: over/under порог, latent скрытая теплота, to во что.
 export const GONE = 9000; // номер пустого места в списке кубиков
 
 export const MATERIALS = [
@@ -22,7 +22,11 @@ export const MATERIALS = [
     look: { a: [.83, .865, .892], b: [.918, .959, .989], shape: 'puff' }, turns: [{ under: 48, spread: 45, to: 'water', T: 38 }] },
   { key: 'smoke', name: 'Дым', rho: .08, grav: -.45, cond: .02, rest: .6, gas: 1, cool: 5, life: 150, look: { a: [.192, .184, .192], b: [.288, .276, .288], shape: 'fade', glow: 1 } },
   { key: 'chips', name: 'Щепки', rho: .55, shear: .35, mu: .80, grav: 1, cond: .05,
-    look: { a: [.55, .38, .20], b: [.74, .55, .33], glow: 1, loose: 1.4 }, fuel: { over: 300, heat: 9, steps: 70, to: 'smoke', T: 900 } }
+    look: { a: [.55, .38, .20], b: [.74, .55, .33], glow: 1, loose: 1.4 }, fuel: { over: 300, heat: 9, steps: 70, to: 'smoke', T: 900 } },
+  { key: 'powder', name: 'Порох', rho: 1.30, shear: .40, mu: .75, grav: 1, cond: .10, grip: 1,
+    look: { a: [.085, .08, .10], b: [.20, .185, .22], glow: 1, loose: .9 }, fuel: { over: 170, heat: 90, top: 1450, steps: 8, to: 'smoke', T: 1250 } },
+  { key: 'oil', name: 'Масло', rho: .80, grav: 1, cond: .06, rest: .93, visc: 1.4,
+    look: { a: [.56, .33, .04], b: [.72, .47, .08], shape: 'drop', amber: 1, glow: 1 }, fuel: { over: 230, heat: 30, top: 1100, steps: 200, to: 'smoke', T: 950 } }
 ];
 export const M = Object.fromEntries(MATERIALS.map((m, i) => [m.key, i]));
 
@@ -31,7 +35,7 @@ const f = x => { const s = String(+x); return /[.e]/.test(s) ? s : s + '.0'; }, 
 const PROPS = {
   rhoOf: m => m.rho, shearOf: m => m.shear || 0, muOf: m => m.mu || 0, cohOf: m => m.coh || 0, bondOf: m => m.bond || 0, gravOf: m => m.grav, condOf: m => m.cond,
   restOf: m => m.rest ?? 1, viscOf: m => m.visc || 0, thickAt: m => m.thick ? m.thick.at : 0, thickPer: m => m.thick ? m.thick.per : 0, gripOf: m => m.grip || 0,
-  gasOf: m => m.gas || 0, looseOf: m => m.look.loose || 0, glossOf: m => m.look.gloss ?? .15, flowOf: m => m.look.flow || 0, burnsOf: m => m.burns || 0, lifeOf: m => m.life || 0, foamOf: m => m.look.foam || 0, dropOf: m => m.look.shape === 'drop' ? 1 : 0
+  gasOf: m => m.gas || 0, looseOf: m => m.look.loose || 0, glossOf: m => m.look.gloss ?? .15, flowOf: m => m.look.flow || 0, burnsOf: m => m.burns || 0, lifeOf: m => m.life || 0, foamOf: m => m.look.foam || 0, dropOf: m => m.look.shape === 'drop' ? 1 : 0, amberOf: m => m.look.amber || 0, fuelOf: m => m.fuel ? m.fuel.over : 0
 };
 export const idsWGSL = (list = MATERIALS) => list.map((m, i) => `const ${ID(m.key)}=${i}u;`).join(' ') + ` const DEAD=${GONE}u;`;
 export const propsWGSL = (list = MATERIALS) => Object.entries(PROPS).map(([name, get]) => `fn ${name}(m:u32)->f32{ var a=array<f32,${list.length}>(${list.map(m => f(get(m))).join(',')}); return a[m]; }`).join('\n') + '\n';
@@ -41,7 +45,7 @@ export function changesWGSL(list = MATERIALS) {
   const become = t => `m=${ID(t.to)}; e=0.0;` + (t.T !== undefined ? ` T=${f(t.T)};` : '') + (t.bond !== undefined ? ` bond=${f(t.bond)};` : '') + (t.phi !== undefined ? ` phi=${f(t.phi)};` : '');
   const body = m => {
     const s = []; if (m.cool) s.push(`T-=${f(m.cool)};` + (m.life ? '' : ' if(x.y>f32(NY)-5.0){ T-=1.2; }')); if (m.life) s.push(`e+=1.0; if(e>${f(m.life)}){ m=DEAD; }`);
-    if (m.fuel) s.push(`if(T>${f(m.fuel.over)}){ T+=${f(m.fuel.heat)}; e+=1.0; if(e>${f(m.fuel.steps)}){ ${become(m.fuel)} } } else { e=0.0; }`);
+    if (m.fuel) s.push(`if(T>${f(m.fuel.over)}){ T=max(T,min(T+${f(m.fuel.heat)},${f(m.fuel.top || 1700)})); e+=1.0; if(e>${f(m.fuel.steps)}){ ${become(m.fuel)} } } else { e=0.0; }`);
     const slow = (m.turns || []).filter(t => t.latent), fast = (m.turns || []).filter(t => !t.latent);
     if (slow.length) s.push(slow.map(t => { const up = t.over !== undefined, L = f(up ? t.over : t.under); return `if(T${up ? '>' : '<'}${L}){ e+=(T-${L})/${f(t.latent)}; T=${L}; if(e${up ? '>=1.0' : '<=-1.0'}){ ${become(t)} } }`; }).join(' else ') + (slow.length > 1 ? ' else { e*=0.995; }' : ' else { e*=0.99; }'));
     for (const t of fast) s.push(`if(T${t.over !== undefined ? '>' + f(t.over) : '<' + f(t.under)}${t.spread ? `+${f(t.spread)}*hash(i)` : ''}){ ${become(t)} }`);

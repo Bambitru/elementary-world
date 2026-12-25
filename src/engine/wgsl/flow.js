@@ -116,6 +116,7 @@ export const GRID = c => common(c) + `
       if(U.tool==2u && U.first==1u){ v+=normalize(d+vec3f(0.0,1.2,0.0))*k*U.power; }  // молот
     }
   }
+  if(U.blast.w>0.0 && U.first==1u){ let d=x-U.blast.xyz; let R=f32(U.late.y); let k=1.0-smoothstep(R*0.35,R,length(d)); if(k>0.0){ v+=normalize(d+vec3f(0.0,1.0,0.0))*k*U.blast.w; } }
   var vol=f32(grid[g+4])/SM; let s=stat[n]; var room=1.0-f32((s>>16u)&255u)/255.0;
   // большие предметы: вещество упирается в них, а они получают ответный толчок
   for(var b=0u;b<U.nb;b++){

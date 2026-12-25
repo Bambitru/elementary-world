@@ -1,6 +1,7 @@
 // Шейдеры света и рисования
 import { common, bodyFns } from '../engine/wgsl/common.js';
 import { propsWGSL, looksWGSL } from '../materials.js';
+import { T } from '../stages.js';
 
 // Свет: косые столбцы сверху вниз плюс свечение горячего. Заодно запоминает, где есть вещество, для курсора
 export const LIGHT = c => common(c) + `
@@ -13,7 +14,7 @@ export const LIGHT = c => common(c) + `
 @group(0) @binding(6) var tex:texture_storage_3d<rgba8unorm,write>;
 @group(0) @binding(7) var<storage,read_write> lum:array<vec4f>;
 ` + bodyFns + `
-fn solidN(ip:vec3i)->bool{ let b=vec3i(floor((vec3f(ip)+0.5)/S)); if(b.x>=BX||b.y>=BY||b.z>=BZ){return false;} return stat[NN+b.x+BX*(b.y+BY*b.z)]!=0u; }
+fn kindN(ip:vec3i)->u32{ let b=vec3i(floor((vec3f(ip)+0.5)/S)); if(b.x>=BX||b.y>=BY||b.z>=BZ){return 0u;} return stat[NN+b.x+BX*(b.y+BY*b.z)]; }
 @compute @workgroup_size(8,8) fn main(@builtin(global_invocation_id) gid:vec3u){
   let ox=NY/2; let oz=NY/4; let c=vec2i(i32(gid.x)-ox,i32(gid.y)-oz);
   if(c.x>=NX||c.y>=NZ){return;}
@@ -23,10 +24,10 @@ fn solidN(ip:vec3i)->bool{ let b=vec3i(floor((vec3f(ip)+0.5)/S)); if(b.x>=BX||b.
     if(ip.x<0||ip.z<0||ip.x>=NX||ip.z>=NZ){continue;}
     let n=nid(ip.x,ip.y,ip.z); let x=vec3f(ip);
     var o=0.0; var a=0.0; var hot=0.0; var own=0.0;
-    if(solidN(ip)){ o=1.0; a=1.6; if((stat[n]&128u)!=0u){hot=0.5;} }
+    let kd=kindN(ip); if(kd==${T.GLASS}u){ a=0.06; } else if(kd!=0u){ o=1.0; a=1.6; if((stat[n]&128u)!=0u){hot=0.5;} }
     else {
       let m=f32(grid[n*5])/SM; let w=clamp(f32(grid[n*5+4])/SM,0.0,1.3);
-      if(m>0.0005){ let r=m/max(w,0.0001); o=min(w,1.0); own=o; a=w*mix(0.09,1.1,smoothstep(1.05,1.45,r)); if(r<0.6){a=w*0.12;} }
+      if(m>0.0005){ let r=m/max(w,0.0001); o=min(w,1.0); own=select(o,0.0,r<0.3); a=w*mix(0.09,1.1,smoothstep(1.05,1.45,r)); if(r<0.6){a=w*0.12;} }
       hot=clamp((tg[NN+n]-520.0)/700.0,0.0,1.0)*min(o*1.5,1.0);
       for(var b=0u;b<U.nb;b++){
         let bp=B[b].p; if(bp.w<=0.0){continue;} let d=x-bp.xyz; if(any(abs(d)>vec3f(bp.w))){continue;}
