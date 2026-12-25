@@ -3,13 +3,13 @@ import { createRequire } from 'node:module'; import { existsSync } from 'node:fs
 const TOOLS = process.env.PLAYWRIGHT_DIR || '/opt/npm-tools/node_modules/', require = createRequire(TOOLS), { chromium } = require('playwright'), sharp = require('sharp');
 const ROOT = path.resolve(import.meta.dirname, '../..'), FILE = process.env.GAME || path.join(ROOT, 'dist/Элементарный мир.html'), CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 
-export async function open({ s = 3, w = 600, h = 400, q = '', live = false, touch = false, storage = null } = {}) {
+export async function open({ s = 3, w = 600, h = 400, q = '', live = false, smooth = false, touch = false, storage = null } = {}) {
   if (!existsSync(FILE)) throw new Error('Сначала соберите игру: npm run build');
   const args = ['--no-sandbox', '--enable-unsafe-webgpu', '--disable-background-networking', ...(live ? ['--use-vulkan=swiftshader', '--enable-features=Vulkan', '--use-angle=vulkan'] : ['--use-webgpu-adapter=swiftshader'])];
   const browser = await chromium.launch({ executablePath: CHROME, headless: true, args }), context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }), page = await context.newPage(), errors = [];
   page.on('console', m => { const t = m.text(); if (m.type() === 'error' && !/favicon|ERR_/.test(t)) errors.push(t.slice(0, 500)); }); page.on('pageerror', e => errors.push(String(e.stack || e).slice(0, 700)));
   if (storage) await page.addInitScript(storage);
-  await page.goto(pathToFileURL(FILE).href + `?s=${s}${live ? '' : '&test&smooth=0'}${q}`);
+  await page.goto(pathToFileURL(FILE).href + `?s=${s}${live ? '' : `&test&smooth=${smooth ? 1 : 0}`}${q}`);
   if (!live) await page.waitForFunction('globalThis.KIT?.ready || !document.getElementById("stop").hidden', null, { timeout: 180000 });
   const ev = (f, a) => page.evaluate(f, a), stop = await ev(() => document.getElementById('stop').hidden ? '' : document.getElementById('stopText').textContent); if (stop) errors.push('стоп: ' + stop);
   const pixels = () => ev(async () => { const r = await KIT.shot(); let t = ''; for (let i = 0; i < r.data.length; i += 32768) t += String.fromCharCode.apply(null, r.data.subarray(i, i + 32768)); return { ...r, data: btoa(t) }; });
