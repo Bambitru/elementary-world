@@ -65,7 +65,7 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects }) {
   for (let i = STEPS - 2; i >= 0; i--) P.up.push([i, pass('сияние вверх ' + i, POST.UP, `V src=glow:${i + 1} smp`, one(HDR, ADD))]);
 
   // ---------- размеры и остров ----------
-  let w = 0, h = 0, light = null, pad = [0, 0, 0, 0], tape = 0; const me = {}, V = new Float32Array(VIEW_FLOATS), bitF = new Float32Array(BITS * 12);
+  let w = 0, h = 0, light = null, pad = [0, 0, 0, 0], top = 4, tape = 0; const me = {}, V = new Float32Array(VIEW_FLOATS), bitF = new Float32Array(BITS * 12);
   me.minimum = () => w >= 64 && h >= 64; // в крошечном окне лесенка сияния не строится, там рисует простая
   me.resize = (a, c) => {
     w = a; h = c; if (!me.minimum()) return; age++; for (const t of Object.values(T)) t.destroy(); const make = (format, k, o = {}) => dev.createTexture({ size: [Math.max(1, Math.ceil(w * k)), Math.max(1, Math.ceil(h * k))], format, usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING, ...o });
@@ -73,13 +73,13 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects }) {
   };
   me.setGround = (map, stage) => {
     const m = richMesh(cfg, map); if (land) land.destroy(); land = B(m.data.byteLength, U.VERTEX | U.COPY_DST); dev.queue.writeBuffer(land, 0, m.data); landN = m.count; const q = paneMesh(map, [cfg.BX, cfg.BY, cfg.BZ]); if (panes) panes.destroy(); panes = B(Math.max(16, q.data.byteLength), U.VERTEX | U.COPY_DST); if (q.count) dev.queue.writeBuffer(panes, 0, q.data); paneN = q.count; const d = decorOf(stage, map, cfg, weak ? .55 : 1); if (items) items.destroy(); items = B(Math.max(64, d.data.byteLength), U.STORAGE | U.COPY_DST); dev.queue.writeBuffer(items, 0, d.data); still = d.still; blades = d.blades;
-    light = lightOf(stage); pad = stage.pad || [0, 0, 0, 0]; V.set(sunMatrix(light.sun, cfg), 16); age++;
+    light = lightOf(stage); pad = stage.pad || [0, 0, 0, 0]; top = stage.top ?? 4; V.set(sunMatrix(light.sun, cfg), 16); age++;
   };
 
   // ---------- кадр ----------
   me.paint = (en, out, view, stamp) => {
     const { cam, time, mix, bodies } = view, L = light, near = .5 * S, far = 80 * S, t = time % 4096; tape += ((view.back ? 1 : 0) - tape) * (1 - Math.exp(-(view.seconds || 0) / .1));
-    V.set(view.uniform.subarray(0, 16), 0); V.set([...cam.eye.map(v => v * S), t, ...cam.r, cam.tan * cam.aspect, ...cam.u, cam.tan, ...cam.f, mix, ...L.sun, L.motes, ...L.sunC, L.expose || .80, ...L.zen, L.glow, ...L.hor, L.cover, ...L.gnd, L.haze, ...L.deep, 0, ...L.cloud, L.lava || 0, w, h, 1 / w, 1 / h, bodies.data[0], bodies.data[1], bodies.data[2], bodies.data[16], near, far, h / 2 / cam.tan, .16 * S / 4, ...pad, ...L.tone, tape], 32); dev.queue.writeBuffer(uni, 0, V);
+    V.set(view.uniform.subarray(0, 16), 0); V.set([...cam.eye.map(v => v * S), t, ...cam.r, cam.tan * cam.aspect, ...cam.u, cam.tan, ...cam.f, mix, ...L.sun, L.motes, ...L.sunC, L.expose || .80, ...L.zen, L.glow, ...L.hor, L.cover, ...L.gnd, L.haze, ...L.deep, top, ...L.cloud, L.lava || 0, w, h, 1 / w, 1 / h, bodies.data[0], bodies.data[1], bodies.data[2], bodies.data[16], near, far, h / 2 / cam.tan, .16 * S / 4, ...pad, ...L.tone, tape], 32); dev.queue.writeBuffer(uni, 0, V);
     const list = (view.marks || []).slice(0, MARKS); list.forEach(([x, y, z, k, c], i) => bitF.set([x * S, y * S, z * S, k * S, c[0] ** 2.2, c[1] ** 2.2, c[2] ** 2.2, c[3], 0, 0, 1.9, 1], i * 12)); const nBits = list.length + effects.write(bitF, list.length * 12, S, BITS - list.length); if (nBits) dev.queue.writeBuffer(bits, 0, bitF, 0, nBits * 12);
 
     const draw = (label, colors, depth, fn, extra = {}) => { const r = en.beginRenderPass({ label, colorAttachments: colors.map(([v, clear, resolve]) => ({ view: v.createView ? v.createView() : v, loadOp: clear ? 'clear' : 'load', clearValue: clear || undefined, storeOp: resolve ? 'discard' : 'store', resolveTarget: resolve ? resolve.createView() : undefined })), depthStencilAttachment: depth || undefined, ...extra }), use = q => { r.setPipeline(q.p); r.setBindGroup(0, q.group()); }; r.setIndexBuffer(idx, 'uint16'); fn(r, use); r.end(); };

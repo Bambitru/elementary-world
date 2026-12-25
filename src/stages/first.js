@@ -11,7 +11,7 @@ export const FIRST = [
     bodies: [], fills: []
   },
   {
-    id: 'rubble', n: 2, name: 'Завал', theme: 0, tools: ['hand', 'hammer'], price: { hand: 40, hammer: 18 }, gives: ['hand', 'hammer', 'stone'],
+    id: 'rubble', n: 2, name: 'Завал', theme: 0, tools: ['hand', 'hammer'], price: { hand: 40, hammer: 12 }, gives: ['hand', 'hammer', 'stone'],
     hint: 'Проход завален камнями. Растащите их рукой или разбейте молотом',
     ball: [4.2, 4.76, 8.4], pad: [10.7, 13, 6, 10], trap: null, cam: CAM, kick: KICK, help: () => '',
     ground(g) { g.base(T.GRASS, T.DIRT); g.walls(5, 10, T.SANDSTONE); g.set(7, 7, 4, 5, 5, 6, T.SANDSTONE); g.set(11, 12, 3, 3, 6, 9, T.PAD); g.tree(4, 3, 1, T.LEAF); g.tree(11, 3, 2, T.LEAF); },
@@ -26,7 +26,7 @@ export const FIRST = [
     bodies: [], fills: []
   },
   {
-    id: 'lava', n: 4, name: 'Лава', theme: 1, tools: ['cold', 'water', 'sand'], price: { cold: 80, water: 16, sand: 26 }, gives: ['cold', 'lava'],
+    id: 'lava', n: 4, name: 'Лава', theme: 1, tools: ['cold', 'water', 'sand'], price: { cold: 80, water: 11, sand: 26 }, gives: ['cold', 'lava'],
     hint: 'В лаве шар сгорит. Остудите её морозом или водой, а можно засыпать песком',
     ball: [4.2, 4.76, 8], pad: [10.7, 13, 6, 10], trap: null, cam: CAM, kick: KICK, pour: { y: 4, x: [4, 12], z: [6.95, 9.05] }, help: () => '',
     ground(g) {

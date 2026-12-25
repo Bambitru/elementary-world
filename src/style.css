@@ -63,6 +63,9 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #bar.big em,#bar.big kbd{font-size:9px}
 #bar.big button{width:104px;height:88px;font-size:12px;padding:10px 4px 11px}
 #bar.big canvas{width:46px;height:46px}
+#bar.many{display:grid;grid-template-columns:repeat(8,72px)}
+#bar.many button{width:auto;height:62px;padding:6px 1px 7px;font-size:9px}
+#bar.many canvas{width:30px;height:30px}
 #hint{padding:9px 16px 10px;width:max-content;max-width:min(560px,calc(100vw - 28px));text-align:center;font-size:16px;opacity:0;transition:opacity .25s;pointer-events:none}
 #hint.on{opacity:1}
 #how{position:fixed;left:16px;bottom:18px;font-size:14px;line-height:1.55;text-shadow:0 1px 2px #0b1522cc;pointer-events:none;margin:0}
@@ -80,6 +83,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   #low{bottom:10px;gap:12px}
   #bar:not(.big) button{width:auto;height:58px;font-size:9px;padding:6px 1px 7px}
   #bar:not(.big) canvas{width:28px;height:28px}
+  #bar.many button{height:50px;font-size:8px;padding:5px 1px 6px}#bar.many canvas{width:24px;height:24px}
   #bar kbd{display:none}
   #score{top:66px;gap:12px;padding:8px 11px}#score b{font-size:15px}#score small{font-size:8px}#ways canvas{width:22px;height:22px;padding:2px}#panel{right:9px;top:56px}#rewind{top:118px}
   #hint{font-size:15px}
@@ -88,7 +92,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   .btn{padding:0 10px;height:38px;font-size:9px}
   .dlg .btn{height:44px;font-size:10px}
 }
-@media(max-height:480px) and (min-width:761px){#bar button{height:56px;width:62px;font-size:8px;padding:5px 1px 6px}#bar canvas{width:27px;height:27px}#low{gap:10px;bottom:9px}}
+@media(max-height:480px) and (min-width:761px){#bar button{height:56px;width:62px;font-size:8px;padding:5px 1px 6px}#bar.many{grid-template-columns:repeat(8,58px)}#bar.many button{height:46px;font-size:7px;padding:4px 1px 5px}#bar.many canvas{width:22px;height:22px}#bar canvas{width:27px;height:27px}#low{gap:10px;bottom:9px}}
 @media(max-width:480px){#stats{padding:11px 9px 9px}#stats b{font-size:16px}#stats small{display:none}#menu{gap:6px}.btn{padding:0 7px}.btn.icon{padding:0 6px}}
 @media(max-height:480px){.dlg{padding:12px 18px 14px;max-height:calc(100vh - 14px)}.dlg h2{margin-bottom:8px;font-size:14px}#stars{margin-bottom:8px}#stars canvas{width:30px;height:30px}#sum{margin-bottom:8px;font-size:14px}#sum div{padding:2px 0}#sum div:nth-child(3) b{font-size:16px}.dlg p{margin-bottom:9px;font-size:14px}.dlg .btn{height:36px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
