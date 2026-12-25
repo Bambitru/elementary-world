@@ -28,7 +28,7 @@ function yard(b, x, y, z) {
 export function russia() {
   const b = createBuild(), smoke = [];
   for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { // земля: обрывистый остров, рощи и поля
-    const e = edge(x, z); if (e <= 0) continue; const f = flat(x, z), up = (hills(x * .028, z * .028, 7) - .36) * 17, h = Math.round(G - 1 + Math.max(-2, up) * (1 - f) * step(0, 16, e)), cold = z / D + (noise(x * .03, z * .03, 60) - .5) * .22, east = x / W;
+    const e = edge(x, z); if (e <= 0) continue; const f = flat(x, z), up = (hills(x * .028, z * .028, 7) - .36) * 17, h = Math.round(G - 1 + Math.max(-2, up) * (1 - f) * step(0, 16, e)), rag = (noise(x * .45, z * .45, 61) - .5) * .05 + (hash(x, z, 62) - .5) * .035, cold = z / D + (noise(x * .03, z * .03, 60) - .5) * .22 + rag, east = x / W + rag; // rag: края полей и тайги рваные, а не по линейке
     const top = cold < .13 ? T.SNOW : cold < .52 && east > .3 || cold < .30 ? P.TAIGA : cold > .72 && east < .16 ? P.STEPPE : T.GRASS, thick = Math.round(4 + Math.min(e, 24) * .55 + hills(x * .09, z * .09, 12) * 6), low = Math.max(0, h - thick);
     b.box(x, x, low, h - 3, z, z, P.ROCK); b.box(x, x, Math.max(low, h - 2), h - 1, z, z, T.DIRT); b.set(x, h, z, top);
   }

@@ -3,7 +3,7 @@ import { common, bodyFns } from '../engine/wgsl/common.js';
 import { propsWGSL, looksWGSL } from '../materials.js';
 import { T } from '../stages.js';
 import { bodyLooksWGSL } from '../objects.js';
-import { PAINT } from '../world/paint.js';
+import { P as INK, PAINT } from '../world/paint.js';
 import { faceWGSL } from './faces.js';
 
 // Свет: косые столбцы сверху вниз плюс свечение горячего. Заодно запоминает, где есть вещество, для курсора
@@ -67,7 +67,7 @@ export const PICK = c => common(c) + `
 }`;
 
 const rcommon = c => common(c) + `
-struct Cam { vp:mat4x4f, eye:vec4f, sun:vec4f, view:vec4f, axes:mat4x4f, org:vec4f }
+struct Cam { vp:mat4x4f, eye:vec4f, sun:vec4f, view:vec4f, axes:mat4x4f, org:vec4f, amb:vec4f, day:vec4f, hor:vec4f, zen:vec4f } // amb, day: оттенок неба и солнца; hor, zen: небо у горизонта и вверху; hor.w: ночь, zen.w: небо своё, а не дневное
 fn litOr(tex:texture_3d<f32>,sm:sampler,p:vec3f,sun:f32)->vec4f{ // за окном физики в большой стране вещества нет, там светит sun
   let D=vec3f(f32(NX),f32(NY),f32(NZ)); let v=textureSampleLevel(tex,sm,(p+0.5)/D,0.0); if(C.view.y<0.5){return v;} let a=min(p,D-p); return mix(vec4f(sun,0.0,0.0,0.0),v,clamp((min(a.x,min(a.y,a.z))-0.6)/(1.6*S),0.0,1.0)); }
 fn lit(tex:texture_3d<f32>,sm:sampler,p:vec3f)->vec4f{ return litOr(tex,sm,p,1.0); }
@@ -101,7 +101,7 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @inte
 @fragment fn fs(i:VO)->@location(0) vec4f{
   let L=lit(tex,sm,i.w+i.n*0.8); let A=lit(tex,sm,i.w+i.n*1.6);
   let sky=L.r; let ao=1.0-0.38*A.a; let f=faceShade(i.n);
-  var c=i.c*(vec3f(0.36,0.42,0.52)*ao+vec3f(0.86,0.80,0.70)*C.sun.y*sky*f)+i.c*vec3f(1.7,0.55,0.12)*L.g*1.1+i.e;
+  var c=i.c*(vec3f(0.36,0.42,0.52)*C.amb.rgb*ao+vec3f(0.86,0.80,0.70)*C.day.rgb*C.sun.y*sky*f)+i.c*vec3f(1.7,0.55,0.12)*L.g*1.1+i.e;
   if(C.view.w>0.5){ c=i.c*(0.55+0.45*f); }
   return vec4f(c,1.0);
 }`;
@@ -129,7 +129,7 @@ struct VO { @invariant @builtin(position) p:vec4f, @location(0) u:vec2f, @locati
   let f=faceShade(n); if(C.view.w>0.5){ return vec4f(i.c.rgb*(0.45+0.55*z)*(0.55+0.45*f)*0.9,0.9); }
   let L=lit(tex,sm,w+n*0.7); let A=lit(tex,sm,w+n*1.5); let sky=L.r; let ao=1.0-0.38*A.a;
   let a=mix(0.94,0.70,z*z)+i.c.a*0.2*z;
-  var c=i.c.rgb*(vec3f(0.36,0.42,0.52)*ao+vec3f(0.86,0.80,0.70)*C.sun.y*sky*f)*(0.62+0.44*z)+i.c.rgb*vec3f(1.7,0.55,0.12)*L.g*1.1;
+  var c=i.c.rgb*(vec3f(0.36,0.42,0.52)*C.amb.rgb*ao+vec3f(0.86,0.80,0.70)*C.day.rgb*C.sun.y*sky*f)*(0.62+0.44*z)+i.c.rgb*vec3f(1.7,0.55,0.12)*L.g*1.1;
   let h=normalize(vec3f(-0.436,0.873,-0.218)-C.axes[2].xyz); let g=pow(max(dot(n,h),0.0),46.0)*(0.25+0.65*sky)*C.sun.y;
   let k=min(a,1.0); return vec4f((c+i.e)*k+vec3f(g),min(1.0,k+g));
 }
@@ -157,7 +157,7 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @inte
 }
 @fragment fn fs(i:VO)->@location(0) vec4f{
   let L=lit(tex,sm,i.w+i.n*0.9); let A=lit(tex,sm,i.w+i.n*1.7); let ao=1.0-0.38*A.a; let f=faceShade(i.n);
-  var c=i.c*(vec3f(0.36,0.42,0.52)*ao+vec3f(0.86,0.80,0.70)*C.sun.y*L.r*f)+i.c*vec3f(1.7,0.55,0.12)*L.g*1.1+i.e;
+  var c=i.c*(vec3f(0.36,0.42,0.52)*C.amb.rgb*ao+vec3f(0.86,0.80,0.70)*C.day.rgb*C.sun.y*L.r*f)+i.c*vec3f(1.7,0.55,0.12)*L.g*1.1+i.e;
   if(C.view.w>0.5){ c=i.c*(0.55+0.45*f); }
   return vec4f(c,1.0);
 }`;
@@ -196,11 +196,12 @@ ${PAINT.map(p => `    case ${p.id}u: { b=vec3f(${[1, 3, 5].map(k => (parseInt(p.
     default: { b=vec3f(0.6); }
   }
   let L=litOr(tex,sm,i.w+i.n*0.9,0.22+0.78*sunny); let A=lit(tex,sm,i.w+i.n*1.7); let ao=1.0-0.45*A.a; let f=faceShade(i.n);
-  var c=b*(vec3f(0.36,0.42,0.52)*ao+vec3f(0.86,0.80,0.70)*C.sun.y*L.r*f)+b*vec3f(1.7,0.55,0.12)*L.g*1.1;
+  var c=b*(vec3f(0.36,0.42,0.52)*C.amb.rgb*ao+vec3f(0.86,0.80,0.70)*C.day.rgb*C.sun.y*L.r*f)+b*vec3f(1.7,0.55,0.12)*L.g*1.1;
   if(kd==4u){ c+=vec3f(0.75,0.16,0.02)*step(0.80,h2)*0.8; }
   if(kd==6u&&top){ c+=b*(0.16+0.12*sin(C.view.x*3.0)); }
+  if(kd==${INK.WINDOW}u&&C.hor.w>0.5&&h3(vec3i(floor(i.q-i.n*0.02))+vec3i(5,3,9))>0.28){ c=vec3f(1.0,0.78,0.40)*(0.75+0.25*h); } // ночью в окнах горит свет
   if(C.view.w>0.5){ c=vec3f(0.16,0.18,0.24)*(0.6+0.5*f); if(kd==4u){c=heat(1200.0)*0.8;} }
-  if(C.view.y>0.5){ let d=length(C.eye.xyz-i.w)/S/300.0; c=mix(c,vec3f(0.62,0.76,0.88),1.0-exp(-d*d*1.2)); } // даль тает в воздухе
+  if(C.view.y>0.5){ let d=length(C.eye.xyz-i.w)/S/300.0; let far=select(select(vec3f(0.62,0.76,0.88),mix(C.hor.rgb,C.zen.rgb,0.25),C.zen.w>0.5),vec3f(0.08,0.10,0.16),C.view.w>0.5); c=mix(c,far,1.0-exp(-d*d*1.2)); } // даль тает в воздухе
   return vec4f(c,1.0);
 }`;
 
@@ -213,6 +214,7 @@ struct VO { @builtin(position) p:vec4f, @location(0) u:vec2f }
   let t=i.u.y*0.5+0.5; var c=mix(vec3f(0.93,0.80,0.66),vec3f(0.36,0.60,0.80),smoothstep(0.0,0.75,t)); c=mix(c,vec3f(0.20,0.38,0.62),smoothstep(0.6,1.0,t));
   if(C.sun.x>0.5&&C.sun.x<1.5){ c=mix(vec3f(0.62,0.25,0.12),vec3f(0.26,0.13,0.18),smoothstep(0.0,0.6,t)); c=mix(c,vec3f(0.09,0.07,0.14),smoothstep(0.5,1.0,t)); }
   if(C.sun.x>1.5){ c=mix(vec3f(0.90,0.94,0.98),vec3f(0.62,0.78,0.90),smoothstep(0.0,0.7,t)); c=mix(c,vec3f(0.34,0.52,0.72),smoothstep(0.6,1.0,t)); }
+  if(C.zen.w>0.5){ c=mix(C.hor.rgb,C.zen.rgb,smoothstep(0.0,0.95,t)); }
   if(C.view.w>0.5){ c=mix(vec3f(0.06,0.07,0.12),vec3f(0.10,0.12,0.20),t); }
   return vec4f(c,1.0);
 }`;
