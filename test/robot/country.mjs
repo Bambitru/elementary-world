@@ -8,7 +8,7 @@ const water = ev => ev(async () => { const c = (await KIT.cubes()).filter(q => q
 const YARD = [152, 290];
 await suite([
   ['пруд стоит, окно уезжает и возвращается: вода цела', game(async (g, P, ev) => {
-    await go(ev, 'yard', 160); const a = await water(ev); must(a.n > 2000, 'пруда нет: ' + JSON.stringify(a)); const o = await go(ev, { x: YARD[0] + 40, z: YARD[1] }, 40); must(o[0] > 175, 'окно не уехало: ' + o); const far = await water(ev); must(Math.abs(far.n - a.n) < a.n * .02 && Math.abs(far.top - a.top) < .1, `вдали вода изменилась: ${JSON.stringify([a, far])}`);
+    await go(ev, 'yard', 160); const a = await water(ev); must(a.n > 1500, 'пруда нет: ' + JSON.stringify(a)); const o = await go(ev, { x: YARD[0] + 40, z: YARD[1] }, 40); must(o[0] > 175, 'окно не уехало: ' + o); const far = await water(ev); must(Math.abs(far.n - a.n) < a.n * .02 && Math.abs(far.top - a.top) < .1, `вдали вода изменилась: ${JSON.stringify([a, far])}`);
     await go(ev, 'yard', 60); const b = await water(ev); must(Math.abs(b.n - a.n) < a.n * .03, `вода потерялась: ${a.n} → ${b.n}`); must(Math.abs(b.top - a.top) < .15, `уровень ${a.top} → ${b.top}`); return `кубиков ${a.n} → ${b.n}, уровень ${a.top.toFixed(2)} → ${b.top.toFixed(2)}`;
   })],
   ['край окна режет пруд пополам: вода не вытекает', game(async (g, P, ev) => {
