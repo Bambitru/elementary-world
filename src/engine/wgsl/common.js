@@ -21,7 +21,7 @@ struct Par {
   ro:vec4f, rd:vec4f, // глаз и луч под курсором
   late:vec4u          // x: сколько прошлых шагов процессор ещё не учёл
 }
-struct Body { p:vec4f, q:vec4f, v:vec4f, w:vec4f, e:vec4f, bits:array<vec4u,4> }
+struct Body { p:vec4f, q:vec4f, v:vec4f, w:vec4f, e:vec4f, bits:array<vec4u,4>, gv:vec4f, gw:vec4f } // gv, gw: скорость и вращение, добавленные наугад за шаги, про которые процессор ещё не знает
 fn matOf(w:f32)->u32{ return u32(w+0.5)&15u; }
 fn numOf(w:f32)->f32{ return f32((u32(w+0.5)>>4u)+1u); }
 fn nid(x:i32,y:i32,z:i32)->i32{ return x+NX*(y+NY*z); }

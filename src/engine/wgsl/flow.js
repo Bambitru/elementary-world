@@ -85,6 +85,7 @@ fn gain(b:u32,k:u32)->Gain{
   let b=g.x; if(b>=MAXB){return;} let step=U.dt*f32(SUB);
   if(b<U.nb&&B[b].p.w>0.0){
     var v=vec3f(0.0); var w=vec3f(0.0); var dx=vec3f(0.0); for(var k=min(U.late.x,RING-1u);k>0u;k--){ let g=gain(b,k); v+=g.v; w+=g.w; dx+=v*step; }
+    v-=B[b].gv.xyz; w-=B[b].gw.xyz; dx-=B[b].gv.xyz*step*0.5*f32(U.late.x+1u); // без того, что процессор уже добавил наугад
     B[b].p=vec4f(B[b].p.xyz+dx,B[b].p.w); B[b].v=vec4f(B[b].v.xyz+v,B[b].v.w); B[b].w=vec4f(B[b].w.xyz+w,B[b].w.w);
   }
   let n=(b*RING+U.frame%RING)*8u; for(var i=0u;i<8u;i++){ ring[n+i]=0; }

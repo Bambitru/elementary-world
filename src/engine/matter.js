@@ -18,7 +18,7 @@ export function createMatter(gpu, cfg) {
     pos: B(MAXP * 16, ST | OUT), vel: B(MAXP * 16, ST | OUT), aff: B(MAXP * 48, ST | OUT), str: B(MAXP * 32, ST), dsp: B(MAXP * 32, ST | OUT),
     grid: B(NN * 20, ST), gv: B(NN * 16, ST), hg: B(NN * 8, ST), tg: B(NN * 8, ST), glow: B(NN * 4, ST), lum: B(NN * 16, ST), stat: B((NN + cfg.BX * cfg.BY * cfg.BZ) * 4, ST),
     blk: B((NQ * 3 + 1) * 4, ST), order: B(MAXP * 4, ST), qargs: B(16, ST | U.INDIRECT), args: B(64, ST | U.INDIRECT), cnt: B((MAXP + 16) * 4, ST | OUT), req: B(REQ * 32, ST),
-    body: B(MAXB * 144, ST), react: B(MAXB * 64, ST | OUT), ring: B(MAXB * 16 * 32, ST), vox: B(MAXB * VSLOT * 8, ST), pick: B(32, ST | OUT), par: B(PAR * 16, U.UNIFORM | U.COPY_DST),
+    body: B(MAXB * 176, ST), react: B(MAXB * 64, ST | OUT), ring: B(MAXB * 16 * 32, ST), vox: B(MAXB * VSLOT * 8, ST), pick: B(32, ST | OUT), par: B(PAR * 16, U.UNIFORM | U.COPY_DST),
     tape: B(cfg.snap.cap * 32 * cfg.snap.count, ST), many: B(cfg.snap.count * 16, ST | OUT)
   };
   const lightTex = dev.createTexture({ size: [NX, NY, NZ], dimension: '3d', format: 'rgba8unorm', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }), lightView = lightTex.createView();

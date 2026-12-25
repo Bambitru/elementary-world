@@ -6,7 +6,7 @@ import { boxesOf } from './boxes.js';
 import { cross, jitter, mixPose, norm3, qconj, qmul, hash3 } from '../math.js';
 
 const KIND_ID = Object.keys(KINDS), AIR = 20, SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], ZERO = { x: 0, y: 0, z: 0 };
-const poseOf = o => ({ t: { ...o.rb.translation() }, q: { ...o.rb.rotation() } });
+const DRY = [0, 0, 0, 0, 0, 0], poseOf = o => ({ t: { ...o.rb.translation() }, q: { ...o.rb.rotation() } });
 
 export function createBodies({ RAPIER, cfg, spit, bus }) {
   const { S, SUB, VB, BX, BY, BZ, MAXB, VSLOT } = cfg, S3 = S ** 3;
@@ -20,7 +20,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function make(kind, x, y, z, { vox, rot } = {}) {
     const slot = freeSlot(); if (slot < 0) return null; const K = KINDS[kind], isBall = kind === 'ball', dim = isBall ? 3 * S : VB; // шар: полтора блока в поперечнике
     const d = RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setCanSleep(true).setCcdEnabled(true).setLinearDamping(.05).setAngularDamping(isBall ? .35 : .25); if (rot) d.setRotation(rot);
-    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, vox: vox || new Uint8Array(dim ** 3).fill(1), T: new Float32Array(dim ** 3).fill(K.born ?? AIR), avgT: K.born ?? AIR, hot: false, dirty: true, wet: 0, age: 0, shared: false };
+    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, vox: vox || new Uint8Array(dim ** 3).fill(1), T: new Float32Array(dim ** 3).fill(K.born ?? AIR), avgT: K.born ?? AIR, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false };
     if (isBall && !vox) { const r = dim / 2; for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) o.vox[k] = Math.hypot(a + .5 - r, b + .5 - r, c + .5 - r) <= r ? 1 : 0; }
     o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); me.list[slot] = o; me.newborn.push(slot); if (isBall) me.ball = o; shape(o); return o;
   }
@@ -90,19 +90,20 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   }
 
   // ---------- силы от веществ ----------
-  // Толчки, вращение и тепло, которые насчитала видеокарта за steps шагов: 16 чисел на предмет. С последнего из них прошло ещё behind шагов
+  // Толчки, вращение и тепло, которые насчитала видеокарта за steps шагов: 16 чисел на предмет. С последнего из них прошло ещё behind шагов.
+  // now: точная сила этого шага. Если ответ опаздывает, прикладываем спокойную догадку mean, а когда приходит настоящая сила, исправляем разницу:
+  // и скорость, и путь, который предмет прошёл бы с правильной силой. То же самое видеокарта делает у себя, см. CATCHUP
   function push(react) {
-    const { i: R, steps: n, behind = 0 } = react, need = react.behind === undefined ? 0 : n + behind, late = (behind + (n - 1) / 2) * tick; if (!n) return; // кадр без единого шага: сказать нечего
+    const { i: R, steps: n, behind = 0 } = react, need = react.behind === undefined ? 0 : n + behind; if (!n) return; // кадр без единого шага: сказать нечего
     for (const o of [...me.list]) {
-      if (!o || o.born === frame || o.age < need) continue; const k = o.slot * 16, add = R[k + 6] / 1000 / (n * SUB), J = [0, 1, 2].map(a => R[k + a] / 1000 / S), L = [3, 4, 5].map(a => R[k + a] / 100 / S / S);
-      const m = o.rb.mass(), s = m / (m + add * .8), was = o.wet; o.wet = add; o.rb.setGravityScale(s, false); // вещество вокруг делает предмет тяжелее на разгон, иначе лёгкое дрожит
+      if (!o || o.born === frame || o.age < need) continue; const { rb } = o, k = o.slot * 16, add = R[k + 6] / 1000 / (n * SUB), m = rb.mass(), s = m / (m + add * .8), was = o.wet; o.wet = add; rb.setGravityScale(add > .01 ? s : 1, false); // вещество вокруг делает предмет тяжелее на разгон, иначе лёгкое дрожит
       if (add > .01) {
-        const l = Math.hypot(...J) * s, lim = m * 9, c = l > lim ? lim / l * s : s; o.rb.applyImpulse({ x: J[0] * c, y: J[1] * c, z: J[2] * c }, true);
-        if (late > 0) { const q = o.rb.translation(), k = c / m * late; o.rb.setTranslation({ x: q.x + J[0] * k, y: q.y + J[1] * k, z: q.z + J[2] * k }, true); } // сила опоздала: проходим путь, который предмет прошёл бы с ней
-        const t = o.rb.translation(), w = o.rb.worldCom(), X = cross([t.x - w.x, t.y - w.y, t.z - w.z], J), I = m * .3, A = L.map((v, a) => v + X[a]), tl = Math.hypot(...A) * s, tc = tl > I * 6 ? I * 6 / tl * s : s; o.rb.applyTorqueImpulse({ x: A[0] * tc, y: A[1] * tc, z: A[2] * tc }, true);
-        const v = o.rb.linvel(), sp = Math.hypot(v.x, v.y, v.z), calm = sp < .35; o.rb.setLinearDamping(calm ? 2.4 : .35); if (me.held !== o) o.rb.setAngularDamping(calm ? 3 : 1.2);
+        const J = [0, 1, 2].map(a => R[k + a] / 1000 / S / n), L = [3, 4, 5].map(a => R[k + a] / 100 / S / S / n), t = rb.translation(), w = rb.worldCom(), X = cross([t.x - w.x, t.y - w.y, t.z - w.z], J), A = L.map((v, a) => v + X[a]), I = m * .3, l = Math.hypot(...J) * s, tl = Math.hypot(...A) * s, c = l > m * 9 ? m * 9 / l * s : s, tc = tl > I * 6 ? I * 6 / tl * s : s;
+        const f = [...J.map(v => v * c), ...A.map(v => v * tc)], old = o.mean; o.now = f; o.mean = old ? old.map((v, a) => v + (f[a] - v) * .2) : f; const v = rb.linvel(), sp = Math.hypot(v.x, v.y, v.z), calm = sp < .35; rb.setLinearDamping(calm ? 2.4 : .35); if (me.held !== o) rb.setAngularDamping(calm ? 3 : 1.2);
         if (was < .05 && sp > 2) bus.emit('splash', { x: t.x, y: t.y, z: t.z, power: sp * m });
-      } else { o.rb.setLinearDamping(.05); if (me.held !== o) o.rb.setAngularDamping(o.isBall ? .35 : .25); }
+      } else { o.now = o.mean = null; rb.setLinearDamping(.05); if (me.held !== o) rb.setAngularDamping(o.isBall ? .35 : .25); }
+      const F = o.now || DRY, fix = [0, 0, 0, 0, 0, 0], way = [0, 0, 0]; for (let i = Math.max(0, behind - 1); i < behind - 1 + n && i < o.used.length; i++) for (let a = 0; a < 6; a++) { const d = F[a] - o.used[i][a]; fix[a] += d; if (a < 3) way[a] += d * (i + 1) * tick / m; }
+      if (Math.hypot(...fix) > m * 1e-5) { rb.applyImpulse({ x: fix[0], y: fix[1], z: fix[2] }, true); rb.applyTorqueImpulse({ x: fix[3], y: fix[4], z: fix[5] }, true); const p = rb.translation(); rb.setTranslation({ x: p.x + way[0], y: p.y + way[1], z: p.z + way[2] }, true); } if (behind) o.now = null;
       const q = R[k + 7] / 100, wt = R[k + 11]; if (Math.abs(q) <= 2 || wt <= 0) continue;
       own(o); const c = qmul(qconj(o.rb.rotation()), [8, 9, 10].map(a => R[k + a] / wt / S)), got = []; let shock = 0;
       each(o.dim, (x, y, z, m) => { if (o.vox[m]) { const d = Math.hypot(x - c[0], y - c[1], z - c[2]); if (d < .5) got.push([m, 1 - d * 2]); } });
@@ -113,6 +114,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
 
   // ---------- шаг ----------
   function step(dt) { // возвращает true, если шар улетел с острова
+    for (const o of me.list) if (o) { const f = o.now || o.mean; o.now = null; o.used.unshift(f || DRY); if (o.used.length > 16) o.used.pop(); if (f) { o.rb.applyImpulse({ x: f[0], y: f[1], z: f[2] }, true); o.rb.applyTorqueImpulse({ x: f[3], y: f[4], z: f[5] }, true); } }
     for (const o of me.list) if (o) { o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); o.v0 = o.rb.linvel(); }
     world.timestep = tick = dt; world.step(events); frame++;
     const best = new Map(); events.drainContactForceEvents(e => {
@@ -132,18 +134,18 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     }
     for (const o of me.list) if (o) settle(o); return lost;
   }
-  function settle(o) { // пока предмет качается меньше чем на волос, на экране он стоит
+  function settle(o) { // пока предмет качается меньше чем на волос, на экране он стоит. На воде волос потолще
     const c = poseOf(o), a = o.s1; if (!a) { o.s0 = o.s1 = c; return; }
-    const d = Math.hypot(c.t.x - a.t.x, c.t.y - a.t.y, c.t.z - a.t.z), w = 2 * Math.sqrt(Math.max(0, 2 - 2 * Math.abs(a.q.x * c.q.x + a.q.y * c.q.y + a.q.z * c.q.z + a.q.w * c.q.w))), k = Math.max(0, Math.min(1, (d + w * .5 - .006) / .03));
+    const d = Math.hypot(c.t.x - a.t.x, c.t.y - a.t.y, c.t.z - a.t.z), w = 2 * Math.sqrt(Math.max(0, 2 - 2 * Math.abs(a.q.x * c.q.x + a.q.y * c.q.y + a.q.z * c.q.z + a.q.w * c.q.w))), soft = o.mean ? 3 : 1, k = Math.max(0, Math.min(1, (d + w * .5 - .006 * soft) / (.03 * soft)));
     o.s0 = d > 2 ? c : a; o.s1 = d > 2 ? c : k <= 0 ? a : mixPose(a, c, k);
   }
 
   // ---------- для видеокарты ----------
-  const F = new Float32Array(MAXB * 36), W = new Uint32Array(F.buffer);
-  function pack(mix) { // без аргумента: положения в начале шага, для расчёта; с аргументом: положения на экране
+  const F = new Float32Array(MAXB * 44), W = new Uint32Array(F.buffer);
+  function pack(mix, behind = 0) { // без mix: положения в начале шага, для расчёта; с ним: положения на экране. behind: сколько последних шагов сила была угадана
     F.fill(0); let nb = 0; for (const o of me.list) {
       if (!o) continue; nb = Math.max(nb, o.slot + 1); if (mix !== undefined && !o.s1) o.s0 = o.s1 = poseOf(o);
-      const k = o.slot * 36, p = mix === undefined ? { t: o.p0, q: o.q0 } : mixPose(o.s0, o.s1, mix), v = o.v1 || ZERO, w = o.rb.angvel(), e = o.isBall ? .75 * S : S / 2; if (mix === undefined) o.age++;
+      const k = o.slot * 44, p = mix === undefined ? { t: o.p0, q: o.q0 } : mixPose(o.s0, o.s1, mix), v = o.v1 || ZERO, w = o.rb.angvel(), e = o.isBall ? .75 * S : S / 2; if (mix === undefined) { o.age++; const I = o.mass * (o.isBall ? .225 : 1 / 6); for (let i = 0; i < behind && i < o.used.length; i++) for (let a = 0; a < 3; a++) { F[k + 36 + a] += o.used[i][a] / o.mass * S; F[k + 40 + a] += o.used[i][a + 3] / I; } }
       F.set([p.t.x * S, p.t.y * S, p.t.z * S, o.isBall ? e + 1 : e * 1.74 + .8, p.q.x, p.q.y, p.q.z, p.q.w, v.x * S, v.y * S, v.z * S, o.mass, w.x, w.y, w.z, o.avgT, e, e, e, o.isBall ? 1 : -KIND_ID.indexOf(o.kind)], k); // последнее: шар больше нуля, у остальных номер вида для раскраски
       if (!o.isBall) { const n = o.dim; for (let i = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) if (o.vox[i]) { const c = x + 8 * (y + 8 * z); W[k + 20 + (c >> 5)] |= 1 << (c & 31); } }
     }
@@ -163,12 +165,12 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
 
   // ---------- перемотка ----------
   function save() {
-    return { bytes: world.takeSnapshot(), list: me.list.map(o => { if (!o) return null; o.shared = true; const { K, rb, born, ...rest } = o; return { ...rest, handle: rb.handle, pose: poseOf(o) }; }) };
+    return { bytes: world.takeSnapshot(), list: me.list.map(o => { if (!o) return null; o.shared = true; const { K, rb, born, now, mean, used, ...rest } = o; return { ...rest, handle: rb.handle, pose: poseOf(o) }; }) };
   }
   function load(state, next) { // next: более поздний снимок, на экране предмет стоит между ними
     if (world) world.free(); world = RAPIER.World.restoreSnapshot(state.bytes); byCollider = new Map(); me.held = null; const old = me.list;
     me.list = state.list.map((s, i) => {
-      if (!s) { if (old[i]) gone.push(i); return null; } const { handle, pose, ...rest } = s, o = { ...rest, K: KINDS[s.kind], rb: world.getRigidBody(handle), dirty: !old[i] || old[i].vox !== s.vox || old[i].T !== s.T, s0: pose, s1: next && next.list[i] && next.list[i].kind === s.kind && Math.hypot(next.list[i].pose.t.x - pose.t.x, next.list[i].pose.t.y - pose.t.y, next.list[i].pose.t.z - pose.t.z) < 3 ? next.list[i].pose : pose, shared: true, born: frame };
+      if (!s) { if (old[i]) gone.push(i); return null; } const { handle, pose, ...rest } = s, o = { ...rest, K: KINDS[s.kind], rb: world.getRigidBody(handle), dirty: !old[i] || old[i].vox !== s.vox || old[i].T !== s.T, s0: pose, s1: next && next.list[i] && next.list[i].kind === s.kind && Math.hypot(next.list[i].pose.t.x - pose.t.x, next.list[i].pose.t.y - pose.t.y, next.list[i].pose.t.z - pose.t.z) < 3 ? next.list[i].pose : pose, shared: true, now: null, mean: null, used: [], born: frame };
       for (let c = 0; c < o.rb.numColliders(); c++) byCollider.set(o.rb.collider(c).handle, o); o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); return o;
     });
     me.ball = me.list[0];

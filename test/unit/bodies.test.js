@@ -59,7 +59,7 @@ test('удар о землю слышен: событие с местом и с�
 test('камень, упавший с большой высоты, крошится сам', () => { const { b, crumbs } = world(); b.make('stone', 4, 10, 4); run(b, 70); assert.ok(crumbs.length > 0); });
 test('вода толкает шар вверх', () => {
   const { b } = world(), i = new Int32Array(MAXB * 16); const m = b.ball.rb.mass(); i[1] = Math.round(m * 3 * 3 * 1000); i[6] = 3000;
-  b.push({ i, steps: 1 }); assert.ok(b.ball.rb.linvel().y > .3);
+  b.push({ i, steps: 1 }); b.step(1 / 60); assert.ok(b.ball.rb.linvel().y > .3); b.push({ i: new Int32Array(MAXB * 16), steps: 1 }); assert.equal(b.ball.wet, 0, 'вышел из воды'); assert.equal(b.ball.rb.gravityScale(), 1);
 });
 test('больше 48 предметов не помещается, и это не ошибка', () => { const { b } = world(); let last; for (let i = 0; i < MAXB + 3; i++) last = b.make('crate', 2 + i % 12, 6 + (i / 12 | 0), 4); assert.equal(last, null); assert.equal(b.list.filter(Boolean).length, MAXB); });
 test('снимок возвращает всё как было: места, формы, число предметов', () => {
@@ -95,9 +95,24 @@ test('разбитый лёд почти не оставляет крошки, �
   const left = kind => { let all = 0, crumbs = 0; for (let k = 0; k < 12; k++) { const { b, crumbs: dropped } = world(); all += count(b.make(kind, 5, 6, 4)); for (let n = 0, o; (o = b.list.find(o => o && o.kind === kind)) && n < 10; n++) b.strike(topOf(o), .62, .6); crumbs += dropped.length; } return crumbs / all; };
   const ice = left('ice'), stone = left('stone'); assert.ok(ice < .2, `льда ${ice.toFixed(2)}`); assert.ok(stone > .2 && stone < .5, `камня ${stone.toFixed(2)}`);
 });
-test('пустой ответ, без единого шага, ничего не меняет', () => { const { b } = world(), i = new Int32Array(MAXB * 16); i[1] = 90000; i[6] = 9000; b.push({ i, steps: 1 }); const v = b.ball.rb.linvel().y, wet = b.ball.wet; assert.ok(wet > 0 && v > 0); b.push({ i: new Int32Array(MAXB * 16), steps: 0 }); assert.equal(b.ball.rb.linvel().y, v); assert.equal(b.ball.wet, wet); });
+test('пустой ответ, без единого шага, ничего не меняет', () => { const { b } = world(), i = new Int32Array(MAXB * 16); i[1] = 90000; i[6] = 9000; b.push({ i, steps: 1 }); b.step(1 / 60); const v = b.ball.rb.linvel().y, wet = b.ball.wet; assert.ok(wet > 0 && v > 0); b.push({ i: new Int32Array(MAXB * 16), steps: 0 }); assert.equal(b.ball.rb.linvel().y, v); assert.equal(b.ball.wet, wet); });
 test('силы, посчитанные до появления предмета, ему не достаются', () => {
   const { b } = world(), s = b.make('crate', 8, 9, 4), i = new Int32Array(MAXB * 16); i[s.slot * 16 + 1] = 900000; i[s.slot * 16 + 6] = 9000; b.pack(); b.step(1 / 60); const v = s.rb.linvel().y;
-  b.push({ i, steps: 1, behind: 1 }); assert.equal(s.rb.linvel().y, v, 'ответ старше предмета'); b.pack(); b.push({ i, steps: 1, behind: 1 }); assert.ok(s.rb.linvel().y > v, 'а этот уже его');
+  b.push({ i, steps: 1, behind: 1 }); assert.equal(s.rb.linvel().y, v, 'ответ старше предмета'); b.pack(); b.push({ i, steps: 1, behind: 1 }); b.step(1 / 60); assert.ok(s.rb.linvel().y > v, 'а этот уже его');
   assert.deepEqual(b.newborn.splice(0), [0, s.slot]); assert.deepEqual(b.newborn, []);
 });
+// Вода понарошку: выталкивает по объёму шарового куска, тянет за собой воду, упруго отвечает на быстрый сдвиг и опаздывает.
+// Как и настоящий шейдер, она сама доводит предмет до места, где он окажется, когда процессор узнает о последних силах
+function pool(b, o, { level = 7, lag = 0, gaps = false, firm = 4, steps = 700 }) {
+  const m = o.rb.mass(), S = cfg.S, line = [], seen = [], gains = [], R0 = .75, dt = 1 / 60; let was = 0, at = null, spring = 0, sum = null, n = 0, applied = 0;
+  for (let i = 0; i < steps; i++) {
+    const { data } = b.pack(undefined, i - applied), k = o.slot * 44; let v = data[k + 9] / S - data[k + 37] / S, y = data[k + 1] / S - data[k + 37] / S * dt * (i - applied + 1) / 2, up = 0; for (let j = applied; j < i; j++) { up += gains[j]; y += up * dt; } v += up;
+    const h = Math.max(0, Math.min(2 * R0, level - y + R0)), add = o.isBall ? S ** 3 * Math.PI * h * h * (R0 - h / 3) : S ** 3 * Math.max(0, Math.min(1, level - y + .5)); at ??= y; spring = spring * .85 - firm * add * (y - at); const J = add * .4 * (.7 * was - v) + spring + add * 20 / 60; was = v; at = y; gains.push(J / (m + .8 * add));
+    sum = { J: J + (sum ? sum.J : 0), add: (sum ? sum.add : 0) + add }; n++; if (!gaps || i % 3 !== 1) { line.push({ ...sum, n, at: i }); sum = null; n = 0; }
+    if (line.length && line[0].at <= i - lag) { let r = null; while (line.length && line[0].at <= i - lag) { const q = line.shift(); r = r ? { J: r.J + q.J, add: r.add + q.add, n: r.n + q.n, at: q.at } : q; } const R = new Int32Array(16 * MAXB), a = o.slot * 16; R[a + 1] = Math.round(r.J * 1000 * S); R[a + 6] = Math.round(r.add * 1000 * cfg.SUB); b.push({ i: R, steps: r.n, behind: i - r.at }); applied = r.at + 1; }
+    b.step(dt); seen.push(o.rb.translation().y);
+  }
+  const tail = seen.slice(-150); return { swing: Math.max(...tail) - Math.min(...tail), y: tail.reduce((a, v) => a + v, 0) / tail.length, top: Math.max(...seen.slice(40)) };
+}
+test('шар на воде успокаивается, даже если видеокарта отвечает на четыре шага позже', () => { for (const lag of [0, 1, 2, 3, 4]) for (const firm of [0, 4]) for (const gaps of [false, true]) { const { b } = world(); b.ball.rb.setTranslation({ x: 8.5, y: 7.9, z: 8 }, true); const r = pool(b, b.ball, { lag, firm, gaps }), id = `опоздание ${lag}, упругость ${firm}, неровно ${gaps}: `; assert.ok(r.swing < .02, id + `качается на ${r.swing.toFixed(3)}`); assert.ok(Math.abs(r.y - 7.37) < .05, id + `высота ${r.y.toFixed(2)}`); assert.ok(r.top < 8.3, id + `выпрыгнул на ${r.top.toFixed(2)}`); } });
+test('лёд, который почти плавает у самого дна, не дрожит при любом опоздании', () => { for (const lag of [0, 1, 2, 3, 4]) { const { b } = world(), s = b.make('ice', 8.5, 3.55, 8), r = pool(b, s, { lag, level: 3.9, firm: 2 }); assert.ok(r.swing < .012, `опоздание ${lag}: дрожит на ${r.swing.toFixed(3)}`); assert.ok(r.y > 3.4 && r.y < 3.7, `высота ${r.y.toFixed(2)}`); } });
