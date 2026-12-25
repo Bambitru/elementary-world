@@ -30,7 +30,8 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   g.openAll = on => { g.save = { ...g.save, all: on }; onSave(g.save); if (g.free) { if (openTools(g.save).length) { g.tools = openTools(g.save); if (g.onLoad) g.onLoad(true); } else g.load(STAGES[0].id); } else if (!isOpen(g.save, g.stage.id)) g.load(g.first()); g.menu(); };
 
   g.returnBall = () => {
-    const [dx, dy, dz] = g.stage.rides ? mech.shift() : [0, 0, 0], at = g.stage.back || g.stage.ball, x = at[0] + dx, y = at[1] + dy, z = at[2] + dz, b = bodies.ball.rb; // шар на поршне возвращается на поршень b.setTranslation({ x, y: y + .4, z }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); b.setLinearDamping(.05); bodies.ball.s1 = null;
+    const [dx, dy, dz] = g.stage.rides ? mech.shift() : [0, 0, 0], at = g.stage.back || g.stage.ball, x = at[0] + dx, y = at[1] + dy, z = at[2] + dz, b = bodies.ball.rb; // шар на поршне возвращается на поршень
+    b.setTranslation({ x, y: y + .4, z }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); b.setLinearDamping(.05); bodies.ball.s1 = null;
     g.caught = false; g.stuck = 0; if (g.won < WIN_STEPS) g.won = 0; screen.pulse(false);
   };
   function burnBall() {
