@@ -39,3 +39,7 @@ export function readSave(text) { // чужое, старое и испорчен
   }
   return s;
 }
+
+export function mergeSaves(newer, older) { // две копии памяти: рекорды лучшие, способы вместе, настройка из новой
+  const a = readSave(newer), b = readSave(older); for (const { id } of STAGES) { const p = Math.max(a.best[id] || 0, b.best[id] || 0), w = [...new Set([...(b.ways[id] || []), ...(a.ways[id] || [])])]; if (p) a.best[id] = p; if (w.length) a.ways[id] = w; } return JSON.stringify(a);
+}

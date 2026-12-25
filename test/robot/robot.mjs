@@ -1,12 +1,12 @@
 // Робот: открывает собранный файл в Chrome с программной видеокартой и играет через ручки ?test
-import { createRequire } from 'node:module'; import { existsSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import path from 'node:path';
+import { createRequire } from 'node:module'; import { existsSync, mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { pathToFileURL } from 'node:url'; import path from 'node:path';
 const TOOLS = process.env.PLAYWRIGHT_DIR || '/opt/npm-tools/node_modules/', require = createRequire(TOOLS), { chromium } = require('playwright'), sharp = require('sharp');
 const ROOT = path.resolve(import.meta.dirname, '../..'), FILE = process.env.GAME || path.join(ROOT, 'dist/Элементарный мир.html'), CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 
-export async function open({ s = 3, w = 600, h = 400, q = '', live = false, smooth = false, touch = false, storage = null } = {}) {
+export async function open({ s = 3, w = 600, h = 400, q = '', live = false, smooth = false, touch = false, storage = null, profile = false } = {}) { // profile: обычный профиль на диске, без него окно как в режиме инкогнито
   if (!existsSync(FILE)) throw new Error('Сначала соберите игру: npm run build');
   const args = ['--no-sandbox', '--enable-unsafe-webgpu', '--disable-background-networking', ...(live ? ['--use-vulkan=swiftshader', '--enable-features=Vulkan', '--use-angle=vulkan'] : ['--use-webgpu-adapter=swiftshader'])];
-  const browser = await chromium.launch({ executablePath: CHROME, headless: true, args }), context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }), page = await context.newPage(), errors = [];
+  const look = { viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }, dir = profile ? mkdtempSync(path.join(tmpdir(), 'mir-')) : '', browser = profile ? await chromium.launchPersistentContext(dir, { executablePath: CHROME, headless: true, args, ...look }) : await chromium.launch({ executablePath: CHROME, headless: true, args }), context = profile ? browser : await browser.newContext(look), page = await context.newPage(), errors = [];
   page.on('console', m => { const t = m.text(); if (m.type() === 'error' && !/favicon|ERR_/.test(t)) errors.push(t.slice(0, 500)); }); page.on('pageerror', e => errors.push(String(e.stack || e).slice(0, 700)));
   if (storage) await page.addInitScript(storage);
   await page.goto(pathToFileURL(FILE).href + `?s=${s}${live ? '' : `&test&smooth=${smooth ? 1 : 0}`}${q}`);
@@ -19,7 +19,7 @@ export async function open({ s = 3, w = 600, h = 400, q = '', live = false, smoo
     const url = 'data:image/png;base64,' + (await img.png().toBuffer()).toString('base64'); await ev(u => { const v = document.getElementById('view'); let i = document.getElementById('photo'); if (!i) { i = new Image(); i.id = 'photo'; i.style.cssText = 'position:fixed;inset:0;width:100%;height:100%'; v.after(i); } i.src = u; document.getElementById('fps').textContent = '60'; return i.decode(); }, url);
     await page.screenshot({ path: file + '.png' }); await ev(() => document.getElementById('photo').remove());
   }
-  return { page, ev, shot, errors, close: () => browser.close(), run: n => ev(n => KIT.run(n), n) };
+  return { page, ev, shot, errors, close: async () => { await browser.close(); if (dir) rmSync(dir, { recursive: true, force: true }); }, run: n => ev(n => KIT.run(n), n) };
 }
 
 // Маленький прогон проверок: имя, функция; отчёт строками, код выхода 1 при провале

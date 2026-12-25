@@ -15,17 +15,18 @@ import { createInput } from './play/input.js';
 import { createGame } from './play/game.js';
 import { createTools } from './play/tools.js';
 import { SANDBOX } from './stages.js';
-import { readSave } from './score.js';
+import { mergeSaves, readSave } from './score.js';
+import { openMemory } from './memory.js';
 import { expose } from './testkit.js';
 
 const query = new URLSearchParams(location.search), TEST = query.has('test'), LIVE = !TEST || query.get('test') === 'live', FLIGHT = !TEST || query.has('flight'), SAVE = 'elementary-world', HARDWARE = 'elementary-world-gpu';
-const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* сохранение закрыто: играем без него */ } } };
+let store = { get: () => null, set() { }, lasting: false }; // в проверках без живого цикла ничего не помним
 const hardware = () => { try { const h = JSON.parse(store.get(HARDWARE)); return h && typeof h === 'object' ? h : {}; } catch { return {}; } };
 
 async function start() {
-  const screen = createScreen(); let gpu; try { gpu = await openGPU(); } catch (e) { return screen.fail(e.message); }
+  const screen = createScreen(), memory = LIVE ? openMemory({ [SAVE]: mergeSaves, [HARDWARE]: null }) : store; let gpu; try { gpu = await openGPU(); } catch (e) { return screen.fail(e.message); }
   const quiet = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = quiet; // Rapier ругается на собственный запуск
-  const hw = hardware(), S = hw.coarse ? 3 : +query.get('s') || (gpu.weak ? 3 : 4), cfg = makeConfig(S === 4 ? 4 : 3), canvas = screen.el('view'), bus = createBus(), camera = createCamera();
+  store = await memory; const hw = hardware(), S = hw.coarse ? 3 : +query.get('s') || (gpu.weak ? 3 : 4), cfg = makeConfig(S === 4 ? 4 : 3), canvas = screen.el('view'), bus = createBus(), camera = createCamera();
   gpu.progress = screen.loading; let matter, draw; const smooth = query.has('smooth') ? query.get('smooth') === '1' : undefined, rich = query.has('rich') ? query.get('rich') !== '0' : hw.rich !== false;
   try { matter = await gpu.attempt(() => createMatter(gpu, cfg)); draw = await createDraw(gpu, cfg, matter, canvas, { offscreen: !LIVE, smooth, rich, bus }); }
   catch (e) { return screen.fail('Видеокарта не приняла программу игры. Обновите браузер, а если не поможет, пришлите мне этот текст: ' + e.message.slice(0, 300)); }
@@ -39,10 +40,10 @@ async function start() {
   let dead = false; const remember = o => store.set(HARDWARE, JSON.stringify({ ...hardware(), ...o })), reload = ms => { if (LIVE) setTimeout(() => location.reload(), ms); };
   function rescue(why, lighter) {
     if (dead) return; dead = true; console.error('сбой', why); const now = Date.now(), again = now - (hardware().crash || 0) < 20000; remember({ crash: now, stage: game.stage && game.stage.id, ...(lighter ? { budget: Math.max(FLOOR, Math.round(matter.budget * .6)), ...(draw.rich ? { rich: false, sorry: true } : {}) } : {}) });
-    if (again) return screen.fail('Игра дважды подряд не выдержала. Обновите страницу, а если повторится, пришлите мне этот текст: ' + why); screen.fail(lighter ? 'Видеокарта не справилась. Перезапускаю игру полегче…' : 'Игра споткнулась. Перезапускаю…', 'Минутку'); reload(1300);
+    if (again || !store.lasting) return screen.fail('Игра ' + (again ? 'дважды подряд ' : '') + 'не выдержала. Обновите страницу, а если повторится, пришлите мне этот текст: ' + why); screen.fail(lighter ? 'Видеокарта не справилась. Перезапускаю игру полегче…' : 'Игра споткнулась. Перезапускаю…', 'Минутку'); reload(1300);
   }
   function lighten() { // мелкая сетка не по силам: та же игра на крупной. Если запомнить негде, не перезапускаем по кругу
-    remember({ coarse: true, stage: game.stage.id }); if (!hardware().coarse) return; dead = true; screen.fail('Делаю физику полегче, чтобы игра шла плавно…', 'Минутку'); reload(900);
+    remember({ coarse: true, stage: game.stage.id }); if (!store.lasting) return; dead = true; screen.fail('Делаю физику полегче, чтобы игра шла плавно…', 'Минутку'); reload(900);
   }
   gpu.dev.lost.then(i => { if (i.reason !== 'destroyed') rescue(i.message || 'видеокарта сбросилась', true); });
 
