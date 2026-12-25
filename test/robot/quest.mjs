@@ -35,7 +35,7 @@ export const driver = ([INK, T]) => {
     async dune(p, L, A) { await B.go(...L(3.5, 8.5)); await B.go(...L(4.4, 8.5)); await B.use('sand', A(7.2, 4.2, 8.5), 2.6); await B.wait(1); },
     async ford(p, L, A) { await B.go(...L(3.4, 8.5)); for (const x of [6.6, 7.5, 8.4]) await B.use('sand', A(x, 4, 8.5), 1.05); await B.wait(1.5); },
     async storm(p, L) { const calm = () => { const w = p.wind, c = q.meta().r.wind % (w.calm + w.blow); return c < .25; }; await B.go(...L(2, 8.5)); await B.wait(6, calm); await B.go(...L(5, 8.3)); await B.wait(6, calm); await B.go(...L(9, 8.3)); await B.wait(6, calm); },
-    async pyramid(p, L) { await B.go(...L(2.2, 8.5)); await B.go(...L(8, 8.5)); await B.go(...L(8, 3.6)); await B.go(...L(8, 6)); },
+    async pyramid(p, L) { await B.go(...L(2.2, 8.5)); for (let i = 0; i < 4; i++) try { await B.go(...L(8, 8.5), { limit: 8 }); await B.go(...L(8, 3.6), { limit: 5 }); break; } catch (e) { B.say.push('соскользнул с пирамиды'); await B.go(...L(8, 11), { limit: 9 }); } await B.go(...L(8, 6)); }, // за кристаллом можно и не попасть с первого раза
     async mire(p, L) { await B.go(...L(2.4, 8.3)); await B.hop(...L(5, 5)); await B.hop(...L(8, 7)); await B.hop(...L(11, 10)); await B.hop(...L(13.5, 8.5)); },
     async thorns(p, L) { await B.go(...L(3.5, 8.5)); },
     async steam(p, L, A) { await B.go(...L(7.6, 8.5)); for (let i = 0; i < 4 && !game.mech.on; i++) { await B.use('fire', A(5, 4.6, 3), 5.6, () => game.mech.on); if (!game.mech.on) await B.wait(4, () => game.mech.on); } if (!game.mech.on) bad('пар не нажал кнопку: ' + JSON.stringify(KIT.matter.zones[0])); await B.go(...L(10.5, 8.5), { near: .4 }); await need(() => t().y > p.org[1] + 7.6, 9, 'платформа не подняла шар'); },
