@@ -114,3 +114,6 @@ test('и на полном разгоне через стены большого
     for (const [right, ahead] of [[1, 0], [-1, 0], [.7, .7], [-.7, .7], [.35, .94], [-.35, .94]]) { b.setTranslation({ x: ex + .4, y: p.floor + .76, z: ez }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); for (let j = 0; j < 4; j++) { w.q.want = [right, ahead]; w.step(9); w.q.leap(true); if (w.q.skills.dash) w.q.rush(); w.step(3); w.q.leap(false); w.step(40); const t = b.translation(); if (t.y > p.floor + 2.4) far = Math.max(far, t.y - p.floor); } }
     assert.ok(far < 3.2, `${p.land}: шар оказался на ${far.toFixed(1)} выше пола`); assert.equal(w.q.part, k); }
 });
+test('нажали рывок в перелёте: на новой земле шар сам не срывается с места', () => {
+  const w = start(28), q = W.parts[29]; w.q.launch(); w.step(5); assert.equal(w.q.state, 'flight'); w.q.haste(true); w.step(2); w.q.haste(false); w.q.rush(); for (let i = 0; i < 700 && w.q.state === 'flight'; i++) w.step(1); assert.equal(w.q.part, 29); w.q.want = [0, 1]; let top = 0; for (let i = 0; i < 30; i++) { w.step(1); const v = w.bodies.ball.rb.linvel(); top = Math.max(top, Math.hypot(v.x, v.z)); } assert.ok(top < 7, `сорвался на ${top.toFixed(1)}`); assert.ok(q);
+});

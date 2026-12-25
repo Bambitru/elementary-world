@@ -16,7 +16,7 @@ function wipe(map, [W, H], [cx, cz]) { for (let z = cz * CELL; z < (cz + 1) * CE
 
 export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, draw, mechs, onSave = () => { } }) {
   const { S } = cfg, me = { on: false, state: 'off', part: 0, parts: [], want: [0, 0], held: false, back: null, mech: mechs[0], ...fresh() }; let world = null, land = null, r = null, spawned = new Set(), falling = [], clock = 0, look = { idle: 9, dist: 9.5, held: false, ang: 0, base: 0 }, told = '', ready = 0, boost = 0, press = null, trail = [];
-  const calm = () => ({ air: 9, leap: 9, wantLeap: 9, soak: 9, dash: 0, cool: 0, sink: 0, hot: 0, firm: 0, wind: 0, vents: 0, charge: {}, crumb: [], heat: [], fire: [], stones: [], icicles: [], flight: null, open: false, shut: false });
+  const calm = () => ({ air: 9, leap: 9, wantLeap: 9, wantDash: false, soak: 9, dash: 0, cool: 0, sink: 0, hot: 0, firm: 0, wind: 0, vents: 0, charge: {}, crumb: [], heat: [], fire: [], stones: [], icicles: [], flight: null, open: false, shut: false });
   const ball = () => bodies.ball.rb, at = () => ball().translation(), speed = () => SPEED[Math.min(me.skills.speed, SPEED.length - 1)] * (1 + boost), part = () => me.parts[me.part], kindAt = (x, y, z) => land.at(Math.floor(x), Math.floor(y), Math.floor(z));
 
   // ---------- начало, сохранение ----------
