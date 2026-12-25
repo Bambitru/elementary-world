@@ -38,7 +38,7 @@ export function decorOf(stage, land, rich = 1, area = null) { // rich: доля 
     let y = BY - 1; while (y >= 0 && !at(x, y, z)) y--; if (y < 0) continue; const k = at(x, y, z), px = x + span(.2, .8), pz = z + span(.2, .8);
     for (let v = y, n = 0; v > y - 14 && v >= 0; v--) { const c = CROWN[at(x, v, z)]; if (c) { foliage(x, v, z, C[c[0]], c[0] === 'pine' && (k === T.SNOW || k === P.FIRN), c[1]); n++; } else if (n && at(x, v, z)) break; }
     if (k === T.GRASS || k === P.TAIGA || k === P.STEPPE || k === P.MOSS) { const cold = k === P.TAIGA, colors = cold ? C.taiga : k === P.STEPPE ? C.steppe : C.blade; grass(x, y + 1, z, k === P.STEPPE ? 20 : 15, .07, cold ? .24 : .20, colors); if (r() < (k === P.STEPPE ? .03 : .07)) flower(px, y + 1, pz); if (r() < .02) pebble(px, y + 1, pz, C.rock); if (cold && r() < .02) mushroom(px, y + 1, pz); }
-    else if (k === P.TURF) grass(x, y + 1, z, 9, .03, .06); else if (k === T.SNOW && r() < .05) clump(px, y + 1, pz, span(.16, .3), 14, C.snow, .42);
+    else if (k === P.TURF || k === P.PITCH) grass(x, y + 1, z, 9, .03, .06); else if (k === T.SNOW && r() < .05) clump(px, y + 1, pz, span(.16, .3), 14, C.snow, .42);
   }
   else for (let z = 0; z < BZ; z++) for (let y = 0; y < BY; y++) for (let x = 0; x < BX; x++) {
     const k = at(x, y, z); if (!k) continue; const open = !at(x, y + 1, z), play = inside.has(key(x, y, z)) && !free, rim = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => !at(x + a, y, z + b)), shade = [5, 6, 7].some(h => at(x, h, z)), px = x + span(.2, .8), pz = z + span(.2, .8);

@@ -26,7 +26,7 @@ export function createCamera() {
     trip = { from: { ...at }, to: end, t: 0, T: seconds ?? clamp(.7 + far / 90, .7, 3.2), up: Math.min(95, far * .34) }; me.lift = Math.max(0, end.ty - me.ground(place.x, place.z) - 1); Object.assign(to, end);
   };
   me.arrive = () => { const end = { ...to }; at.yaw = to.yaw + .9; at.pitch = .85; at.dist = 150; trip = { from: { ...at }, to: end, t: 0, T: 3.4, up: 0 }; }; // первый раз прилетаем издалека, видно всю страну
-  const solid = (x, y, z) => land.at(Math.floor(x), Math.floor(y), Math.floor(z)) > 0, tight = p => { for (let i = 0; i < 8; i++) if (solid(p[0] + (i & 1 ? .7 : -.7), p[1] + (i & 2 ? .5 : -.7), p[2] + (i & 4 ? .7 : -.7))) return true; return false; };
+  const tight = p => { const a = p.map(v => Math.floor(v - .6)), b = p.map(v => Math.floor(v + .6)); for (let x = a[0]; x <= b[0]; x++) for (let y = a[1]; y <= b[1]; y++) for (let z = a[2]; z <= b[2]; z++) if (land.at(x, y, z)) return true; return false; };
 
   me.update = (aspect, seconds) => { // без seconds камера сразу на месте
     if (trip) {

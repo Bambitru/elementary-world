@@ -14,6 +14,7 @@
   <button class="btn icon" id="back" type="button" title="Держите, чтобы перемотать назад (Z)" aria-label="Перемотать назад: держать"><canvas aria-hidden="true"></canvas></button>
   <button class="btn" id="return" type="button" title="B">Вернуть шар</button>
   <button class="btn" id="again" type="button" title="R">Заново</button>
+  <button class="btn" id="places" type="button" aria-expanded="false" aria-controls="map" title="M" hidden>Места</button>
   <button class="btn" id="more" type="button" aria-expanded="false" aria-controls="panel">Ещё</button>
 </div>
 <div id="rewind" class="box" hidden><canvas aria-hidden="true"></canvas><b id="rewindTime">0,0 с</b></div>
@@ -30,7 +31,12 @@
   <p id="info"></p>
   <p id="gpuTip" hidden>Игра идёт на встроенной видеокарте. Чтобы включить мощную, откройте в Windows «Система», «Дисплей», «Графика», добавьте браузер и выберите «Высокая производительность».</p>
 </div>
+<div id="map" class="box" role="dialog" aria-label="Карта страны" hidden>
+  <div id="land"><canvas id="chart" title="Щёлкните, чтобы полететь"></canvas><div id="pins"></div><i id="ballAt" title="Шар"></i><i id="here" title="Вы здесь"></i></div>
+  <div id="list"></div>
+</div>
 <p id="how">Правая кнопка или Shift: повернуть<br>Колесо: ближе и дальше<br>Z: перемотать назад</p>
+<p id="howFly" hidden>WASD или стрелки: лететь<br>E и Q: выше и ниже, Shift: быстрее<br>Правая кнопка: повернуть<br>Колесо: ближе и дальше<br>M: карта, B: шар сюда</p>
 <div id="low"><div id="hint" class="box" role="status"></div><div id="bar" class="box" role="toolbar" aria-label="Инструменты"></div></div>
 <div id="fx" aria-hidden="true"></div>
 <div id="won" class="box dlg" role="dialog" aria-labelledby="wonTitle" hidden>

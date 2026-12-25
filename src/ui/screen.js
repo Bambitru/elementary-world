@@ -58,6 +58,8 @@ export function createScreen() {
   };
   me.place = p => me.hint(p.full + '. ' + p.note, 7000);
   me.closeWon = () => { $('won').hidden = true; }; me.isWon = () => !$('won').hidden;
+  me.world = on => { $('places').hidden = !on; $('howFly').hidden = !on; $('how').hidden = on; $('return').textContent = on ? 'Шар сюда' : 'Вернуть шар'; };
+  me.wait = text => { $('load').lastElementChild.textContent = text; $('load').hidden = false; };
   me.panel = open => { const v = open ?? $('panel').hidden; $('panel').hidden = !v; $('more').setAttribute('aria-expanded', v); };
   me.pressed = (id, on) => $(id).setAttribute('aria-pressed', on);
   me.rewind = sec => { $('rewind').hidden = sec === null; if (sec !== null) $('rewindTime').textContent = sec.toFixed(1).replace('.', ',') + ' с'; };

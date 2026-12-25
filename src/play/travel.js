@@ -3,6 +3,8 @@
 import { M } from '../materials.js';
 import { jitter } from '../math.js';
 import { PLACES, placeAt } from '../world/places.js';
+import { P as INK } from '../world/paint.js';
+import { T } from '../stages/blocks.js';
 
 const BOX = [16, 11, 16], LOW = 4.5, NEAR = 38, FAR = 74; // размер окна; на какой высоте в нём земля; когда игрушки места появляются и исчезают
 const CALM = { act: [3.2, 2.4, 3.2], ball: [2.8, 2.2, 2.8], look: [4.5, 2.6, 4.5] };
@@ -12,8 +14,8 @@ export function slide(org, p, calm = CALM.look) { // новое место ок�
 }
 
 export function createTravel({ cfg, matter, bodies, camera, screen, bus }) {
-  const { S } = cfg, me = { on: false, follow: false, goals: 0, place: null, yards: new Set() }; let world = null, spot = null, kind = 'look', calm = 0, clock = 0, moved = 0, scored = 0, was = null;
-  me.enter = w => { world = w; me.on = !!w; me.follow = false; me.goals = 0; me.place = null; me.yards = new Set(); spot = null; clock = moved = scored = calm = 0; was = null; };
+  const { S } = cfg, me = { on: false, follow: false, goals: 0, place: null, yards: new Set() }; let world = null, spot = null, kind = 'look', calm = 0, clock = 0, moved = 0, scored = 0, was = null, age = [];
+  me.enter = w => { world = w; me.on = !!w; me.follow = false; me.goals = 0; me.place = null; me.yards = new Set(); spot = null; clock = moved = scored = calm = 0; was = null; age = w ? w.vents.map(() => 0) : []; };
   me.act = p => { if (!me.on) return; spot = [p.x, p.y, p.z]; kind = 'act'; calm = 1.1; }; // инструмент работает в этой точке
   me.kicked = () => { if (me.on) me.follow = true; };
   me.free = () => { me.follow = false; };
@@ -22,6 +24,7 @@ export function createTravel({ cfg, matter, bodies, camera, screen, bus }) {
 
   function look() { // за чем следит окно
     const b = bodies.ball, t = b.rb.translation(), v = b.rb.linvel(), sp = Math.hypot(v.x, v.y, v.z), c = camera.goal; if (calm > 0) return; // только что работал инструмент: даём веществу долиться
+    if (bodies.held && bodies.held !== b) { const h = bodies.held.rb.translation(); spot = [h.x, h.y, h.z]; kind = 'act'; calm = .3; was = [c.tx, c.tz]; return; } // несут предмет: у цели может быть вода
     if (me.follow || bodies.held === b || sp > .7 && Math.hypot(t.x - camera.target.tx, t.z - camera.target.tz) < 60) { spot = [t.x + v.x * .22, t.y, t.z + v.z * .22]; kind = 'ball'; was = [c.tx, c.tz]; return; }
     if (!camera.travelling && (!was || Math.hypot(c.tx - was[0], c.tz - was[1]) > 2.5)) { was = [c.tx, c.tz]; spot = [c.tx, Math.min(c.ty, camera.ground(c.tx, c.tz) + 1), c.tz]; kind = 'look'; } // камеру увели на новое место
   }
@@ -41,7 +44,9 @@ export function createTravel({ cfg, matter, bodies, camera, screen, bus }) {
   // ---------- гейзеры, трубы, ворота ----------
   function breathe(dt) {
     const o = matter.origin, near = ([x, y, z]) => x > o[0] + 2 && x < o[0] + 14 && z > o[2] + 2 && z < o[2] + 14 && y > o[1] + 1 && y < o[1] + 7; if (matter.alive() > matter.budget * .8) return;
-    world.vents.forEach((v, i) => { if (!near(v)) return; const t = (clock + i * 2.7) % 9; if (t > 2.6) return; const k = Math.min(1, t * 2, (2.6 - t) * 2), put = (m, T, n, up) => { for (let q = 0; q < n * k; q++) matter.add((v[0] + .5 + jitter(.5)) * S, (v[1] + .3 + Math.random() * .3) * S, (v[2] + .5 + jitter(.5)) * S, m, jitter(.8) * S, up * (.85 + Math.random() * .3) * S, jitter(.8) * S, T); }; put(M.steam, 170, 5, 7.5); if (Math.random() < .5) put(M.water, 92, 3, 9); });
+    world.vents.forEach((v, i) => { // прилетели к гейзеру: через секунду он бьёт, потом отдыхает
+      if (!near(v)) { age[i] = 0; return; } age[i] += dt; const t = age[i] % 7.5 - 1; if (t < 0 || t > 2.8) return; const k = Math.min(1, t * 2, (2.8 - t) * 2), put = (m, T, n, up) => { for (let q = 0; q < n * k; q++) matter.add((v[0] + .5 + jitter(.5)) * S, (v[1] + .3 + Math.random() * .3) * S, (v[2] + .5 + jitter(.5)) * S, m, jitter(.8) * S, up * (.85 + Math.random() * .3) * S, jitter(.8) * S, T); }; put(M.steam, 170, 5, 7.5); if (Math.random() < .5) put(M.water, 92, 3, 9);
+    });
     if (Math.random() < dt * 9) for (const v of world.smoke) if (near(v)) matter.add((v[0] + .5) * S, (v[1] + .3) * S, (v[2] + .5) * S, M.smoke, jitter(.3) * S, 1.2 * S, jitter(.3) * S, 160);
   }
   function goal(dt) {
@@ -49,7 +54,11 @@ export function createTravel({ cfg, matter, bodies, camera, screen, bus }) {
     const t = bodies.ball.rb.translation(); if (!world.park.goals.some(([x0, y0, z0, x1, y1, z1]) => t.x > x0 && t.x < x1 && t.y > y0 && t.y < y1 + .4 && t.z > z0 && t.z < z1)) return; me.goals++; scored = 2.4; bus.emit('goal', { x: t.x, y: t.y, z: t.z, n: me.goals }); screen.hint(me.goals === 1 ? 'Гол! Шар вернётся на центр поля' : `Гол! Уже ${me.goals}`, 4000);
   }
   me.put = p => { const b = bodies.ball.rb; b.setEnabled(true); bodies.ball.parked = false; b.setTranslation(p, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); b.setLinearDamping(.05); bodies.ball.s1 = null; };
-  me.call = () => { const t = camera.goal, x = t.tx, z = t.tz; let y = camera.ground(x, z) + 1.2; for (let i = 0; i < 40 && bodies.blocked(x, y, z); i++) y++; me.put({ x, y, z }); me.follow = false; }; // шар туда, куда смотрим
+  const firm = (x, z) => { const l = world.land, y = l.top(Math.floor(x), Math.floor(z)), k = l.at(Math.floor(x), y, Math.floor(z)); return y > 0 && k !== T.MAGMA && k !== INK.WATER && Math.abs(y + 1 - camera.ground(x, z)) < 1.5 && !bodies.blocked(x, y + 1.8, z) ? y + 1.8 : 0; };
+  me.call = () => { // шар туда, куда смотрим: на ближайшую твёрдую землю, не в лаву и не в воду
+    const t = camera.goal; me.follow = false; for (let r = 0; r < 14; r += .75) for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, x = t.tx + Math.cos(a) * r, z = t.tz + Math.sin(a) * r, y = firm(x, z); if (y) return me.put({ x, y, z }); if (!r) break; }
+    me.put({ x: t.tx, y: camera.ground(t.tx, t.tz) + 1.5, z: t.tz });
+  };
   me.go = p => { me.follow = false; camera.go(p); };
   me.meta = () => ({ on: me.on, goals: me.goals, yards: [...me.yards], scored }); me.setMeta = m => { if (!m) return; me.goals = m.goals; me.yards = new Set(m.yards); scored = m.scored; spot = mid(); kind = 'look'; was = [camera.goal.tx, camera.goal.tz]; };
   return me;

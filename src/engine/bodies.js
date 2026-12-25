@@ -17,7 +17,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   const me = { // newborn: места новых предметов, на видеокарте там ещё записаны силы прежних
     list: new Array(MAXB).fill(null), ball: null, held: null, newborn: [], get world() { return world; },
     origin: [0, 0, 0] // начало окна физики: видеокарта считает от него
-  }, gone = [], near = new Map(); let land = null; // near: куски земли, которые сейчас есть у Rapier
+  }, gone = [], near = new Map(); let land = null, soon = []; // near: куски земли, которые сейчас есть у Rapier; soon: понадобятся скоро, строим по одному за шаг
 
   // ---------- появление и форма ----------
   const freeSlot = () => me.list.findIndex(o => !o);
@@ -209,7 +209,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     return { bytes: world.takeSnapshot(), near: [...near].map(([key, rb]) => [key, rb.handle]), list: me.list.map(o => { if (!o) return null; o.shared = true; const { K, rb, born, now, mean, used, ...rest } = o; return { ...rest, handle: rb.handle, pose: poseOf(o) }; }) };
   }
   function load(state, next) { // next: более поздний снимок, на экране предмет стоит между ними
-    if (world) world.free(); world = RAPIER.World.restoreSnapshot(state.bytes); near.clear(); for (const [key, h] of state.near) near.set(key, world.getRigidBody(h)); byCollider = new Map(); me.held = null; const old = me.list;
+    if (world) world.free(); world = RAPIER.World.restoreSnapshot(state.bytes); near.clear(); soon = []; for (const [key, h] of state.near) near.set(key, world.getRigidBody(h)); byCollider = new Map(); me.held = null; const old = me.list;
     me.list = state.list.map((s, i) => {
       if (!s) { if (old[i]) gone.push(i); return null; } const { handle, pose, ...rest } = s, o = { ...rest, K: KINDS[s.kind], rb: world.getRigidBody(handle), dirty: !old[i] || old[i].vox !== s.vox || old[i].T !== s.T, s0: pose, s1: next && next.list[i] && next.list[i].kind === s.kind && Math.hypot(next.list[i].pose.t.x - pose.t.x, next.list[i].pose.t.y - pose.t.y, next.list[i].pose.t.z - pose.t.z) < 3 ? next.list[i].pose : pose, shared: true, now: null, mean: null, used: [], born: frame };
       for (let c = 0; c < o.rb.numColliders(); c++) byCollider.set(o.rb.collider(c).handle, o); o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); return o;
@@ -220,18 +220,19 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function reset(l) { // l: карта блоков
     land = l;
     if (world) world.free(); world = new RAPIER.World({ x: 0, y: -G, z: 0 }); events ||= new RAPIER.EventQueue(true); byCollider = new Map(); me.list.forEach((o, i) => { if (o) gone.push(i); }); me.list = new Array(MAXB).fill(null); me.ball = null; me.held = null;
-    near.clear(); around();
+    near.clear(); soon = []; around();
   }
   // Земля приходит кусками 16×16×16 вокруг окна физики. Стекло и лёд скользкие, в воду предмет погружается до половины блока
   const CUBE = 16, FEEL = [[.8, .2], [.2, .2], [.03, .05], [.5, .05]], feel = t => !t ? -1 : t === LAND.GLASS || t === LAND.METAL ? 1 : t === INK.LAKEICE ? 2 : t === INK.WATER ? 3 : 0;
   const keyOf = (x, y, z) => x + 64 * (y + 64 * z);
   function around() { // вокруг окна и вокруг каждого предмета; дальние куски убираем не сразу, чтобы не строить их снова на обратном пути
     const n = land.size.map(v => Math.ceil(v / CUBE)), mark = (set, lo, hi) => { const a = lo.map(v => Math.max(0, Math.floor(v / CUBE))), b = hi.map((v, i) => Math.min(n[i] - 1, Math.floor(v / CUBE))); for (let z = a[2]; z <= b[2]; z++) for (let y = a[1]; y <= b[1]; y++) for (let x = a[0]; x <= b[0]; x++) set.add(keyOf(x, y, z)); };
-    const want = new Set(), keep = new Set(), O = me.origin, all = (p, q, set, r) => mark(set, p.map(v => v - r), q.map(v => v + r)); for (const [set, r] of [[want, 5], [keep, 20]]) { all(O, [O[0] + BX, O[1] + BY, O[2] + BZ], set, r); for (const o of me.list) if (o && !o.fixed) { const t = o.rb.translation(), p = [t.x, t.y, t.z]; o.cell = cellOf(t); all(p, p, set, r); } }
-    for (const [key, rb] of near) if (!keep.has(key)) { world.removeRigidBody(rb); near.delete(key); } for (const key of want) if (!near.has(key)) near.set(key, chunk(key % 64, (key >> 6) % 64, key >> 12));
+    const want = new Set(), next = new Set(), keep = new Set(), O = me.origin, all = (p, q, set, r) => mark(set, p.map(v => v - r), q.map(v => v + r)); for (const [set, r] of [[want, 2], [next, 9], [keep, 22]]) { all(O, [O[0] + BX, O[1] + BY, O[2] + BZ], set, r); for (const o of me.list) if (o && !o.fixed) { const t = o.rb.translation(), p = [t.x, t.y, t.z]; o.cell = cellOf(t); all(p, p, set, r); } }
+    for (const [key, rb] of near) if (!keep.has(key)) { world.removeRigidBody(rb); near.delete(key); } for (const key of want) build(key); soon = [...next].filter(key => !near.has(key));
   }
+  const build = key => { if (!near.has(key)) near.set(key, chunk(key % 64, (key >> 6) % 64, key >> 12)); };
   const cellOf = t => (Math.floor(t.x / 4) + 512 * (Math.floor(t.y / 4) + 64) + 131072 * Math.floor(t.z / 4));
-  const roam = () => { if (land.big && me.list.some(o => o && !o.fixed && o.cell !== cellOf(o.rb.translation()))) around(); }; // предмет укатился: земля нужна и там
+  const roam = () => { if (soon.length) build(soon.pop()); if (land.big && me.list.some(o => o && !o.fixed && o.cell !== cellOf(o.rb.translation()))) around(); }; // предмет укатился: земля нужна и там
   function park() { // окно уехало: предмет, который держало вещество, ждёт его возвращения на месте
     for (const o of me.list) if (o && !o.fixed && !o.pinned) { const t = o.rb.translation(), here = [t.x, t.y, t.z].every((v, i) => v > me.origin[i] + 1 && v < me.origin[i] + [BX, BY, BZ][i] - 1); if (here && o.parked) { o.parked = false; o.rb.setEnabled(true); o.rb.wakeUp(); } else if (!here && !o.parked && o.wet > .01) { o.parked = true; o.rb.setEnabled(false); } }
   }

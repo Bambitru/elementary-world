@@ -8,7 +8,7 @@ export function player(g) {
   P.wait = n => g.run(n); P.ball = () => ev(() => KIT.ball()); P.won = () => ev(() => KIT.screen.isWon());
   P.state = () => ev(() => { const b = KIT.ball(), k = KIT.game; return `шар ${b.x.toFixed(2)},${b.y.toFixed(2)},${b.z.toFixed(2)} v${b.v.toFixed(2)} очки ${k.points()} толчков ${k.kicks} расход ${JSON.stringify(Object.fromEntries(Object.entries(k.spent).map(([a, c]) => [a, Math.round(c)])))} касания ${Object.values(KIT.matter.touch).map(Math.round)}`; });
   P.kick = (dx, dz) => ev(async ([dx, dz]) => { const b = KIT.ball(); KIT.aim(b.x, b.y + .3, b.z); await KIT.run(1); KIT.down(); await KIT.run(1); const c = KIT.ball(); KIT.aim(c.x + dx, c.y, c.z + dz); await KIT.run(2); KIT.up(); await KIT.run(1); }, [dx, dz]);
-  P.use = (id, points, n) => ev(async ([id, pts, n]) => { KIT.tools.choose(id, true); KIT.aim(...pts[0]); await KIT.run(1); KIT.input.down = true; for (const p of pts) { KIT.aim(...p); await KIT.run(n); } KIT.up(); await KIT.run(1); }, [id, points, n]);
+  P.use = (id, points, n) => ev(async ([id, pts, n]) => { KIT.tools.choose(id, true); KIT.aim(...pts[0]); await KIT.run(1); KIT.input.down = true; if (KIT.game.travel.on) KIT.input.start = true; for (const p of pts) { KIT.aim(...p); await KIT.run(n); } KIT.up(); await KIT.run(1); }, [id, points, n]);
   P.put = (id, point) => ev(async ([id, p]) => { KIT.tools.choose(id, true); KIT.aim(...p); await KIT.run(2); KIT.down(); await KIT.run(2); KIT.up(); await KIT.run(1); }, [id, point]); // один щелчок: поставить предмет
   P.carry = (from, via) => ev(async ([from, via]) => { KIT.tools.choose('hand', true); KIT.aim(...from); await KIT.run(2); KIT.down(); await KIT.run(1); for (const p of via) { KIT.aim(...p); await KIT.run(26); } KIT.up(); await KIT.run(20); }, [from, via]);
   // верхний уцелевший кубик самого высокого куска в области [x0, x1, z0, z1]: сюда целится человек
@@ -28,4 +28,9 @@ export function player(g) {
   P.open = async most => must(await P.till(() => KIT.game.mech.on && (!KIT.game.mech.spec.moves || KIT.game.mech.open === 1), most), 'механизм не сработал: ' + await P.mech());
   P.result = async () => { const r = await ev(() => KIT.game.result && KIT.screen.isWon() ? { p: KIT.game.result.points, s: KIT.game.result.stars, w: KIT.game.result.way } : null); return r ? { ok: true, text: `${r.p} очков, звёзд ${r.s}, способ ${r.w}, ${await P.state()}`, ...r } : { ok: false, text: await P.state() }; };
   return P;
+}
+// Полигон большой песочницы: координаты как на острове 16×16, их угол стоит в стране на своём месте
+export function yard(P) {
+  const m = p => [p[0] + 144, p[1] + 14, p[2] + 282], { load, use, put, carry } = P; P.use = (id, pts, n) => use(id, pts.map(m), n); P.put = (id, p) => put(id, m(p)); P.carry = (from, via) => carry(m(from), via.map(m)); P.at = m;
+  P.load = async id => { await load(id); await P.ev(async () => { KIT.game.travel.go(KIT.PLACES.find(p => p.id === 'yard')); KIT.camera.update(1.5); KIT.game.travel.put({ x: 147.2, y: 18.8, z: 290.4 }); await KIT.run(2); }); }; return P;
 }

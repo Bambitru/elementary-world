@@ -50,6 +50,18 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #info,#gpuTip{white-space:pre-line;margin:4px 2px 0;color:var(--dim);font-size:14px;line-height:1.45}
 .pulse{animation:pulse 1s infinite alternate}
 @keyframes pulse{from{background:#2b4a69}to{background:#c98a12}}
+#map{position:fixed;right:14px;top:68px;width:min(452px,calc(100vw - 28px));max-height:calc(100vh - 84px);overflow:auto;z-index:2;padding:12px;display:grid;gap:10px}
+#land{position:relative;aspect-ratio:1;background:#3a6d97;box-shadow:inset 0 0 0 3px var(--edge)}
+#chart{width:100%;height:100%;display:block;image-rendering:pixelated;cursor:pointer}
+.pin{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;padding:0;font:400 10px/26px var(--pix);text-align:center;background:var(--hi);color:var(--hiInk);box-shadow:0 0 0 2px var(--edge),0 3px 0 2px #0b152299}
+.pin:hover,.pin.lit{background:#fff;z-index:1;width:32px;height:32px;line-height:32px}
+#here,#ballAt{position:absolute;pointer-events:none;transform:translate(-50%,-50%)}
+#here{width:0;height:0;border:9px solid transparent;border-top:0;border-bottom:20px solid #fff;filter:drop-shadow(0 0 2px #0b1522) drop-shadow(0 0 1px #0b1522)}
+#ballAt{width:14px;height:14px;border-radius:50%;background:#e8352b;box-shadow:0 0 0 3px #fff,0 0 0 5px var(--edge)}
+#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#list .btn{font:500 14px/1.15 "Segoe UI",Roboto,system-ui,sans-serif;height:36px;padding:0 8px;text-align:left;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
+#list b{font:400 9px/1 var(--pix);color:var(--hi);width:20px;flex:none}
+#list .lit{background:#4a7096}
 #menu{position:fixed;right:14px;top:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;max-width:min(680px,60vw)}
 #low{position:fixed;left:0;right:0;bottom:16px;display:flex;flex-direction:column;align-items:center;gap:18px;pointer-events:none}
 #bar{display:flex;gap:4px;padding:6px;pointer-events:auto}
@@ -68,7 +80,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #bar.many canvas{width:30px;height:30px}
 #hint{padding:9px 16px 10px;width:max-content;max-width:min(560px,calc(100vw - 28px));text-align:center;font-size:16px;opacity:0;transition:opacity .25s;pointer-events:none}
 #hint.on{opacity:1}
-#how{position:fixed;left:16px;bottom:18px;font-size:14px;line-height:1.55;text-shadow:0 1px 2px #0b1522cc;pointer-events:none;margin:0}
+#how,#howFly{position:fixed;left:16px;bottom:18px;font-size:14px;line-height:1.55;text-shadow:0 1px 2px #0b1522cc;pointer-events:none;margin:0}
 .dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100vw - 32px));padding:20px 22px 22px}
 .dlg h2{margin:0 0 12px;font:400 17px/1.35 var(--pix)}
 .dlg p{margin:0 0 16px;color:var(--dim);font-size:16px}
@@ -76,7 +88,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;font:400 13px/1.6 var(--pix);color:var(--dim);background:#33587c;z-index:4}
 #load b{font:400 clamp(20px,4vw,38px)/1.3 var(--pix);color:var(--hi);text-align:center}
 #stop{z-index:5}
-@media(max-width:1400px){#how{display:none}}
+@media(max-width:1400px){#how,#howFly{display:none}}
 @media(max-width:1180px){#score{top:72px}#rewind{top:132px}}
 @media(max-width:760px){
   #bar:not(.big){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:min(420px,calc(100vw - 20px))}
@@ -85,7 +97,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   #bar:not(.big) canvas{width:28px;height:28px}
   #bar.many button{height:50px;font-size:8px;padding:5px 1px 6px}#bar.many canvas{width:24px;height:24px}
   #bar kbd{display:none}
-  #score{top:66px;gap:12px;padding:8px 11px}#score b{font-size:15px}#score small{font-size:8px}#ways canvas{width:22px;height:22px;padding:2px}#panel{right:9px;top:56px}#rewind{top:118px}
+  #score{top:66px;gap:12px;padding:8px 11px}#score b{font-size:15px}#score small{font-size:8px}#ways canvas{width:22px;height:22px;padding:2px}#panel,#map{right:9px;top:56px}#map{width:calc(100vw - 18px);max-height:calc(100vh - 66px)}#list .btn{font-size:13px;height:32px}#rewind{top:118px}
   #hint{font-size:15px}
   #stats{left:10px;top:10px;padding:10px 12px 8px}#stats b{font-size:22px}#stats p{font-size:13px;margin-top:4px}#stats small{font-size:9px}
   #menu{right:9px;top:9px;gap:7px;max-width:none}

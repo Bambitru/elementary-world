@@ -67,7 +67,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
       if (id === 'fire' && cursor) for (let i = 0; i < 2; i++) matter.add((cursor.x + jitter(.5)) * S, (cursor.y + .2 + jitter(.2)) * S, (cursor.z + jitter(.5)) * S, M.smoke, 0, 3 * S, 0, 1050);
     }
     if (POUR[id]) pour(id, o, d, at, hp, dt);
-    if (PLACE[id] && input.start && hp) { const n = hit.normal; if (!bodies.make(PLACE[id], hp.x + n.x * .55, hp.y + n.y * .55 + .05, hp.z + n.z * .55)) screen.hint('Больше 48 предметов не помещается', 2500); }
+    if (PLACE[id] && input.start && hp) { const n = hit.normal; game.travel.act(hp); if (!bodies.make(PLACE[id], hp.x + n.x * .55, hp.y + n.y * .55 + .05, hp.z + n.z * .55)) screen.hint('Больше 48 предметов не помещается', 2500); }
     input.used();
   };
   function pour(id, o, d, at, hp, dt) { // широкая спокойная струя с высоты 2,5 блока
