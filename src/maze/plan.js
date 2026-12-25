@@ -75,11 +75,15 @@ export function labyrinth() {
       cx += size[0]; y += out - into; cz = cz - up + Math.floor(leave / CELL);
     });
   }
+  const seen = {}; for (const p of parts) for (const t of p.take) { t.before = seen[t.what] || 0; seen[t.what] = t.before + 1; } // сколько таких же подарков лежало раньше: по этому видно, взят ли он
   const sills = new Uint8Array(256); for (const L of LANDS) sills[L.floor] = 1;
-  scenery.push(...landmarks(b)); return { map: b.map, size: SIZE, parts, lands: LANDS, scenery, sills, maze: true };
+  const inner = new Map(), walls = new Uint8Array(256); for (const L of LANDS) walls[L.wall] = walls[L.lock] = 1; for (const p of parts) if (p.maze) for (const [x, z] of p.cells) inner.set(x + 64 * z, p.floor);
+  const ghost = (at, x, y, z) => { const f = inner.get((x >> 4) + 64 * (z >> 4)); return f !== undefined && y >= f + 2 && y < f + 7 && !!walls[at(x, f + 1, z)]; }; // стены большого лабиринта для шара выше, чем на вид: через них не перепрыгнуть и не перелезть по песку
+  scenery.push(...landmarks(b)); return { map: b.map, size: SIZE, parts, lands: LANDS, scenery, sills, ghost, maze: true };
 }
 function landmarks(b) { // видно издалека: голубой шар Земли над Луной, конус вулкана, пирамида, ледяные шпили
-  const out = []; for (let x = -13; x <= 13; x++) for (let y = -13; y <= 13; y++) for (let z = -13; z <= 13; z++) { const r = Math.hypot(x, y, z); if (r > 13 || r < 11.6) continue; const k = noise(x * .22 + 9, z * .22 + y * .17, 77) + noise(y * .3, x * .2, 78) * .4; b.set(296 + x, 74 + y, 292 + z, Math.abs(y) > 11 ? P.WHITE : k > .82 ? P.FOLIAGE : P.BLUE); } out.push('земля');
+  const out = [], R = 21; for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) for (let z = -R; z <= R; z++) { // Земля под Луной: моря, материки, снег на полюсах, облака
+    const r = Math.hypot(x, y, z); if (r > R || r < R - 1.6) continue; const a = Math.atan2(z, x) * 2.6, h = Math.asin(y / r) * 3.4, k = noise(a + 20, h + 9, 77) * .7 + noise(a * 2.7 + 5, h * 2.7, 78) * .3, c = noise(a * 1.4 + 40, h * 3.2 + 3, 79); b.set(276 + x, 34 + y, 296 + z, Math.abs(y) > R * .9 || c > .74 ? P.WHITE : k > .56 ? k > .7 ? P.STEPPE : P.FOLIAGE : P.BLUE); } out.push('земля');
   b.round(40, 268, 22, 2, 20, (r, a, y) => r < 22 - (y - 2) * 1.02 && r > 14 - (y - 2) * 1.02 ? (y > 14 || noise(a * 5, y * .3, 3) > .78 ? P.MAGMAROCK : P.BASALT) : r < 5 && y === 14 ? T.MAGMA : undefined); out.push('вулкан');
   for (let i = 0; i < 14; i++) b.box(252 + i, 280 - i, 14 + i, 14 + i, 60 + i, 88 - i, i % 3 ? T.SANDSTONE : P.CREAM); out.push('пирамида');
   for (let i = 0; i < 7; i++) { const x = 22 + i * 15, z = 170 + (i % 3) * 8, h = 12 + (i * 5) % 9; b.round(x, z, 4, 16, 16 + h, (r, a, y) => r < 4 - (y - 16) * 4 / h ? (y % 4 ? P.LAKEICE : P.FIRN) : undefined); } out.push('шпили'); return out;

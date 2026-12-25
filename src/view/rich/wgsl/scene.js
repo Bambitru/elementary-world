@@ -4,6 +4,7 @@ import { propsWGSL, looksWGSL } from '../../../materials.js';
 import { TILES } from '../tiles.js';
 import { bodyLooksWGSL } from '../../../objects.js';
 import { faceWGSL } from '../../faces.js';
+import { starWGSL } from '../../wgsl.js';
 import { REACH } from '../meadow.js';
 import { P as INK } from '../../../world/paint.js';
 
@@ -106,7 +107,11 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:ve
   return o;
 }`);
 
-export const BACK = c => base(c) + `
+export const BACK = c => base(c) + starWGSL + `
 struct VO { @builtin(position) p:vec4f, @location(0) uv:vec2f }
 @vertex fn vs(@builtin(vertex_index) i:u32)->VO{ var o:VO; let p=vec2f(f32((i<<1u)&2u),f32(i&2u)); o.p=vec4f(p*vec2f(2.0,-2.0)+vec2f(-1.0,1.0),0.999999,1.0); o.uv=p; return o; }
-@fragment fn fs(i:VO)->@location(0) vec4f{ return vec4f(textureSampleLevel(back,smp,i.uv,0.0).rgb,0.0); }`;
+@fragment fn fs(i:VO)->@location(0) vec4f{
+  var c=textureSampleLevel(back,smp,i.uv,0.0).rgb; let d=normalize(rayAt(i.uv)); // звёзды чёткие, поэтому рисуем их здесь, а не в размытом фоне. Облака и сияние у горизонта их прячут
+  if(V.zen.b<0.34&&(d.y>0.0||V.zen.b<0.025)){ c+=vec3f(0.80,0.90,1.10)*stars(d,70.0,0.2)*1.6*(1.0-smoothstep(0.22,0.34,V.zen.b))*(1.0-smoothstep(0.10,0.45,max(c.r,max(c.g,c.b)))); }
+  return vec4f(c,0.0);
+}`;

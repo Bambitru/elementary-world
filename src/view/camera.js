@@ -46,7 +46,7 @@ export function createCamera() {
     const e = me.eye.map((v, i) => (v - org[i]) * S), n = (land ? .35 : .5) * S, f = far * S, t = 1 / me.tan, V = [me.r[0], me.u[0], -me.f[0], 0, me.r[1], me.u[1], -me.f[1], 0, me.r[2], me.u[2], -me.f[2], 0, -dot(me.r, e), -dot(me.u, e), dot(me.f, e), 1];
     const P = [t / me.aspect, 0, 0, 0, 0, t, 0, 0, 0, 0, f / (n - f), -1, 0, 0, n * f / (n - f), 0], M = new Float32Array(60); me.near = n; me.far = f;
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += P[k * 4 + r] * V[c * 4 + k]; M[c * 4 + r] = s; }
-    M.set([...e, 0, theme, [1, .62, .95][theme], 0, 0, time, land ? 1 : 0, mix, heat ? 1 : 0, ...me.r, 0, ...me.u, 0, ...me.f, 0], 16); return M;
+    M.set([...e, 0, theme, [1, .62, .95][theme], 0, 0, time, land ? 1 : 0, mix, heat ? 1 : 0, ...me.r, me.tan * me.aspect, ...me.u, me.tan, ...me.f, 0], 16); return M; // у осей в четвёртом числе половина экрана: по ним картинка находит луч
   };
   return me;
 }

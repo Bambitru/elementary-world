@@ -8,7 +8,8 @@ export function walker({ RAPIER, makeConfig, createBus, createBodies, createCame
   const bodies = createBodies({ RAPIER, cfg, bus, spit() { } }); bodies.origin = matter.origin; const said = [], screen = any(); screen.hint = t => { if (t) said.push(t); };
   const game = createGame({ cfg, matter, bodies, draw: any(), camera, screen, bus, save: { best: {}, ways: {}, all: true } }), q = game.quest, log = []; let stuck = '', fails = 0;
   const t = () => bodies.ball.rb.translation(), v = () => bodies.ball.rb.linvel(), at = (x, y, z) => game.land.at(Math.floor(x), Math.floor(y), Math.floor(z));
-  function step(n = 1) { for (let i = 0; i < n; i++) { camera.goal.yaw = -Math.PI / 2; game.mech.step(DT); q.drive(DT); if (bodies.step(DT)) game.lostBall(); game.watch(DT); if (q.back && !stuck) { stuck = `${q.parts[q.part].land} ${q.parts[q.part].room}: ${q.back.why} у ${[t().x, t().y, t().z].map(a => a.toFixed(1))}`; fails++; } } }
+  const own = { look: false }; function step(n = 1) { for (let i = 0; i < n; i++) { if (own.look) q.view(DT); else camera.goal.yaw = -Math.PI / 2; game.mech.step(DT); // look: камера живёт сама, как в игре
+    q.drive(DT); if (bodies.step(DT)) game.lostBall(); game.watch(DT); if (q.back && !stuck) { stuck = `${q.parts[q.part].land} ${q.parts[q.part].room}: ${q.back.why} у ${[t().x, t().y, t().z].map(a => a.toFixed(1))}`; fails++; } } }
   const face = (x, z) => { const p = t(), d = [x - p.x, z - p.z], l = Math.hypot(...d) || 1; return [d[0] / l, d[1] / l, l]; };
   // катиться к точке: near насколько близко, jump прыгать, если упёрся; over(x) прыгать у края
   function go(x, z, { near = .55, limit = 12, jump = true, until = null, brake = true } = {}) {
@@ -39,6 +40,10 @@ export function walker({ RAPIER, makeConfig, createBus, createBodies, createCame
     if (!stuck && p.port) { go(p.org[0] + 4.6, p.entry[2]); go(...p.port.at, { until: () => q.state === 'flight' }); } if (!stuck && q.state === 'flight') { for (let i = 0; i < 600 && q.state === 'flight'; i++) step(); } else if (!stuck && q.state !== 'done') { go(p.exit[0] + 3.4, p.exit[2], { until: () => q.part > k, limit: 14, brake: false }); }
     const ok = !stuck && (q.part === k + 1 || q.state === 'done'); if (!ok) stuck ||= `${p.land} ${p.room}: следующий отрезок не начался, шар у ${[t().x, t().y, t().z].map(a => a.toFixed(1))}`; if (globalThis.process?.env.SAY) console.log(ok ? "ок" : "СТОП", k, p.land, p.room, (q.time - t0).toFixed(1)); log.push(`${ok ? 'ок    ' : 'СТОП  '} ${k} ${p.land} ${p.room} ${(q.time - t0).toFixed(1)} с`); return ok;
   }
-  return { bodies, game, q, step, go, wait, hop, part, get stuck() { return stuck; }, said, load(run) { game.save = { best: {}, ways: {}, all: true, maze: run ? { run, best: null } : undefined }; game.load('maze'); stuck = ''; },
+  return { bodies, game, q, camera, own, step, go, wait, hop, part, get stuck() { return stuck; }, said, load(run) { game.save = { best: {}, ways: {}, all: true, maze: run ? { run, best: null } : undefined }; game.load('maze'); stuck = ''; },
     all(W, from = 0) { this.load(); for (let k = from; k < W.parts.length; k++) if (!part(k)) break; return { stuck, log, time: q.time, q }; } };
 }
+
+export const runAt = (W, k) => { // что шар уже нашёл к отрезку k
+  const tools = ['water'], skills = { speed: 0, jump: 0, spikes: 0, dash: 0, hover: 0 }, keys = []; for (const p of W.parts.slice(0, k)) for (const t of p.take) { if (t.what in skills) skills[t.what]++; else if (['sand', 'fire', 'cold', 'powder', 'stone'].includes(t.what)) tools.push(t.what); else if (t.what !== 'gem' && t.what !== 'star') keys.push(t.what); } return { part: k, tools, skills, keys, gems: [], time: 0, backs: 0 };
+};

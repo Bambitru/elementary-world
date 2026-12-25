@@ -209,7 +209,11 @@ ${PAINT.map(p => `    case ${p.id}u: { b=vec3f(${[1, 3, 5].map(k => (parseInt(p.
 }`;
 
 // Небо: день, вулкан, зима
-export const SKY = c => rcommon(c) + `
+export const starWGSL = `fn stars(d:vec3f,n:f32,big:f32)->f32{ // звёзды прибиты к небу: клетки на гранях куба, в одной из сорока звезда. n: клеток на грань, big: размер
+  let a=abs(d); var p=d.xy/a.z; var f=5.0+step(0.0,d.z); if(a.x>a.y&&a.x>a.z){ p=d.yz/a.x; f=1.0+step(0.0,d.x); } else if(a.y>a.z){ p=d.xz/a.y; f=3.0+step(0.0,d.y); }
+  let q=p*n; let k=floor(q); let h=fract(sin(dot(vec3f(k,f*17.0),vec3f(12.9898,78.233,37.719)))*43758.5453); if(h<0.975){return 0.0;} let s=(h-0.975)*40.0; return smoothstep(big*(0.6+0.7*s),0.0,length(q-k-0.3-0.4*vec2f(fract(h*913.7),fract(h*577.3))))*(0.35+1.3*s*s);
+}`;
+export const SKY = c => rcommon(c) + starWGSL + `
 @group(0) @binding(0) var<uniform> C:Cam;
 struct VO { @builtin(position) p:vec4f, @location(0) u:vec2f }
 @vertex fn vs(@builtin(vertex_index) i:u32)->VO{ var o:VO; let p=vec2f(f32((i<<1u)&2u),f32(i&2u))*2.0-1.0; o.p=vec4f(p,0.99999,1.0); o.u=p; return o; }
@@ -218,6 +222,7 @@ struct VO { @builtin(position) p:vec4f, @location(0) u:vec2f }
   if(C.sun.x>0.5&&C.sun.x<1.5){ c=mix(vec3f(0.62,0.25,0.12),vec3f(0.26,0.13,0.18),smoothstep(0.0,0.6,t)); c=mix(c,vec3f(0.09,0.07,0.14),smoothstep(0.5,1.0,t)); }
   if(C.sun.x>1.5){ c=mix(vec3f(0.90,0.94,0.98),vec3f(0.62,0.78,0.90),smoothstep(0.0,0.7,t)); c=mix(c,vec3f(0.34,0.52,0.72),smoothstep(0.6,1.0,t)); }
   if(C.zen.w>0.5){ c=mix(C.hor.rgb,C.zen.rgb,smoothstep(0.0,0.95,t)); }
+  if(C.zen.w>0.5&&C.zen.b<0.4){ c+=vec3f(0.85,0.92,1.0)*stars(normalize(C.axes[2].xyz+C.axes[0].xyz*i.u.x*C.axes[0].w+C.axes[1].xyz*i.u.y*C.axes[1].w),70.0,0.2)*(1.0-smoothstep(0.24,0.4,C.zen.b)); } // ночью и на Луне
   if(C.view.w>0.5){ c=mix(vec3f(0.06,0.07,0.12),vec3f(0.10,0.12,0.20),t); }
   return vec4f(c,1.0);
 }`;

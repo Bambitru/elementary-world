@@ -2,12 +2,10 @@
 // node test/robot/quest.mjs [комната] [--fine]     каждая комната отдельно
 // node test/robot/quest.mjs --all [--fine]          весь лабиринт подряд, как играет человек
 import { open, suite, must } from './robot.mjs';
-import { labyrinth } from '../../src/maze/plan.js';
+import { labyrinth } from '../../src/maze/plan.js'; import { runAt as runFor } from '../unit/walker.js';
 import { P as INK } from '../../src/world/paint.js'; import { T } from '../../src/stages/blocks.js';
 const flag = f => { const on = process.argv.includes(f); process.argv = process.argv.filter(a => a !== f); return on; }, S = flag('--fine') ? 4 : 3, ALL = flag('--all'), W = labyrinth();
-export const runAt = k => { // что шар уже нашёл к отрезку k
-  const tools = ['water'], skills = { speed: 0, jump: 0, spikes: 0, dash: 0, hover: 0 }, keys = []; for (const p of W.parts.slice(0, k)) for (const t of p.take) { if (t.what in skills) skills[t.what]++; else if (['sand', 'fire', 'cold', 'powder', 'stone'].includes(t.what)) tools.push(t.what); else if (t.what !== 'gem' && t.what !== 'star') keys.push(t.what); } return { part: k, tools, skills, keys, gems: [], time: 0, backs: 0 };
-};
+export const runAt = k => runFor(W, k);
 // Выполняется в странице
 export const driver = ([INK, T]) => {
   const { game, bodies, camera, input, tools } = KIT, q = game.quest, t = () => bodies.ball.rb.translation(), v = () => bodies.ball.rb.linvel(), run = n => KIT.run(n), B = globalThis.BOT = { say: [], why: '' }, land = (x, y, z) => game.land.at(Math.floor(x), Math.floor(y), Math.floor(z));

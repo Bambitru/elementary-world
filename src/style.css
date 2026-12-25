@@ -38,7 +38,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #stars canvas.got{filter:none;opacity:1}
 #sum{margin:0 0 14px;font-size:16px;font-variant-numeric:tabular-nums}
 #sum div{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:2px solid #2b4a69}
-#sum b{font-weight:600}#sum div:nth-child(3) b{color:var(--hi);font-size:20px}
+#sum b{font-weight:600}#sum .big b{color:var(--hi);font-size:20px}
 #panel{position:fixed;right:14px;top:68px;width:264px;max-height:calc(100vh - 84px);overflow:auto;z-index:2;padding:12px;display:grid;gap:8px}
 #panel h1{margin:2px 2px 6px;font:400 13px/1.4 var(--pix);color:var(--hi)}
 #gpuTip{color:#ffd9a8}
@@ -108,7 +108,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media(max-height:480px) and (min-width:761px){#bar button{height:56px;width:62px;font-size:8px;padding:5px 1px 6px}#bar.many{grid-template-columns:repeat(8,58px)}#bar.many button{height:46px;font-size:7px;padding:4px 1px 5px}#bar.many canvas{width:22px;height:22px}#bar canvas{width:27px;height:27px}#low{gap:10px;bottom:9px}}
 @media(max-width:480px){#stats{padding:11px 9px 9px}#stats b{font-size:16px}#stats small{display:none}#menu{gap:6px}.btn{padding:0 7px}.btn.icon{padding:0 6px}}
 @media(max-width:400px){#menu{gap:4px}#menu .btn{padding:0 5px}#menu .btn.icon{padding:0 3px}}
-@media(max-height:480px){.dlg{padding:12px 18px 14px;max-height:calc(100vh - 14px)}.dlg h2{margin-bottom:8px;font-size:14px}#stars{margin-bottom:8px}#stars canvas{width:30px;height:30px}#sum{margin-bottom:8px;font-size:14px}#sum div{padding:2px 0}#sum div:nth-child(3) b{font-size:16px}.dlg p{margin-bottom:9px;font-size:14px}.dlg .btn{height:36px}}
+@media(max-height:480px){.dlg{padding:12px 18px 14px;max-height:calc(100vh - 14px)}.dlg h2{margin-bottom:8px;font-size:14px}#stars{margin-bottom:8px}#stars canvas{width:30px;height:30px}#sum{margin-bottom:8px;font-size:14px}#sum div{padding:2px 0}#sum .big b{font-size:16px}.dlg p{margin-bottom:9px;font-size:14px}.dlg .btn{height:36px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* лабиринт: дорога, сумка, находка, ошибка */
@@ -137,5 +137,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #howRoll[hidden]{display:none}
 body.maze #bar button{position:relative}
 body.maze #bar button::after{content:'';position:absolute;left:4px;bottom:3px;height:4px;width:calc((100% - 8px)*var(--lk,1));background:#5fd6ff;max-width:calc(100% - 8px);width:var(--left,100%)}
-@media (max-width:900px){#quest{top:62px}#road{grid-template-columns:auto 110px;padding:7px 10px}#landName{font-size:13px}#roadText{font-size:13px}#bag canvas{width:22px;height:22px}#howRoll{display:none}#news{top:170px}#oops b{font-size:22px}}
-@media (max-height:480px){#quest{top:8px;flex-direction:row}#news{top:70px}}
+@media (max-width:900px){#quest{top:62px}#road{grid-template-columns:auto 110px;padding:7px 10px}#landName{font-size:13px}#roadText{font-size:13px}#bag canvas{width:22px;height:22px}#news{top:170px}#oops b{font-size:22px}}
+@media (max-width:1180px){#howRoll{font-size:13px}}
+@media (max-width:1060px){#howRoll{display:none}}
+@media (min-width:1061px) and (max-width:1320px){body.maze #hint{max-width:calc(100vw - 660px)}}
+@media (max-height:480px){#quest{top:6px;gap:4px}#road{padding:4px 8px;grid-template-columns:auto 90px}#roadText{display:none}#bag{padding:3px 8px;gap:4px}#bag canvas{width:18px;height:18px}#news{top:72px;padding:8px 12px}#news p{font-size:13px}}

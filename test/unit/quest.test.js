@@ -10,7 +10,8 @@ import { createGame } from '../../src/play/game.js';
 import { labyrinth } from '../../src/maze/plan.js';
 import { KEYS } from '../../src/maze/lands.js';
 import { emptySave, mergeSaves, readSave } from '../../src/score.js';
-import { walker } from './walker.js';
+import { facesOf } from '../../src/view/faces.js';
+import { runAt, walker } from './walker.js';
 
 let W; before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; W = labyrinth(); });
 const at = (x, y, z) => W.map[Math.floor(x) + 320 * (Math.floor(y) + 96 * Math.floor(z))];
@@ -31,4 +32,42 @@ test('прогресс лабиринта переживает сохранен�
 });
 test('шар проходит весь лабиринт, и на это уходит больше десяти минут', { timeout: 600000 }, async () => {
   const w = walker({ RAPIER, makeConfig, createBus, createBodies, createCamera, createGame, DT }); const r = w.all(W); console.log(r.log.join('\n')); assert.equal(r.stuck, '', r.stuck); assert.ok(r.time > 600, `всего ${r.time.toFixed(0)} с`);
+});
+
+const lab = () => walker({ RAPIER, makeConfig, createBus, createBodies, createCamera, createGame, DT }), start = k => { const w = lab(); w.load(runAt(W, k)); return w; };
+test('камера сама заходит за шар, но пока держат ту же клавишу, он катится прямо', () => {
+  const w = start(5), p = W.parts[5]; w.go(p.org[0] + 5, p.org[2] + 5); w.own.look = true; w.step(2); const a = w.bodies.ball.rb.translation(), y0 = w.camera.goal.yaw; w.q.want = [1, 0]; w.step(110); const b = w.bodies.ball.rb.translation(); // D: вправо от взгляда на восток, то есть на юг
+  assert.ok(b.z - a.z > 3, `проехал ${(b.z - a.z).toFixed(1)}`); assert.ok(Math.abs(b.x - a.x) < .4, `увело на ${(b.x - a.x).toFixed(2)}`); assert.ok(Math.abs(w.camera.goal.yaw - y0) > .4, 'камера не повернулась');
+  w.q.want = [0, 1]; w.step(1); w.q.turned(-200, 0); w.step(30); const v = w.bodies.ball.rb.linvel(), s = -Math.sin(w.camera.goal.yaw), c = -Math.cos(w.camera.goal.yaw); assert.ok((v.x * s + v.z * c) / Math.hypot(v.x, v.z) > .93, 'повернули взгляд мышью: W ведёт туда, куда смотрим');
+});
+test('прошёл дверь: она закрылась, а пройденное упало и назад не вернуться', () => {
+  const w = start(0); assert.ok(w.part(0), w.stuck); const [x0, , y0, , z0] = W.parts[1].gate, L = w.game.land; assert.ok(L.at(x0, y0, z0 + 1), 'дверь закрыта'); w.step(120); const [cx, cz] = W.parts[0].cells[0]; let left = 0; for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) for (let y = 0; y < 96; y++) if (L.at(cx * 16 + x, y, cz * 16 + z)) left++; assert.equal(left, 0);
+  assert.ok(at(cx * 16 + 3, W.parts[0].floor - 1, cz * 16 + 8), 'сам мир при этом цел: следующая игра начнётся с начала'); assert.equal(w.game.save.maze.run.part, 1);
+});
+test('упал с моста, утонул в трясине: один откат с причиной, а не много', () => {
+  const w = start(8), p = W.parts[8]; w.go(p.org[0] + 6, p.org[2] + 8.5); w.bodies.ball.rb.setTranslation({ x: p.org[0] + 6, y: p.org[1] + 4.8, z: p.org[2] + 11.4 }, true); w.step(200); assert.equal(w.q.back.why, 'Шар упал вниз'); assert.equal(w.q.backs, 1);
+  const m = start(12), q = W.parts[12]; m.go(q.org[0] + 2.4, q.org[2] + 8.3); m.bodies.ball.rb.setTranslation({ x: q.org[0] + 9.5, y: q.org[1] + 4.8, z: q.org[2] + 12.3 }, true); m.step(30); assert.equal(m.q.back, null, 'сразу не тонет'); m.step(150); assert.equal(m.q.back.why, 'Трясина затянула шар');
+});
+test('под стеной лабиринта пол дорисован: стены перед шаром тают, и дырка видна не должна быть', () => {
+  const p = W.parts[4], [cx, cz] = p.cells[0], f = facesOf({ map: W.map, size: W.size, sills: W.sills }, [cx * 16, cx * 16 + 16, cz * 16, cz * 16 + 16]), y = p.floor - 1; let under = 0; for (let i = 0; i < f.data.length; i += 3) { const a = f.data[i], x = a & 511, h = a >>> 9 & 127, z = a >>> 16 & 511; if (h === y && (a >>> 25 & 7) === 2 && at(x, y + 1, z)) under++; } assert.ok(under > 40, `граней под стенами ${under}`);
+  const flat = facesOf({ map: W.map, size: W.size }, [cx * 16, cx * 16 + 16, cz * 16, cz * 16 + 16]); assert.equal(f.count - flat.count, under);
+});
+test('вышел из лабиринта и вернулся: тот же подарок второй раз не взять', () => {
+  const w = start(5), p = W.parts[5], gift = () => w.go(p.org[0] + 4.6, p.org[2] + 8.5, { near: .3 }); assert.equal(w.q.skills.speed, 0); gift(); assert.equal(w.q.skills.speed, 1); const run = JSON.parse(JSON.stringify(w.game.save.maze.run)); w.load(run); assert.equal(w.q.part, 5); assert.equal(w.q.skills.speed, 1); gift(); assert.equal(w.q.skills.speed, 1);
+  const e = start(6), d = W.parts[6]; e.go(d.org[0] + 3.5, d.org[2] + 8.5, { near: .3 }); assert.ok(e.q.tools.includes('sand')); assert.equal(e.q.tools.filter(t => t === 'sand').length, 1);
+});
+test('прошёл лабиринт, начал заново: всё с начала, и в конце снова есть звезда', () => {
+  const w = start(32); assert.ok(w.part(32), w.stuck); assert.equal(w.q.state, 'done'); assert.ok(w.game.save.maze.best.points > 0); assert.equal(w.game.save.maze.run, null);
+  w.game.restart(); assert.equal(w.q.part, 0); assert.equal(w.q.state, 'play'); assert.deepEqual(w.q.tools, ['water']); w.load(runAt(W, 32)); assert.ok(w.part(32), w.stuck); assert.equal(w.q.state, 'done');
+});
+test('через стены большого лабиринта не перебраться, даже с прыжком и горкой: загадку с ключом не обойти', () => {
+  const w = start(16), p = W.parts[16], L = w.game.land, [ex, , ez] = p.entry; const at0 = ex - .6; let top = 0; // болото: шар уже прыгает. Прижимаемся к стене и прыгаем, стоя на ступеньке в блок высотой
+  for (const side of [-1, 1]) { const b = w.bodies.ball.rb, z = Math.floor(ez) + side; w.game.dig.edit([-1, 0, 1].map(a => [Math.floor(at0) + a, p.floor, z, 1])); b.setTranslation({ x: at0, y: p.floor + 1.8, z: ez + side * .6 }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); for (let k = 0; k < 6; k++) { w.q.want = [side, 0]; w.q.leap(true); w.step(2); w.q.leap(false); w.step(50); top = Math.max(top, Math.abs(b.translation().z - ez)); } }
+  assert.ok(top < 1.6, `перелез через стену, ушёл на ${top.toFixed(1)}`); assert.equal(w.q.back, null);
+});
+test('без ключа дальше не пройти, даже если шар оказался за дверью', () => {
+  const w = start(4), p = W.parts[4], q = W.parts[5]; w.bodies.ball.rb.setTranslation({ x: q.entry[0] + .6, y: q.entry[1], z: q.entry[2] }, true); w.step(6); assert.equal(w.q.part, 4); assert.match(w.q.back.why, /ключ/i);
+});
+test('к стене в два блока шар с прыжка не цепляется, а из воды на берег вылезает', () => {
+  const w = start(13), p = W.parts[13]; w.go(p.org[0] + 4, p.org[2] + 8.5); w.q.want = [1, 0]; let top = 0; for (let k = 0; k < 5; k++) { w.q.leap(true); w.step(2); w.q.leap(false); w.step(55); top = Math.max(top, w.bodies.ball.rb.translation().z - p.org[2]); } assert.ok(top < 9.4, `ушёл за ограду: ${top.toFixed(1)}`);
 });

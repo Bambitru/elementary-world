@@ -36,7 +36,7 @@ fn dome(d:vec3f)->vec3f{
   let s=max(dot(d,V.sun.xyz),0.0); return c+V.sunC.rgb*(pow(s,420.0)*9.0+pow(s,24.0)*0.16+pow(s,5.0)*0.05);
 }
 fn sky(d:vec3f)->vec3f{ // небо с лёгкими облаками над головой
-  var c=dome(d); if(V.zen.b<0.07&&d.y>-0.3){ let a=abs(d); let m=max(a.x,max(a.y,a.z)); let q=d/m*90.0; let k=floor(q); let h=fract(sin(dot(k,vec3f(12.9898,78.233,37.719)))*43758.5453); if(h>0.985){ c+=vec3f(0.8,0.88,1.0)*smoothstep(0.5,0.0,length(q-k-0.5))*(h-0.985)*150.0; } } // звёзды там, где небо чёрное
+  var c=dome(d); 
   if(d.y>0.02){ let p=d.xz/(d.y+0.22); let n=noise4(p*0.10+V.eye.w*vec2f(0.0016,0.0009)).r*0.7+noise4(p*0.27-V.eye.w*vec2f(0.0021,0.0)).r*0.3; c=mix(c,V.cloud.rgb*(V.zen.rgb*0.45+V.sunC.rgb*0.26),smoothstep(0.52,0.78,n)*smoothstep(0.02,0.30,d.y)*0.8); }
   return c;
 }
