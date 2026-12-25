@@ -39,7 +39,7 @@ export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, dra
   }
   const put = p => { const b = ball(); b.setEnabled(true); b.setTranslation({ x: p[0], y: p[1], z: p[2] }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); bodies.ball.s1 = null; };
   me.again = () => { // комната с начала
-    if (!me.on || me.state !== 'play') return; const p = part(); dig.setMeta(r.floor || 0); drop(p.id); matter.clear(); r = { ...calm(), floor: r.floor }; mechs[me.part % 2].reset({ mech: p.mech }, true); spawned.delete(p.id); drop(p.id); spawn(p); me.mech.wake(); put(p.entry); screen.hint(p.hint || 'Комната с начала', 6000);
+    if (!me.on || me.state !== 'play') return; const p = part(); dig.setMeta(r.floor || 0); drop(p.id); matter.clear(); r = { ...calm(), floor: r.floor }; spawned.delete(p.id); spawn(p); me.mech.wake(); put(p.entry); screen.hint(p.hint || 'Комната с начала', 6000);
   };
   const drop = id => { for (const o of [...bodies.list]) if (o && o.part === id) bodies.remove(o); };
 

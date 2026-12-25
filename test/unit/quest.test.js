@@ -117,3 +117,6 @@ test('и на полном разгоне через стены большого
 test('нажали рывок в перелёте: на новой земле шар сам не срывается с места', () => {
   const w = start(28), q = W.parts[29]; w.q.launch(); w.step(5); assert.equal(w.q.state, 'flight'); w.q.haste(true); w.step(2); w.q.haste(false); w.q.rush(); for (let i = 0; i < 700 && w.q.state === 'flight'; i++) w.step(1); assert.equal(w.q.part, 29); w.q.want = [0, 1]; let top = 0; for (let i = 0; i < 30; i++) { w.step(1); const v = w.bodies.ball.rb.linvel(); top = Math.max(top, Math.hypot(v.x, v.z)); } assert.ok(top < 7, `сорвался на ${top.toFixed(1)}`); assert.ok(q);
 });
+test('нажали R: комната собрана заново без двойников, и загадка решается', () => {
+  for (const k of [1, 2, 3, 8, 14, 20, 21, 25, 28, 30]) { const w = start(k), count = () => { const c = {}; for (const o of w.bodies.list) if (o) c[o.kind] = (c[o.kind] || 0) + 1; return JSON.stringify(Object.entries(c).sort()); }; w.step(30); const was = count(); w.game.restart(); w.step(30); assert.equal(count(), was, W.parts[k].room); w.game.restart(); w.step(5); assert.ok(w.part(k), w.stuck); }
+});
