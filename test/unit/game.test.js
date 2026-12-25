@@ -27,3 +27,7 @@ test('двое в песочнице: каждый копает свою стр�
   const sit = () => { const w = walker({ RAPIER, makeConfig, createBus, createBodies, createCamera, createGame, DT }); w.game.load('sandbox'); return w; }, a = sit(), b = sit(); assert.notEqual(a.game.land, b.game.land); const x = 150, z = 288, y = a.game.land.top(x, z), was = b.game.land.at(x, y, z); assert.ok(was); a.game.dig.edit([[x, y, z, 0]]); assert.equal(a.game.land.at(x, y, z), 0); assert.equal(b.game.land.at(x, y, z), was, 'второму тоже выкопало яму');
   Object.assign(a.camera.goal, { tx: 150, tz: 290 }); a.game.returnBall(); const t = a.bodies.ball.rb.translation(); assert.ok(Math.hypot(t.x - 150, t.z - 290) < 8, `шар у ${t.x.toFixed(0)}, ${t.z.toFixed(0)}`);
 });
+test('«Заново» на каждом этапе собирает его точно таким же: ни двойников, ни открытых ворот', () => {
+  for (const st of STAGES) { const w = play(st.id), look = () => { const c = {}; for (const o of w.bodies.list) if (o) c[o.kind + (o.pinned ? '*' : '')] = (c[o.kind + (o.pinned ? '*' : '')] || 0) + 1; return JSON.stringify([Object.entries(c).sort(), w.game.mech.meta(), w.at().map(v => +v.toFixed(2)), w.game.kicks, w.game.points()]); }, was = look();
+    if (st.mech) { w.matter.zones = [{ steam: 9, weight: 9, liquid: 9, hot: 0 }]; for (let i = 0; i < 90; i++) { w.game.mech.step(1 / 60); w.bodies.step(1 / 60); } w.matter.zones = []; } w.game.kicks = 3; w.game.restart(); assert.equal(look(), was, st.id); }
+});
