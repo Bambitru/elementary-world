@@ -12,7 +12,8 @@ export function decorOf(stage, map, cfg, rich = 1) { // rich: доля густ�
   const { BX, BY, BZ } = cfg, at = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < BX && y < BY && z < BZ ? map[x + BX * (y + BY * z)] : 0; let seed = 7 + stage.n * 101;
   const r = () => { seed = Math.imul(seed ^ seed >>> 15, 2246822519) + 1640531527 | 0; const h = Math.imul(seed ^ seed >>> 13, 3266489917); return ((h ^ h >>> 16) >>> 0) / 4294967296; }, span = (a, b) => a + (b - a) * r(), pick = list => list[Math.floor(r() * list.length)];
   const still = [], blades = [], put = (to, root, off, half, col, { yaw = 0, sway = 0, look = 0, phase = 0, m = 1 } = {}) => to.push(...root, phase, ...off, yaw, ...half, sway, col[0] * m, col[1] * m, col[2] * m, look);
-  const [bx, , bz] = stage.ball, inside = new Set(), key = (x, z) => x + BX * z; { const q = [[Math.floor(bx), Math.floor(bz)]]; while (q.length) { const [x, z] = q.pop(); if (x < 0 || z < 0 || x >= BX || z >= BZ || inside.has(key(x, z)) || at(x, 4, z)) continue; if (![1, 2, 3].some(y => at(x, y, z))) continue; inside.add(key(x, z)); q.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]); } } // где катается шар
+  const [bx, , bz] = stage.ball, inside = new Set(), key = (x, y, z) => x + BX * (y + BY * z), flood = (sx, y, sz) => { const q = [[Math.floor(sx), Math.floor(sz)]]; while (q.length) { const [x, z] = q.pop(); if (x < 0 || z < 0 || x >= BX || z >= BZ || inside.has(key(x, y - 1, z)) || at(x, y, z)) continue; if (![1, 2, 3].some(d => at(x, y - d, z))) continue; inside.add(key(x, y - 1, z)); q.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]); } };
+  flood(bx, 4, bz); if (stage.pad) flood((stage.pad[0] + stage.pad[1]) / 2, stage.top ?? 4, (stage.pad[2] + stage.pad[3]) / 2); // где катается шар
   const free = stage.pad === null; // песочница: играют везде, поэтому высокое только по краям
 
   const grass = (x, y, z, n, h0, h1) => { for (let i = 0; i < n * rich; i++) { const h = span(h0, h1), w = span(.022, .04); put(blades, [x + r(), y, z + r()], [0, h / 2, 0], [w, h / 2, w], pick(C.blade), { yaw: r() * 6.3, sway: 1, look: -1, phase: r() * 6.3, m: span(.75, 1.12) }); } };
@@ -32,7 +33,7 @@ export function decorOf(stage, map, cfg, rich = 1) { // rich: доля густ�
   const icicle = (x, y, z, dx, dz) => { for (let i = 0; i < 3; i++) { const h = span(.08, .32), t = r(); put(still, [x + .5, y, z + .5], [dx * .53 + (dz ? t - .5 : 0), -h, dz * .53 + (dx ? t - .5 : 0)], [.03, h, .03], pick(C.ice), { look: .12 }); } };
 
   for (let z = 0; z < BZ; z++) for (let y = 0; y < BY; y++) for (let x = 0; x < BX; x++) {
-    const k = at(x, y, z); if (!k) continue; const open = !at(x, y + 1, z), play = y === 3 && inside.has(key(x, z)) && !free, rim = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => !at(x + a, y, z + b)), shade = [5, 6, 7].some(h => at(x, h, z)), px = x + span(.2, .8), pz = z + span(.2, .8);
+    const k = at(x, y, z); if (!k) continue; const open = !at(x, y + 1, z), play = inside.has(key(x, y, z)) && !free, rim = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => !at(x + a, y, z + b)), shade = [5, 6, 7].some(h => at(x, h, z)), px = x + span(.2, .8), pz = z + span(.2, .8);
     if (k === T.LEAF) foliage(x, y, z, C.leaf, false); if (k === T.SPRUCE) foliage(x, y, z, C.pine, true);
     if (k === T.GRASS) {
       if (open) { if (play) grass(x, y + 1, z, 13, .05, .13); else if (free && !rim.length) grass(x, y + 1, z, 24, .06, .17); else { grass(x, y + 1, z, 46, .12, shade ? .26 : .36); if (r() < .42) flower(px, y + 1, pz); if (r() < .3) flower(x + r(), y + 1, z + r()); if (!free && r() < .10) pebble(px, y + 1, pz, C.rock); if (!free && shade && r() < .3) mushroom(px, y + 1, pz); else if (!free && !shade && r() < .09) clump(px, y + 1, pz, span(.24, .4), 26, C.leaf); } }

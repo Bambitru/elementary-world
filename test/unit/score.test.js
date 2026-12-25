@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { points, stars, mainWay, emptySave, readSave, finish, rating, isOpen, openTools } from '../../src/score.js';
+import { points, stars, mainWay, emptySave, readSave, finish, rating, isOpen, openTools, TOOL_ORDER } from '../../src/score.js';
 import { STAGES } from '../../src/stages.js';
 
 const [pit, rubble, well, lava, ice] = STAGES.map(s => s.id);
@@ -33,9 +33,9 @@ test('исходное сохранение не меняется', () => {
   assert.deepEqual(s, emptySave());
 });
 test('пройденный этап открывает следующий и не открывает остальные', () => {
-  assert.deepEqual(STAGES.map(x => isOpen(emptySave(), x.id)), [true, false, false, false, false]);
+  assert.deepEqual(STAGES.map(x => isOpen(emptySave(), x.id)), STAGES.map((x, i) => i === 0));
   const s = finish(emptySave(), pit, { water: 10 }, 1).save;
-  assert.deepEqual(STAGES.map(x => isOpen(s, x.id)), [true, true, false, false, false]);
+  assert.deepEqual(STAGES.map(x => isOpen(s, x.id)), STAGES.map((x, i) => i < 2));
 });
 test('награда за этап выдаётся один раз', () => {
   const a = finish(emptySave(), pit, { water: 10 }, 1);
@@ -51,15 +51,15 @@ test('песочница пополняется в том порядке, что
   s = finish(s, ice, { fire: 10 }, 1).save; assert.ok(openTools(s).includes('fire') && openTools(s).includes('ice'));
   assert.ok(!openTools(s).includes('iron'));
 });
-test('железо дают только за все одиннадцать способов', () => {
-  let s = emptySave(), got = [];
-  for (const st of STAGES) for (const t of st.tools) { assert.ok(!openTools(s).includes('iron')); const r = finish(s, st.id, { [t]: 50 }, 1); s = r.save; got = r.rewards; }
-  assert.ok(got.includes('iron')); assert.ok(openTools(s).includes('iron')); assert.equal(openTools(s).length, 11);
+test('железо дают за одиннадцать способов, и у старых игроков оно остаётся', () => {
+  let s = emptySave(), n = 0, at = 0;
+  for (const st of STAGES) for (const t of st.tools) { const r = finish(s, st.id, { [t]: 50 }, 1); s = r.save; n++; if (r.rewards.includes('iron')) at = n; }
+  assert.equal(at, 11); assert.ok(openTools(s).includes('iron')); assert.deepEqual(openTools(s), TOOL_ORDER);
 });
 test('победа без инструментов не создаёт способа', () => assert.deepEqual(finish(emptySave(), pit, {}, 2).save.ways[pit] || [], []));
 test('«Открыть всё» снимает замки и не трогает рекорды', () => {
   const s = { ...emptySave(), all: true };
-  assert.ok(STAGES.every(x => isOpen(s, x.id))); assert.equal(openTools(s).length, 11); assert.equal(rating(s), 0);
+  assert.ok(STAGES.every(x => isOpen(s, x.id))); assert.deepEqual(openTools(s), TOOL_ORDER); assert.equal(rating(s), 0);
 });
 test('испорченное сохранение превращается в чистое', () => {
   for (const bad of [null, undefined, '', '{bad', '5', 'null', '{"best":5}', '{"best":{},"ways":[]}', '[]']) assert.deepEqual(readSave(bad), emptySave(), String(bad));

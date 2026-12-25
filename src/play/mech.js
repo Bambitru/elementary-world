@@ -21,7 +21,7 @@ export function createMech({ cfg, matter, bodies, bus }) {
   function load([x0, y0, z0, x1, y1, z1]) { let w = 0; for (const o of bodies.list) { if (!o || o.fixed || o.pinned || o === bodies.held) continue; const t = o.rb.translation(); if (t.x > x0 && t.x < x1 && t.y > y0 && t.y < y1 && t.z > z0 && t.z < z1) w += o.mass / S ** 3; } return w; } // вес предметов над плитой, в блоках воды
   function roll(dt) { // колесо: моменты сил от всего, что ударило по лопастям
     const { at, turns, dir = 1 } = me.spec.wheel; let push = 0; for (const p of me.parts.wheel) { const o = body(p); if (!o || !o.force) continue; const t = o.rb.translation(), { J, L } = o.force; push += (t.x - at[0]) * J[1] - (t.y - at[1]) * J[0] + L[2]; o.force = null; }
-    me.spin = clamp(me.spin + push / (3.4 * S ** 3), -5, 5); const drag = dt * (.25 + Math.abs(me.spin) * .7); me.spin = Math.abs(me.spin) <= drag ? 0 : me.spin - Math.sign(me.spin) * drag;
+    me.spin = clamp(me.spin + push / (3.4 * S ** 3), -5, 5); const drag = dt * (.18 + Math.abs(me.spin) * .45); me.spin = Math.abs(me.spin) <= drag ? 0 : me.spin - Math.sign(me.spin) * drag;
     const d = me.spin * dt; me.angle += d; me.turned = Math.max(me.turned, me.turned + d * dir); me.fill = Math.min(1, me.turned / (turns * Math.PI * 2)); if (!d) { for (const p of me.parts.wheel) { const o = body(p); if (o) o.spin = null; } return; }
     me.parts.wheel.forEach((p, i) => { const o = body(p), { at, rot } = blade(i); if (o) { bodies.move(o, at, rot); o.spin = { x: 0, y: 0, z: me.spin }; } });
   }

@@ -87,7 +87,7 @@ export const SECOND = [
     bodies: [5.5, 6.5, 7.5].flatMap(y => [8.5, 9.5].map(z => ['crate', 5.5, y, z, { pinned: true, together: 'fall' }])), fills: [[[3, 5, 8, 5, 6.85, 10], 'sand', 20]]
   },
   {
-    id: 'mill', n: 14, name: 'Мельница', theme: 0, light: 'noon', tools: ['water', 'sand'], price: { water: 34, sand: 42 }, gives: [],
+    id: 'mill', n: 14, name: 'Мельница', theme: 0, light: 'noon', tools: ['water', 'sand'], price: { water: 32, sand: 45 }, gives: [],
     hint: 'Колесо поднимает ворота. Лейте на лопасти воду или сыпьте песок, чтобы оно закрутилось',
     ball: BALL, pad: PAD, trap: null, cam: { yaw: -.30, pitch: .70, dist: 20, tx: 7.6, ty: 4.4, tz: 7.2 }, kick: KICK, pour: { y: 4, top: 9.3, r: .42, x: [7.6, 7.6], z: [3.5, 3.5] }, help: () => '',
     ground(g) {
@@ -95,7 +95,7 @@ export const SECOND = [
       g.set(6, 6, 4, 6, 2, 2, T.PLANK); g.set(9, 9, 4, 8, 2, 2, T.PLANK); g.set(8, 9, 9, 9, 2, 2, T.PLANK); g.tree(12, 3, 2, T.LEAF); g.tree(2, 3, 1, T.LEAF);
     },
     bodies: [], fills: [],
-    mech: { wheel: { at: [6.5, 6.6, 3.5], r: 1.2, n: 6, turns: 1.4, dir: -1 }, moves: { ...GATE, follow: true }, wire: [[6.5, 5, 5.06], [6.5, 4.06, 5.06], [6.5, 4.06, 5.9], [6.5, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
+    mech: { wheel: { at: [6.5, 6.6, 3.5], r: 1.2, n: 6, turns: .85, dir: -1 }, moves: { ...GATE, follow: true }, wire: [[6.5, 5, 5.06], [6.5, 4.06, 5.06], [6.5, 4.06, 5.9], [6.5, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
   },
   {
     id: 'cannon', n: 15, name: 'Паровая пушка', theme: 0, light: 'night', tools: ['fire', 'oil'], price: { fire: 200, oil: 110 }, gives: ['oil'],
@@ -103,7 +103,7 @@ export const SECOND = [
     ball: [4, 5.76, 9], pad: [10.6, 14, 7, 10], trap: null, cam: { yaw: -.26, pitch: .70, dist: 21.5, tx: 7.6, ty: 4.2, tz: 7 }, kick: { max: 6, up: .10 }, pour: { y: 4, top: 6.6, r: .42, x: [3.7, 4.3], z: [2.7, 3.3] }, help: () => '',
     ground(g) {
       g.set(3, 4, 0, 0, 5, 8, T.STONE); g.set(2, 5, 1, 1, 3, 10, T.STONE); g.set(1, 6, 2, 2, 1, 12, T.DIRT); g.set(1, 6, 3, 3, 1, 12, T.GRASS); g.set(11, 13, 1, 1, 6, 11, T.STONE); g.set(10, 14, 2, 2, 5, 12, T.DIRT); g.set(10, 14, 3, 3, 5, 12, T.GRASS);
-      g.set(10, 14, 4, 4, 6, 6, T.STONE); g.set(10, 14, 4, 4, 10, 10, T.STONE); g.set(14, 14, 4, 5, 6, 10, T.STONE); g.set(11, 13, 3, 3, 7, 9, T.PAD); // дальний остров
+      g.set(10, 14, 4, 4, 6, 6, T.STONE); g.set(10, 14, 4, 4, 10, 10, T.STONE); g.set(10, 10, 4, 4, 7, 9, T.STONE); g.set(14, 14, 4, 5, 6, 10, T.STONE); g.set(11, 13, 3, 3, 7, 9, T.PAD); // дальний остров
       g.set(2, 5, 4, 5, 7, 10, T.METAL); g.set(3, 4, 5, 5, 8, 9, 0); g.set(2, 5, 4, 4, 1, 4, T.STONE); g.set(3, 4, 4, 4, 2, 3, 0); g.set(2, 5, 7, 8, 1, 4, T.GLASS); g.set(3, 4, 7, 7, 2, 3, 0); for (const x of [2, 5]) for (const z of [1, 4]) g.set(x, x, 5, 6, z, z, T.METAL); g.set(2, 2, 5, 5, 5, 6, T.METAL); // пушка, котёл, колпак, труба
     },
     bodies: [], fills: [[[3, 4, 2, 5, 4.9, 4], 'water', 20]],
