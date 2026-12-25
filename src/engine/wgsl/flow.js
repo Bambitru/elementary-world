@@ -217,7 +217,7 @@ fn solid(p:vec3f)->bool{ let b=vec3i(floor(p/S)); if(any(b<vec3i(0))||b.x>=BX||b
   } else {
     phi=max(den,0.02)*(1.0-dt*tr); s0=vec4f(0.0); s1=vec4f(0.0);
   }
-  if(gas){ v*=1.0-dt*3.0; let h=hash(i*7u+U.frame/6u); let h2=hash(i*13u+U.frame/6u); v+=vec3f(h-0.5,0.0,h2-0.5)*dt*90.0; if(thick>0.25){ v.y=max(v.y,3.2*S); } } // пузырь всплывает сквозь воду, а не ждёт, пока она стечёт
+  if(gas){ v*=1.0-dt*3.0; let h=hash(i*7u+U.frame/6u); let h2=hash(i*13u+U.frame/6u); v+=vec3f(h-0.5,0.0,h2-0.5)*dt*90.0; if(thick>0.25){ v.y=max(v.y,0.8*S); } } // пузырь сам всплывает сквозь воду, но не спеша: по дороге он забирает жар у лавы и отдаёт воде
   let sp=length(v);
   // улёгшееся вещество успокаивается, чтобы в покое ничего не дрожало
   if(gas){}

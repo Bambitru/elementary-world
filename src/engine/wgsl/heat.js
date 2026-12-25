@@ -92,7 +92,7 @@ export const REACT = c => common(c) + propsWGSL() + changesWGSL() + `
   for(var kz=0;kz<3;kz++){ for(var ky=0;ky<3;ky++){ for(var kx=0;kx<3;kx++){
     let w=W[kx].x*W[ky].y*W[kz].z; let n=nid(b.x+kx,b.y+ky,b.z+kz); t0+=w*tg[n]; t1+=w*tg[NN+n];
   }}}
-  T=clamp(T+(t1-t0)+(t1-T)*condOf(m),min(T,t1),max(T,t1)); // холодное рядом с горячим не остывает, и наоборот
+  let raw=T+(t1-t0)+(t1-T)*condOf(m); if(gasOf(m)>0.5){ T=clamp(raw,min(T,t1),max(T,t1)); } else { T=raw; } // пар рядом с горячим не остывает; у остальных поток тепла через сетку не режем, иначе лава под водой не стынет
   T=clamp(T,-200.0,1700.0);
   let was=m; let q=turn(m,T,e,bond,phi,x,i); m=q.m; T=q.T; e=q.e; bond=q.bond; phi=q.phi;
   // удар молота рвёт сцепление
