@@ -108,6 +108,6 @@ async function start() {
   addEventListener('keyup', e => { held.fast = e.shiftKey; held.delete(e.code); if (e.code === 'KeyZ') hold(false); }); addEventListener('blur', () => { held.clear(); hold(false); input.release(); });
 
   game.load(query.get('stage') || hw.stage || game.first(), true); if (hw.stage) remember({ stage: undefined }); camera.update(1.6, LIVE ? 0 : undefined); screen.pressed('rich', draw.rich); if (draw.refused) refused(); if (hw.sorry) { remember({ sorry: undefined }); screen.hint('Видеокарта не выдержала красивую графику, пока рисую просто. Включить её снова можно в меню «Ещё»', 12000); } if (!LIVE) screen.ready();
-  if (TEST) expose({ cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, map, bus, step, frame, goBack, stopBack, view, setMix: v => { mix = v; } }); if (LIVE) requestAnimationFrame(loop);
+  if (TEST) expose({ store, cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, map, bus, step, frame, goBack, stopBack, view, setMix: v => { mix = v; } }); if (LIVE) requestAnimationFrame(loop);
 }
 start().catch(e => { console.error(e); createScreen().fail('Игра не запустилась. Обновите страницу, а если не поможет, пришлите мне этот текст: ' + (e && e.message || e)); });
