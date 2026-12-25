@@ -1,6 +1,7 @@
 // Движение веществ, метод MLS-MPM: кубики отдают массу и импульс сетке, сетка считает силы, кубики забирают скорость обратно
 import { common, bodyFns, liveFn } from './common.js';
 import { propsWGSL } from '../../materials.js';
+import { P as INK } from '../../world/paint.js';
 
 // Группа берёт один блок и копит вклад в местной памяти 9x9x9 узлов, а в общую сетку пишет один раз на узел.
 // Улетевшие дальше окна кубики пишут напрямую
@@ -163,6 +164,7 @@ export const GRID = c => common(c) + `
 
 // Сетка -> кубики: скорость, напряжение, трение, шаг со столкновениями
 export const G2P = c => common(c) + liveFn + propsWGSL() + `
+const LAKE=${INK.WATER}u;
 @group(0) @binding(0) var<uniform> U:Par;
 @group(0) @binding(1) var<storage,read_write> pos:array<vec4f>;
 @group(0) @binding(2) var<storage,read_write> vel:array<vec4f>;
@@ -174,7 +176,12 @@ export const G2P = c => common(c) + liveFn + propsWGSL() + `
 @group(0) @binding(8) var<storage,read_write> cnt:array<atomic<u32>>;
 ` + bodyFns + `
 fn gone(i:u32){ pos[i]=vec4f(0.0,-50.0,0.0,f32(DEAD)); vel[i]=vec4f(0.0); let k=atomicAdd(&cnt[1],1u); if(k<MAXP){ atomicStore(&cnt[16u+k],i); } }
-fn solid(p:vec3f)->bool{ let b=vec3i(floor(p/S)); if(any(b<vec3i(0))||b.x>=BX||b.y>=BY||b.z>=BZ){return false;} return stat[NN+b.x+BX*(b.y+BY*b.z)]!=0u; }
+fn kindAt(p:vec3f)->u32{ let b=vec3i(floor(p/S)); if(any(b<vec3i(0))||b.x>=BX||b.y>=BY||b.z>=BZ){return 0u;} return stat[NN+b.x+BX*(b.y+BY*b.z)]; }
+fn solid(p:vec3f)->bool{ return kindAt(p)!=0u; }
+fn drown(i:u32,m:u32,w:f32,x:vec3f)->bool{ // озеро принимает воду и песок, лава в нём шипит и парит, лёд, щепки и масло остаются на поверхности
+  if(rhoOf(m)<0.97){return false;} if(burnsOf(m)>0.5&&hash(i*31u+U.frame)<0.4){ pos[i]=vec4f(x+vec3f(0.0,0.3,0.0),w-f32(m)+f32(STEAM)); vel[i]=vec4f(0.0,2.5*S,0.0,160.0); aff[i*3u]=vec4f(0.0,0.0,0.0,1.0); aff[i*3u+1u]=vec4f(0.0); aff[i*3u+2u]=vec4f(0.0); return true; }
+  gone(i); return true;
+}
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u){
   let i=gid.x; if(i>=atomicLoad(&cnt[0])){return;}
   let P=pos[i]; if(u32(P.w+0.5)>=DEAD){return;} if(!live(P.xyz)){ if(U.org.w<0.5){ gone(i); } return; } let m=matOf(P.w); let big=pow(numOf(P.w),0.3333);
@@ -242,6 +249,8 @@ fn solid(p:vec3f)->bool{ let b=vec3i(floor(p/S)); if(any(b<vec3i(0))||b.x>=BX||b
     p+=nrm*min(pen,0.3); let vb=B[k].v.xyz+cross(B[k].w.xyz,d); let vn=dot(v-vb,nrm); if(vn<0.0){ v-=vn*nrm; }
   }
   if(U.org.w<0.5&&p.y>f32(NY)-2.7){ p.y=f32(NY)-2.7; v.y=min(v.y,0.0); }
+  if(U.org.w>0.5&&!gas&&kindAt(vec3f(p.x,p.y-r-0.7,p.z))==LAKE&&drown(i,m,P.w,p)){ return; }
+  if(U.org.w>0.5&&G<=0.0&&!gas&&den<0.5){ let a=min(min(p.x,p.z),min(f32(NX)-p.x,f32(NZ)-p.z))/S; if(a<2.6&&hash(i*19u+U.frame*7u)<(2.6-a)*0.02){ gone(i); return; } } // тонкая плёнка воды у края окна впитывается, а не обрывается по линейке
   if(!live(p)||!(p.y<1e5)){ gone(i); return; } // улетело с острова или утекло за край окна
   pos[i]=vec4f(p,P.w); vel[i]=vec4f(v,T);
   aff[i*3u]=vec4f(r0,phi); aff[i*3u+1u]=vec4f(r1,bond); aff[i*3u+2u]=vec4f(r2,extra);

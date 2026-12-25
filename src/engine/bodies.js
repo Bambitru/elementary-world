@@ -9,6 +9,7 @@ import { T as LAND } from '../stages.js';
 import { cross, jitter, mixPose, norm3, qconj, qmul, hash3 } from '../math.js';
 
 const KIND_ID = Object.keys(KINDS), AIR = 20, SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], ZERO = { x: 0, y: 0, z: 0 };
+const ANY = 0xffffffff, HEAVY = 0x0001ffff, LAKE = 0x00020002; // гладь озёр держит только лёгкое: тяжёлое её не замечает и тонет до дна
 const DRY = [0, 0, 0, 0, 0, 0], poseOf = o => ({ t: { ...o.rb.translation() }, q: { ...o.rb.rotation() } });
 
 export function createBodies({ RAPIER, cfg, spit, bus }) {
@@ -32,7 +33,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function shape(o) { // форма столкновений по уцелевшим кубикам
     while (o.rb.numColliders() > 0) { const c = o.rb.collider(0); byCollider.delete(c.handle); world.removeCollider(c, true); }
     const n = o.dim, C = RAPIER.ColliderDesc, forms = o.isBall ? [C.ball(.75)] : boxesOf(n, n, n, (x, y, z) => o.vox[x + n * (y + n * z)]).map(b => box(b, 1 / n, -.5));
-    for (const d of forms) { d.setDensity(o.K.rho * S3).setFriction(o.K.friction).setRestitution(o.K.bounce).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(60 * S3); byCollider.set(world.createCollider(d, o.rb).handle, o); }
+    for (const d of forms) { d.setCollisionGroups(o.K.rho > 1 ? HEAVY : ANY).setDensity(o.K.rho * S3).setFriction(o.K.friction).setRestitution(o.K.bounce).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(60 * S3); byCollider.set(world.createCollider(d, o.rb).handle, o); }
     o.mass = o.fixed || o.pinned ? 1e9 : o.rb.mass() || 1; o.dirty = true; // для видеокарты неподвижное неподъёмно
   }
   const many = o => o.vox.reduce((a, v) => a + v, 0);
@@ -153,7 +154,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
 
   // ---------- шаг ----------
   function step(dt) { // возвращает true, если шар улетел с острова
-    roam();
+    if (land.big) { roam(); swim(dt); }
     for (const o of me.list) if (o && !o.fixed && !o.pinned) { const f = o.now || o.mean; o.now = null; o.used.unshift(f || DRY); if (o.used.length > 16) o.used.pop(); if (f) { o.rb.applyImpulse({ x: f[0], y: f[1], z: f[2] }, true); o.rb.applyTorqueImpulse({ x: f[3], y: f[4], z: f[5] }, true); } }
     for (const o of me.list) if (o) { o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); o.v0 = o.rb.linvel(); }
     world.timestep = tick = dt; world.step(events); frame++;
@@ -233,12 +234,16 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   const build = key => { if (!near.has(key)) near.set(key, chunk(key % 64, (key >> 6) % 64, key >> 12)); };
   const cellOf = t => (Math.floor(t.x / 4) + 512 * (Math.floor(t.y / 4) + 64) + 131072 * Math.floor(t.z / 4));
   const roam = () => { if (soon.length) build(soon.pop()); if (land.big && me.list.some(o => o && !o.fixed && o.cell !== cellOf(o.rb.translation()))) around(); }; // предмет укатился: земля нужна и там
+  function swim(dt) { // озёра и реки большой страны: тормозят, а упавшее в них поднимает брызги
+    for (const o of me.list) { if (!o || o.fixed || o.pinned || o.parked || o.rb.isSleeping()) continue; const t = o.rb.translation(), v = o.rb.linvel(), wet = land.at(Math.floor(t.x), Math.floor(t.y - .3), Math.floor(t.z)) === INK.WATER || land.at(Math.floor(t.x), Math.floor(t.y - .5), Math.floor(t.z)) === INK.WATER;
+      if (wet) { const k = Math.max(0, 1 - 1.5 * dt); o.rb.setLinvel({ x: v.x * k, y: v.y, z: v.z * k }, false); } if (wet && !o.lake && v.y < -2.4) { const n = Math.min(60, 8 - v.y * 7); for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = .5 + Math.random() * .3; spit((t.x + Math.cos(a) * r) * S, (Math.floor(t.y - .3) + 1.15) * S, (t.z + Math.sin(a) * r) * S, M.water, Math.cos(a) * 1.7 * S, (2 + Math.random() * 1.3 * Math.sqrt(-v.y)) * S, Math.sin(a) * 1.7 * S, 15); } bus.emit('splash', { x: t.x, y: t.y, z: t.z, power: -v.y * o.mass }); } o.lake = wet; }
+  }
   function park() { // окно уехало: предмет, который держало вещество, ждёт его возвращения на месте
     for (const o of me.list) if (o && !o.fixed && !o.pinned) { const t = o.rb.translation(), here = [t.x, t.y, t.z].every((v, i) => v > me.origin[i] + 1 && v < me.origin[i] + [BX, BY, BZ][i] - 1); if (here && o.parked) { o.parked = false; o.rb.setEnabled(true); o.rb.wakeUp(); } else if (!here && !o.parked && o.wet > .01) { o.parked = true; o.rb.setEnabled(false); } }
   }
   function chunk(cx, cy, cz) {
     const rb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed()), x0 = cx * CUBE, y0 = cy * CUBE, z0 = cz * CUBE; let any = 0; const kinds = new Int8Array(CUBE ** 3); for (let z = 0, i = 0; z < CUBE; z++) for (let y = 0; y < CUBE; y++) for (let x = 0; x < CUBE; x++, i++) { const f = kinds[i] = feel(land.at(x0 + x, y0 + y, z0 + z)); if (f >= 0) any |= 1 << f; }
-    FEEL.forEach(([friction, bounce], f) => { if (any & 1 << f) for (const [a, b, c, d, e, g] of boxesOf(CUBE, CUBE, CUBE, (x, y, z) => kinds[x + CUBE * (y + CUBE * z)] === f)) { const top = f === 3 ? e - .45 : e; const C = RAPIER.ColliderDesc.cuboid((d - a) / 2, (top - b) / 2, (g - c) / 2).setTranslation(x0 + (a + d) / 2, y0 + (b + top) / 2, z0 + (c + g) / 2).setFriction(friction).setRestitution(bounce); if (f === 2) C.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min); world.createCollider(C, rb); } }); return rb;
+    FEEL.forEach(([friction, bounce], f) => { if (any & 1 << f) for (const [a, b, c, d, e, g] of boxesOf(CUBE, CUBE, CUBE, (x, y, z) => kinds[x + CUBE * (y + CUBE * z)] === f)) { const top = f === 3 ? e - .45 : e; const C = RAPIER.ColliderDesc.cuboid((d - a) / 2, (top - b) / 2, (g - c) / 2).setTranslation(x0 + (a + d) / 2, y0 + (b + top) / 2, z0 + (c + g) / 2).setFriction(friction).setRestitution(bounce); if (f === 2) C.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min); if (f === 3) C.setCollisionGroups(LAKE); world.createCollider(C, rb); } }); return rb;
   }
   function dug(list) { for (const key of new Set(list.map(p => keyOf(...p.map(v => Math.floor(v / CUBE)))))) if (near.has(key)) { world.removeRigidBody(near.get(key)); near.set(key, chunk(key % 64, (key >> 6) % 64, key >> 12)); } for (const o of me.list) if (o && !o.fixed && !o.pinned) o.rb.wakeUp(); } // блоки земли изменились
   function hitLand(from, dir, far) { // луч по блокам: точно и далеко, стекло не мешает

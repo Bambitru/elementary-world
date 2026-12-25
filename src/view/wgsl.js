@@ -166,7 +166,7 @@ export const TERR = c => rcommon(c) + faceWGSL + `
 @group(0) @binding(4) var tex:texture_3d<f32>;
 @group(0) @binding(5) var sm:sampler;
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f, @location(2) @interpolate(flat) t:u32, @location(3) q:vec3f }
-@vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:u32,@location(1) b:u32,@location(2) kind:u32)->VO{ var o:VO; var uv:vec2f; var n:vec3f; let p=facePos(vi,a,&uv,&n); o.q=p; o.w=(p-C.org.xyz)*S; o.p=C.vp*vec4f(o.w,1.0); o.n=n; o.t=kind; return o; }
+@vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:u32,@location(1) b:u32,@location(2) kind:u32)->VO{ var o:VO; var uv:vec2f; var n:vec3f; let p=sink(facePos(vi,a,&uv,&n),a,kind); o.q=p; o.w=(p-C.org.xyz)*S; o.p=C.vp*vec4f(o.w,1.0); o.n=n; o.t=kind; return o; }
 fn h3(p:vec3i)->f32{ return hash(u32(p.x*73856093)^u32(p.y*19349663)^u32(p.z*83492791)); }
 @fragment fn fs(i:VO)->@location(0) vec4f{
   // пиксельная раскраска: 8 точек на сторону блока

@@ -4,7 +4,6 @@ import { propsWGSL, looksWGSL } from '../../../materials.js';
 import { TILES } from '../tiles.js';
 import { bodyLooksWGSL } from '../../../objects.js';
 import { faceWGSL } from '../../faces.js';
-import { P as INK } from '../../../world/paint.js';
 import { REACH } from '../meadow.js';
 
 const at = shade => shade ? 'fn proj(w:vec3f)->vec4f{ return V.sh*vec4f(w,1.0); } fn toEye(c:vec3f)->vec3f{ return V.sun.xyz; }' : 'fn proj(w:vec3f)->vec4f{ return V.vp*vec4f(w,1.0); } fn toEye(c:vec3f)->vec3f{ return V.eye.xyz-c; }';
@@ -13,7 +12,7 @@ const corner = `fn corner(vi:u32,to:vec3f,n:ptr<function,vec3f>,q:ptr<function,v
 export const LAND = (c, shade) => base(c) + at(shade) + faceWGSL + (shade ? '' : skyFn + lightFn(c)) + `
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:vec2f, @location(2) @interpolate(flat) a:u32, @location(3) @interpolate(flat) b:u32, @location(4) @interpolate(flat) f:u32 }
 @vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:u32,@location(1) b:u32,@location(2) kind:u32)->VO{
-  var o:VO; var uv:vec2f; var n:vec3f; o.w=(facePos(vi,a,&uv,&n)-V.org.xyz)*S; o.p=proj(o.w); o.a=b; o.b=kind; o.f=a>>25u; o.uv=uv; return o;
+  var o:VO; var uv:vec2f; var n:vec3f; o.w=(sink(facePos(vi,a,&uv,&n),a,kind)-V.org.xyz)*S; o.p=proj(o.w); o.a=b; o.b=kind; o.f=a>>25u; o.uv=uv; return o;
 }` + (shade ? '' : `
 fn lake(w:vec3f,q:vec3f,sh:f32,shore:f32)->vec3f{ // озёра и реки: небо в воде, рябь, блики и пена у берега
   let t=V.eye.w; let a=noise4(q.xz*0.043+t*vec2f(0.011,0.007)); let b=noise4(q.xz*0.107-t*vec2f(0.013,0.018)); let v=normalize(V.eye.xyz-w); let d=length(V.eye.xyz-w)/S; let calm=1.0/(1.0+d*0.012);
@@ -31,7 +30,7 @@ fn fat(t:vec2f,w:vec2f)->vec2f{ let s=floor(t+0.5); return (s+clamp((t-s)/w,vec2
   let c4=vec4f(f32((i.a>>12u)&3u),f32((i.a>>14u)&3u),f32((i.a>>16u)&3u),f32((i.a>>18u)&3u))/3.0; let k=mix(mix(c4.x,c4.y,i.uv.x),mix(c4.z,c4.w,i.uv.x),i.uv.y); let q=i.w/S+V.org.xyz;
   let A=volAt(i.w+n*1.7); let L=volOr(i.w+n*0.9,sunny); let occ=(0.40+0.60*k)*(1.0-0.25*A.a)*mix(0.72,1.0,D.w);
   var sh=1.0; let sp=V.sh*vec4f(i.w,1.0); let edge=smoothstep(0.84,0.97,max(abs(sp.x),abs(sp.y)))*step(0.001,V.far.x); if(edge<1.0){ sh=shadowAt(i.w,n); } sh=mix(sh,sunny,edge); // вдали тень берём из самой грани
-  if(i.b==${INK.WATER}u&&face==2u){ return vec4f(lake(i.w,q,sh,k),0.0); }
+  if(i.b==LAKE&&face==2u){ return vec4f(lake(i.w,q,sh,k),0.0); }
   let big=noise4(q.xz*0.031+vec2f(q.y*0.05)).r; var alb=C.rgb*(0.86+0.30*big)*(0.94+0.12*f32((i.a>>20u)&255u)/255.0); alb*=1.0+0.16*max(max(bev.x,bev.y),max(bev.z,bev.w));
   let wet=smoothstep(0.25,0.62,L.b)*max(n.y,0.35); alb*=1.0-0.28*wet; var o=light(alb,N,i.w,sh,L,occ,D.z*(1.0+wet),0.0);
   if(wet>0.01){ let s=q.xz+q.y*0.4; let t=V.eye.w; let a=noise4(s*0.083+t*vec2f(0.013,0.008)).b; let b=noise4(s*0.079-t*vec2f(0.010,0.014)+0.37).b; let ca=pow(1.0-min(a,b),6.0); o=vec4f(o.rgb+alb*V.sunC.rgb*ca*wet*sh*1.5*max(n.y,0.25),o.a); } // солнечная сетка на дне

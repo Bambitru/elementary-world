@@ -1,6 +1,7 @@
 // Видимые грани блоков, по 12 байт на грань: место, сторона и далёкая тень; плитка, выпуклые рёбра, тень в углах, оттенок; вид блока.
 // Сетка нарезана кусками 16×16, чтобы не рисовать то, чего не видно, и перестраивать только изменённое
 import { T } from '../stages/blocks.js';
+import { P as INK } from '../world/paint.js';
 import { TILES } from './rich/tiles.js';
 
 export const CHUNK = 16;
@@ -27,11 +28,12 @@ export function sunHeights({ map, size: [W, H, D] }, sun) {
 }
 export function facesOf({ map, size: [W, H, D] }, [x0, x1, z0, z1] = [0, W, 0, D], shade = null) {
   const lit = (x, y, z, f) => { if (!shade) return 15; if (f === 3) return 0; const u = x + N[f][0], v = z + N[f][2]; if (u < 0 || v < 0 || u >= W || v >= D) return 15; const e = u + W * v; if (shade.high[e] > y + 1.01) return 0; return Math.round(15 * Math.max(0, Math.min(1, (y + (f === 2 ? 1 : .5) - shade.low[e]) / 1.4 + .5))); };
-  const clear = new Uint8Array(256); clear[0] = clear[T.GLASS] = 1; const X = W, Y = W * H, solid = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D && !clear[map[x + X * y + Y * z]]; let out = new Uint32Array(6000), n = 0, lo = H, hi = 0;
+  const clear = new Uint8Array(256); clear[0] = clear[T.GLASS] = 1; clear[INK.WATER] = 2; // 1 не рисуем, 2 рисуем, но сквозь неё видно соседей
+  const X = W, Y = W * H, solid = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D && !clear[map[x + X * y + Y * z]]; let out = new Uint32Array(6000), n = 0, lo = H, hi = 0;
   for (let z = z0; z < z1; z++) for (let y = 0; y < H; y++) for (let x = x0, i = x0 + X * y + Y * z; x < x1; x++, i++) {
-    const kind = map[i]; if (clear[kind]) continue;
+    const kind = map[i], lake = kind === INK.WATER; if (clear[kind] === 1) continue;
     for (let f = 0; f < 6; f++) {
-      const [a, b, c] = N[f], ux = x + a, uy = y + b, uz = z + c; if (solid(ux, uy, uz)) continue; const p = A[f], q = B[f], [first, many] = tileOf(kind, f >> 1, y, solid(x, y + 1, z)), h = dice(x, y, z, f);
+      const [a, b, c] = N[f], ux = x + a, uy = y + b, uz = z + c; if (solid(ux, uy, uz) || lake && ux >= 0 && uz >= 0 && ux < W && uz < D && uy < H && map[ux + X * uy + Y * uz] === INK.WATER) continue; const p = A[f], q = B[f], [first, many] = tileOf(kind, f >> 1, y, solid(x, y + 1, z)), h = dice(x, y, z, f);
       const l = solid(ux - p[0], uy - p[1], uz - p[2]), r = solid(ux + p[0], uy + p[1], uz + p[2]), d = solid(ux - q[0], uy - q[1], uz - q[2]), u = solid(ux + q[0], uy + q[1], uz + q[2]); let word = first + h % many;
       if (!l && !solid(x - p[0], y - p[1], z - p[2])) word |= 256; if (!r && !solid(x + p[0], y + p[1], z + p[2])) word |= 512; if (!d && !solid(x - q[0], y - q[1], z - q[2])) word |= 1024; if (!u && !solid(x + q[0], y + q[1], z + q[2])) word |= 2048;
       const corner = (s, t, i, j) => s && t ? 0 : 3 - s - t - solid(ux + p[0] * i + q[0] * j, uy + p[1] * i + q[1] * j, uz + p[2] * i + q[2] * j); word |= corner(l, d, -1, -1) << 12 | corner(r, d, 1, -1) << 14 | corner(l, u, -1, 1) << 16 | corner(r, u, 1, 1) << 18;
@@ -41,7 +43,9 @@ export function facesOf({ map, size: [W, H, D] }, [x0, x1, z0, z1] = [0, W, 0, D
   return { data: out.subarray(0, n), count: n / 3, box: [x0, Math.min(lo, hi), z0, x1, hi, z1] };
 }
 
-export const faceWGSL = `fn facePos(vi:u32,a:u32,uv:ptr<function,vec2f>,n:ptr<function,vec3f>)->vec3f{ // угол грани в блоках
+export const faceWGSL = `const LAKE=${INK.WATER}u;
+fn sink(p:vec3f,a:u32,kind:u32)->vec3f{ return select(p,p-vec3f(0.0,0.14,0.0),kind==LAKE&&p.y>f32((a>>9u)&127u)+0.5); } // вода чуть ниже берегов
+fn facePos(vi:u32,a:u32,uv:ptr<function,vec2f>,n:ptr<function,vec3f>)->vec3f{ // угол грани в блоках
   let k=vi%6u; let c=vec2f(f32(k==1u||k==4u||k==5u),f32(k==2u||k==3u||k==5u)); let f=(a>>25u)&7u; let ax=f>>1u; var p=vec3f(f32(a&511u),f32((a>>9u)&127u),f32((a>>16u)&511u)); *uv=c;
   var m=vec3f(0.0); m[ax]=select(1.0,-1.0,(f&1u)==1u); *n=m; if((f&1u)==0u){ p[ax]+=1.0; } if(ax==0u){ p+=vec3f(0.0,c.y,c.x); } else if(ax==1u){ p+=vec3f(c.x,0.0,c.y); } else { p+=vec3f(c.x,c.y,0.0); } return p;
 }
