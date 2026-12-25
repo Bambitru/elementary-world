@@ -26,7 +26,9 @@ export const MATERIALS = [
   { key: 'powder', name: 'Порох', rho: 1.30, shear: .40, mu: .75, grav: 1, cond: .32, grip: 1,
     look: { a: [.085, .08, .10], b: [.20, .185, .22], glow: 1, loose: .9 }, fuel: { over: 150, heat: 110, top: 1500, steps: 16, to: 'smoke', T: 1250 } },
   { key: 'oil', name: 'Масло', rho: .80, grav: 1, cond: .06, rest: .93, visc: 1.4,
-    look: { a: [.56, .33, .04], b: [.72, .47, .08], shape: 'drop', amber: 1, glow: 1 }, fuel: { over: 230, heat: 30, top: 1100, steps: 200, to: 'smoke', T: 950 } }
+    look: { a: [.56, .33, .04], b: [.72, .47, .08], shape: 'drop', amber: 1, glow: 1 }, fuel: { over: 230, heat: 30, top: 1100, steps: 200, to: 'smoke', T: 950 } },
+  { key: 'soil', name: 'Земля', rho: 1.50, shear: .40, mu: .85, coh: .10, grav: 1, cond: .04, grip: 1,
+    look: { a: [.30, .19, .11], b: [.47, .32, .20], glow: 1, loose: .7 }, turns: [{ over: 1400, to: 'lava', T: 1200, bond: 1 }] }
 ];
 export const M = Object.fromEntries(MATERIALS.map((m, i) => [m.key, i]));
 
