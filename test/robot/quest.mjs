@@ -63,11 +63,25 @@ export const driver = ([INK, T]) => {
   };
 };
 export async function enter(g, run) { await g.ev(run => { KIT.game.openAll(true); KIT.game.save.maze = { run, best: null }; KIT.game.load('maze'); }, run); await g.ev(driver, [INK, T]); }
+// Ошибка: время само возвращается туда, где шар стоял спокойно, и мир возвращается вместе с ним
+const mistake = (k, spoil, check) => async () => {
+  const g = await open({ s: S, w: 320, h: 200 }); try {
+    await enter(g, runAt(k)); const r = await g.ev(async ([k, spoil]) => { const q = KIT.game.quest, p = q.parts[k], L = (x, z) => [p.org[0] + x, p.org[2] + z], t = () => KIT.bodies.ball.rb.translation(), at = () => { const a = t(); return [a.x - p.org[0], a.y - p.org[1], a.z - p.org[2]].map(v => +v.toFixed(2)); }; const before = await eval(`(${spoil})`)({ q, p, L, t, at, B: BOT });
+      let n = 0, why = ''; while (!q.back && n < 420) { await KIT.run(1); n++; } why = q.back && q.back.why; const fell = at(); let m = 0; while (q.back && m < 900) { await KIT.run(1); m++; } await KIT.run(3); return { before, why, wait: n, fell, took: m, now: at(), backs: q.backs, state: q.state, part: q.part, oops: document.getElementById('oops').hidden, stones: KIT.bodies.list.filter(Boolean).length, tape: KIT.rewind.length }; }, [k, String(spoil)]);
+    const text = `${r.why || 'ошибки не было'}: был ${r.before}, упал на ${r.fell}, вернулся на ${r.now} за ${r.took} кадров`; must(r.why, text); must(r.took > 0 && r.took < 900, text); must(r.backs === 1 && r.state === 'play' && r.part === k && r.oops, text + JSON.stringify(r)); must(check(r), text); must(!g.errors.length, g.errors.join(' | ')); return text;
+  } finally { await g.close(); }
+}, near = (a, b, d) => Math.hypot(a[0] - b[0], a[2] - b[2]) < d;
+const FAILS = [
+  ['откат: сдуло с моста', mistake(8, async ({ L, B, at }) => { await B.go(...L(5, 8.3)); await B.wait(1.5); const a = at(); KIT.bodies.ball.rb.setLinvel({ x: 2, y: 3, z: 9 }, true); return a; }, r => r.now[1] > 4.6 && near(r.now, r.before, 2.6))],
+  ['откат: сгорел в лаве', mistake(7, async ({ L, B, at, q }) => { await B.go(...L(3.6, 8.5)); await B.wait(1.5); const a = at(); q.want = [0, 1]; return a; }, r => r.now[1] > 4.6 && r.now[0] < 5.4)],
+  ['откат: затянула трясина', mistake(12, async ({ L, B, at, q }) => { await B.go(...L(2.4, 8.3)); await B.wait(1.5); const a = at(); q.want = [.9, .4]; await KIT.run(70); q.want = [0, 0]; return a; }, r => r.now[1] > 4.6 && near(r.now, r.before, 3))],
+  ['откат: ошибся сразу, безопасного места ещё нет: комната с начала', mistake(8, async ({ at }) => { const a = at(); KIT.bodies.ball.rb.setLinvel({ x: 6, y: 5, z: 9 }, true); return a; }, r => near(r.now, r.before, .6))]
+];
 if (process.argv[1] && process.argv[1].endsWith('quest.mjs')) {
   if (ALL) await suite([['весь лабиринт', async () => {
     const g = await open({ s: S, w: 320, h: 200 }); try { await enter(g, runAt(+(process.env.FROM || 0))); for (let k = +(process.env.FROM || 0); k < W.parts.length; k++) { const t0 = Date.now(); console.log(`       ${k} ${W.parts[k].land} ${W.parts[k].room}: ${await g.ev(k => BOT.part(k), k)} · ${((Date.now() - t0) / 1000).toFixed(0)} с`); must(!g.errors.length, g.errors.join(' | ')); } return await g.ev(() => `прошёл за ${Math.round(KIT.game.quest.time)} с, откатов ${KIT.game.quest.backs}`); } finally { await g.close(); }
   }]]);
-  else await suite(W.parts.filter(p => !p.maze || process.env.MAZES).map(p => [`${p.id} ${p.land} ${p.room}`, async () => {
+  else await suite([...FAILS, ...W.parts.filter(p => !p.maze || process.env.MAZES).map(p => [`${p.id} ${p.land} ${p.room}`, async () => {
     const g = await open({ s: S, w: 480, h: 300 }); try { await enter(g, runAt(p.id)); let said; try { said = await g.ev(k => BOT.part(k), p.id); } catch (e) { await g.shot('q-' + p.id); throw new Error(String(e.message).split('\n')[0].replace('page.evaluate: Error: ', '')); } must(!g.errors.length, g.errors.join(' | ')); must(/откатов 0/.test(said), said); return said; } finally { await g.close(); }
-  }]));
+  }])]);
 }
