@@ -50,7 +50,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #info,#gpuTip{white-space:pre-line;margin:4px 2px 0;color:var(--dim);font-size:14px;line-height:1.45}
 .pulse{animation:pulse 1s infinite alternate}
 @keyframes pulse{from{background:#2b4a69}to{background:#c98a12}}
-#map{position:fixed;right:14px;top:68px;width:min(452px,calc(100vw - 28px),max(290px,calc(100vh - 400px)));max-height:calc(100vh - 84px);overflow:auto;z-index:2;padding:12px;display:grid;gap:10px}
+#map{position:fixed;right:14px;top:68px;width:min(452px,calc(100vw - 28px),max(290px,calc(100vh - 400px)));max-height:calc(100vh - 84px);overflow:auto;z-index:2;padding:12px;display:grid;gap:10px;background:#15273bf8}
 #land{position:relative;aspect-ratio:1;background:#3a6d97;box-shadow:inset 0 0 0 3px var(--edge)}
 #chart{width:100%;height:100%;display:block;image-rendering:pixelated;cursor:pointer}
 .pin{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;padding:0;font:400 10px/26px var(--pix);text-align:center;background:var(--hi);color:var(--hiInk);box-shadow:0 0 0 2px var(--edge),0 3px 0 2px #0b152299}
@@ -107,5 +107,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 }
 @media(max-height:480px) and (min-width:761px){#bar button{height:56px;width:62px;font-size:8px;padding:5px 1px 6px}#bar.many{grid-template-columns:repeat(8,58px)}#bar.many button{height:46px;font-size:7px;padding:4px 1px 5px}#bar.many canvas{width:22px;height:22px}#bar canvas{width:27px;height:27px}#low{gap:10px;bottom:9px}}
 @media(max-width:480px){#stats{padding:11px 9px 9px}#stats b{font-size:16px}#stats small{display:none}#menu{gap:6px}.btn{padding:0 7px}.btn.icon{padding:0 6px}}
+@media(max-width:400px){#menu{gap:4px}#menu .btn{padding:0 5px}#menu .btn.icon{padding:0 3px}}
 @media(max-height:480px){.dlg{padding:12px 18px 14px;max-height:calc(100vh - 14px)}.dlg h2{margin-bottom:8px;font-size:14px}#stars{margin-bottom:8px}#stars canvas{width:30px;height:30px}#sum{margin-bottom:8px;font-size:14px}#sum div{padding:2px 0}#sum div:nth-child(3) b{font-size:16px}.dlg p{margin-bottom:9px;font-size:14px}.dlg .btn{height:36px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

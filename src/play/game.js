@@ -24,7 +24,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
     bodies.make('ball', ...g.stage.ball); for (const b of g.stage.bodies) bodies.make(...b); for (const [box, matterKey, temp] of g.stage.fills) matter.fill(box, M[matterKey], temp); mech.reset(g.stage); travel.enter(g.world);
     screen.closeWon(); screen.clearFx(); screen.pulse(false); screen.score(g.points(), 0); if (g.onLoad) g.onLoad();
   }
-  g.load = (id, now) => { const w = stageById(id), s = w === SANDBOX && !openTools(g.save).length ? STAGES[0] : isOpen(g.save, w.id) ? w : STAGES[0]; if (defer && !now && s.world && !built[s.world]) defer(() => g.enter(s)); else g.enter(s); };
+  g.load = (id, now) => { const w = stageById(id), s = w === SANDBOX && !openTools(g.save).length ? STAGES[0] : isOpen(g.save, w.id) ? w : STAGES[0]; if (defer && !now && s.world && !g.world) defer(() => g.enter(s)); else g.enter(s); };
   g.enter = s => {
     g.stage = s; g.free = g.stage === SANDBOX; g.tools = g.free ? openTools(g.save) : g.stage.tools; g.world = s.world ? built[s.world] ||= WORLDS[s.world]() : null; g.land = g.world ? g.world.land ||= landOf(g.world.map, g.world.size, { big: true }) : landOf(groundOf(s), [cfg.BX, cfg.BY, cfg.BZ]);
     matter.setGround(g.land, g.world ? home(s.ball) : undefined); draw.setGround(g.land, g.stage); camera.set({ ...g.stage.cam, land: g.world ? g.land : null }); dig.set(g.land); screen.world(!!g.world); begin(); g.menu(); screen.hint((g.free ? '' : `Этап ${g.stage.n}. ${g.stage.name}. `) + g.stage.hint, 9000);

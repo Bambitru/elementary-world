@@ -5,7 +5,8 @@ import { cross, dot, norm3, clamp } from '../math.js';
 const NARROW = .72, WIDE = .92, ease = k => k * k * (3 - 2 * k); // угол зрения: у острова поуже, над страной пошире
 export function createCamera() {
   const to = { yaw: 0, pitch: .8, dist: 18, tx: 8, ty: 3, tz: 8 }, at = { ...to }; let flight = 0, land = null, trip = null, room = 1;
-  const me = { eye: [0, 0, 0], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], aspect: 1, tan: Math.tan(NARROW / 2), lift: 0, target: at, goal: to, get free() { return !!land; }, get travelling() { return !!trip; } };
+  const me = { eye: [0, 0, 0], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], aspect: 1, tan: Math.tan(NARROW / 2), lift: 0, see: 460, // see: докуда видно страну, в блоках
+    target: at, goal: to, get free() { return !!land; }, get travelling() { return !!trip; } };
   me.set = ({ land: l = null, ...c }) => { land = l; trip = null; me.lift = 0; room = 1; me.tan = Math.tan((land ? WIDE : NARROW) / 2); Object.assign(to, c); if (land) to.ty = me.ground(to.tx, to.tz, 1e3) + 1; Object.assign(at, to); flight = 0; };
   const stop = () => { flight = 0; if (trip) { trip = null; Object.assign(to, at); if (land) me.lift = Math.max(0, at.ty - me.ground(at.tx, at.tz, at.ty) - 1); } };
   me.turn = (dx, dy) => { stop(); to.yaw -= dx * .006; to.pitch = clamp(to.pitch + dy * .005, land ? .04 : .12, 1.45); };
@@ -33,14 +34,14 @@ export function createCamera() {
       trip.t += seconds === undefined ? trip.T : seconds; const s = Math.min(1, trip.t / trip.T), k = ease(s), h = Math.sin(s * Math.PI) * trip.up; for (const a in to) at[a] = trip.from[a] + (trip.to[a] - trip.from[a]) * k; at.dist += h; at.pitch += (Math.min(1.1, at.pitch + .35) - at.pitch) * Math.min(1, h / 40); if (s >= 1) { Object.assign(at, trip.to); trip = null; }
     } else if (seconds === undefined) Object.assign(at, to);
     else { flight = Math.max(0, flight - seconds); const k = 1 - Math.exp(-seconds / (flight ? .42 : .075)), slow = land ? 1 - Math.exp(-seconds / .22) : k; for (const a in to) at[a] += (to[a] - at[a]) * (a === 'ty' ? slow : k); } // над землёй высота меняется мягче
-    const c = Math.cos(at.pitch), full = at.dist * (aspect < 1.25 ? Math.min(2.1, 1.25 / aspect * .84) : 1), d = [Math.sin(at.yaw) * c, Math.sin(at.pitch), Math.cos(at.yaw) * c], eye = q => [at.tx + d[0] * q, at.ty + d[1] * q, at.tz + d[2] * q]; let dist = full; // в узком окне отъезжаем
+    const c = Math.cos(at.pitch), full = at.dist * (aspect < 1.25 && !land ? Math.min(2.1, 1.25 / aspect * .84) : 1), d = [Math.sin(at.yaw) * c, Math.sin(at.pitch), Math.cos(at.yaw) * c], eye = q => [at.tx + d[0] * q, at.ty + d[1] * q, at.tz + d[2] * q]; let dist = full; // в узком окне отъезжаем
     if (land) { while (dist > 2.5 && tight(eye(dist))) dist -= .5; const k = dist / full; room = k < room || seconds === undefined ? k : Math.min(k, room + (seconds || 0) * .9); dist = full * room; } // глаз не заходит внутрь горы или дома
     me.aspect = aspect; me.eye = eye(dist); me.f = d.map(v => -v); me.r = norm3(cross(me.f, [0, 1, 0])); me.u = cross(me.r, me.f);
   };
   me.ray = (x, y) => norm3([0, 1, 2].map(i => me.f[i] + me.r[i] * x * me.tan * me.aspect + me.u[i] * y * me.tan)); // x, y от −1 до 1
   me.project = p => { const v = [p.x - me.eye[0], p.y - me.eye[1], p.z - me.eye[2]], z = dot(v, me.f); return { x: dot(v, me.r) / z / me.tan / me.aspect, y: dot(v, me.u) / z / me.tan, z }; };
   // Матрица вида и всё, что нужно шейдерам. sun: сила солнца для дня, вулкана и зимы
-  me.uniform = (S, { theme = 0, time = 0, mix = 1, heat = false, org = [0, 0, 0], far = land ? 460 : 80 } = {}) => { // org: начало окна физики, шейдеры считают от него
+  me.uniform = (S, { theme = 0, time = 0, mix = 1, heat = false, org = [0, 0, 0], far = land ? me.see : 80 } = {}) => { // org: начало окна физики, шейдеры считают от него
     const e = me.eye.map((v, i) => (v - org[i]) * S), n = (land ? .35 : .5) * S, f = far * S, t = 1 / me.tan, V = [me.r[0], me.u[0], -me.f[0], 0, me.r[1], me.u[1], -me.f[1], 0, me.r[2], me.u[2], -me.f[2], 0, -dot(me.r, e), -dot(me.u, e), dot(me.f, e), 1];
     const P = [t / me.aspect, 0, 0, 0, 0, t, 0, 0, 0, 0, f / (n - f), -1, 0, 0, n * f / (n - f), 0], M = new Float32Array(60); me.near = n; me.far = f;
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += P[k * 4 + r] * V[c * 4 + k]; M[c * 4 + r] = s; }
