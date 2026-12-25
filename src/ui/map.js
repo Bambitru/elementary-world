@@ -2,9 +2,8 @@
 import { PLACES } from '../world/places.js';
 import { chartOf } from '../world/chart.js';
 
-const $ = id => document.getElementById(id);
-export function createMap({ onGo, onPoint }) {
-  const me = { shown: false }, canvas = $('chart'), pins = $('pins'), list = $('list'); let land = null, W = 1, D = 1; const spots = [];
+export function createMap(root, { onGo, onPoint }) {
+  const $ = id => root.getElementById(id), me = { shown: false }, canvas = $('chart'), pins = $('pins'), list = $('list'); let land = null, W = 1, D = 1; const spots = [];
   PLACES.forEach((p, i) => {
     const pin = document.createElement('button'), row = document.createElement('button'), num = document.createElement('b'); pin.type = row.type = 'button'; pin.className = 'pin'; pin.textContent = i + 1; pin.title = p.full; pin.setAttribute('aria-label', p.full); row.className = 'btn'; num.textContent = i + 1; row.append(num, p.name);
     const lit = on => { pin.classList.toggle('lit', on); row.classList.toggle('lit', on); }; for (const e of [pin, row]) { e.onclick = () => { onGo(p); me.toggle(false); }; e.onpointerenter = () => lit(true); e.onpointerleave = () => lit(false); } pins.append(pin); list.append(row); spots.push([p, pin]);
@@ -16,6 +15,6 @@ export function createMap({ onGo, onPoint }) {
   me.tick = (cam, ball) => { // где мы и где шар
     if (!me.shown) return; const at = (e, x, z) => { e.style.left = x / W * 100 + '%'; e.style.top = z / D * 100 + '%'; }; at($('here'), cam.target.tx, cam.target.tz); $('here').style.transform = `translate(-50%,-50%) rotate(${-cam.target.yaw}rad)`; at($('ballAt'), ball.x, ball.z);
   };
-  canvas.onclick = e => { const r = canvas.getBoundingClientRect(); onPoint((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * D); me.toggle(false); };
+  canvas.onclick = e => { const r = canvas.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width, z = (e.clientY - r.top) / r.height; if (me.flip) { x = 1 - x; z = 1 - z; } onPoint(x * W, z * D); me.toggle(false); };
   return me;
 }

@@ -18,7 +18,7 @@ export function createCamera() {
     const a = []; for (const i of [-4, 0, 4]) for (const j of [-4, 0, 4]) a.push(land.floor(Math.floor(x + i), Math.floor(z + j), near)); a.sort((p, q) => p - q); return Math.max(a[4], 1);
   };
   me.fly = (right, ahead, up, seconds) => { // right, ahead, up от −1 до 1. Чем дальше камера, тем быстрее
-    if (!land || !(right || ahead || up)) return false; stop(); const v = (6 + to.dist * .75) * seconds, s = Math.sin(to.yaw), c = Math.cos(to.yaw), l = Math.hypot(right, ahead) || 1;
+    if (!land || !(right || ahead || up)) return false; stop(); const v = (6 + to.dist * .75) * seconds * (right || ahead ? Math.min(1, Math.hypot(right, ahead)) : 1), s = Math.sin(to.yaw), c = Math.cos(to.yaw), l = Math.hypot(right, ahead) || 1;
     to.tx = clamp(to.tx + (c * right - s * ahead) / l * v, -10, land.size[0] + 10); to.tz = clamp(to.tz + (-s * right - c * ahead) / l * v, -10, land.size[2] + 10); me.lift = clamp(me.lift + up * v * .8, 0, 130); to.ty = me.ground(to.tx, to.tz) + 1 + me.lift; return true;
   };
   me.look = (p, lift = 0) => { if (trip) return; to.tx = p.x; to.tz = p.z; to.ty = p.y; me.lift = lift; }; // следить за точкой
@@ -35,7 +35,7 @@ export function createCamera() {
       trip.t += seconds === undefined ? trip.T : seconds; const s = Math.min(1, trip.t / trip.T), k = ease(s), h = Math.sin(s * Math.PI) * trip.up; for (const a in to) at[a] = trip.from[a] + (trip.to[a] - trip.from[a]) * k; at.dist += h; at.pitch += (Math.min(1.1, at.pitch + .35) - at.pitch) * Math.min(1, h / 40); if (s >= 1) { Object.assign(at, trip.to); if (trip.to.pitch === STEEP && to.pitch < STEEP) flight = 1.8; trip = null; }
     } else if (seconds === undefined) Object.assign(at, to);
     else { flight = Math.max(0, flight - seconds); const k = 1 - Math.exp(-seconds / (flight ? .42 : .075)), slow = land ? 1 - Math.exp(-seconds / .22) : k; for (const a in to) at[a] += (to[a] - at[a]) * (a === 'ty' ? slow : k); } // над землёй высота меняется мягче
-    const c = Math.cos(at.pitch), full = at.dist * (aspect < 1.25 && !land ? Math.min(2.1, 1.25 / aspect * .84) : 1), d = [Math.sin(at.yaw) * c, Math.sin(at.pitch), Math.cos(at.yaw) * c], eye = q => [at.tx + d[0] * q, at.ty + d[1] * q, at.tz + d[2] * q]; let dist = full; // в узком окне отъезжаем
+    const c = Math.cos(at.pitch), full = at.dist * (land ? Math.max(1, Math.min(1.55, 1.1 / aspect)) : aspect < 1.25 ? Math.min(2.1, 1.25 / aspect * .84) : 1), d = [Math.sin(at.yaw) * c, Math.sin(at.pitch), Math.cos(at.yaw) * c], eye = q => [at.tx + d[0] * q, at.ty + d[1] * q, at.tz + d[2] * q]; let dist = full; // в узком окне отъезжаем
     if (land) { while (dist > 2.5 && tight(eye(dist))) dist -= .5; const k = dist / full; room = k < room || seconds === undefined ? k : Math.min(k, room + (seconds || 0) * .9); dist = full * room; } // глаз не заходит внутрь горы или дома
     me.aspect = aspect; me.eye = eye(dist); me.f = d.map(v => -v); me.r = norm3(cross(me.f, [0, 1, 0])); me.u = cross(me.r, me.f);
   };

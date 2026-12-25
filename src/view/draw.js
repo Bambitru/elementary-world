@@ -8,7 +8,7 @@ import { createBeat, createTune } from './tune.js';
 
 const BEST = { rich: 1, simple: 1, richWeak: .75, simpleWeak: .8 }, MOST = { rich: 3.4e6, simple: 8e6, richWeak: 1.3e6, simpleWeak: 2.2e6 }, GOAL = { rich: 60, simple: 60, richWeak: 40, simpleWeak: 55 }, LOW = .55; // чёткость для начала, предел точек на экране, сколько кадров в секунду нужно
 export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, smooth = !gpu.weak, rich = true, bus } = {}) {
-  const { dev } = gpu, fmt = navigator.gpu.getPreferredCanvasFormat(), ctx = canvas.getContext('webgpu'), made = {}, effects = createEffects(bus), faces = createFaces(dev, gpu.buffer); ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque' });
+  const { dev } = gpu, fmt = navigator.gpu.getPreferredCanvasFormat(), ctx = canvas.getContext('webgpu'), made = {}, effects = createEffects(bus), faces = createFaces(dev, gpu.buffer); ctx.configure({ device: dev.real || dev, format: fmt, alphaMode: 'opaque' });
   let map = null, stage = null, off = null, w = 0, h = 0; const mode = () => (me.rich ? 'rich' : 'simple') + (gpu.weak ? 'Weak' : ''), ratio = () => Math.min(devicePixelRatio || 1, 1.5), top = () => Math.max(LOW, Math.min(BEST[mode()], Math.sqrt(MOST[mode()] / Math.max(1, canvas.clientWidth * canvas.clientHeight)) / ratio()));
   const beat = createBeat(), tune = createTune({ best: 1, low: LOW, goal: 60 });
   const me = { rich: false, refused: '', get aspect() { return w / h || 1; }, get size() { return [w, h]; }, get sharp() { return tune.sharp; }, get hz() { return beat.hz; }, beat: beat.tick };

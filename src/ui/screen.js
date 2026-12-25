@@ -1,5 +1,6 @@
 // Всё, что поверх острова: счёт, меню, инструменты, подсказки, экран победы. Правил игры здесь нет
 import { drawIcon } from './icons.js';
+import { words } from './words.js';
 import { MAZE, STAGES, SANDBOX } from '../stages.js';
 import { KEYS } from '../maze/lands.js';
 import { KICK, START, STAR2, STAR3, WAYS_TOTAL, isOpen, openTools, rating, stars, waysFound } from '../score.js';
@@ -11,17 +12,18 @@ export const TOOLS = { // название, подсказка, за что пл
   stone: ['Камень', 'Поставить каменный блок', ''], crate: ['Ящик', 'Поставить деревянный ящик: плавает и горит', ''], ice: ['Лёд', 'Поставить глыбу льда', ''], iron: ['Железо', 'Поставить железный блок: тяжёлый и не ломается', ''], domino: ['Домино', 'Поставить костяшку: толкните первую', ''], barrel: ['Бочка', 'Поставить бочку с порохом: огонь и удар взрывают', '']
 };
 const BY = { water: 'водой', sand: 'песком', hand: 'рукой', hammer: 'молотом', cold: 'морозом', fire: 'огнём', lava: 'лавой', oil: 'маслом', powder: 'порохом' };
-const $ = id => document.getElementById(id), num = v => { v = Math.round(v); return v < 10000 ? String(v) : v.toLocaleString('ru-RU'); };
+const num = v => { v = Math.round(v); return v < 10000 ? String(v) : v.toLocaleString('ru-RU'); };
 const icon = (id, cls = '') => { const c = document.createElement('canvas'); drawIcon(c, id); c.className = cls; return c; };
 const starsText = n => n === 2 ? 'трёх' : 'двух';
 
 const row = (a, b, look = '') => { const d = document.createElement('div'), x = document.createElement('span'), y = document.createElement('b'); x.textContent = a; y.textContent = b; d.append(x, y); d.className = look; return d; }; // строка итога
-export function createScreen() {
-  const me = {}; let shown = '', hintUntil = 0;
+export function createScreen(root) { // root: страница или теневое дерево второго игрока
+  const me = {}, $ = id => root.getElementById(id); let shown = '', hintUntil = 0;
   drawIcon($('back').firstChild, 'back'); drawIcon($('rewind').firstElementChild, 'back');
 
   me.score = (points, kicks) => { const k = points + '/' + kicks; if (k === shown) return; shown = k; $('points').textContent = num(points); $('kicks').textContent = kicks; };
-  me.hint = (text, ms = 5200) => { $('hint').textContent = text; hintUntil = performance.now() + ms; $('hint').classList.toggle('on', !!text); };
+  me.touch = false; me.hint = (text, ms = 5200) => { $('hint').textContent = words(text, me.touch); hintUntil = performance.now() + ms; $('hint').classList.toggle('on', !!text); };
+  const helpFly = $('mapHelp').textContent; me.fingers = on => { me.touch = on; $('mapHelp').textContent = words(helpFly, on); if (hintUntil) $('hint').textContent = words($('hint').textContent, on); };
   me.tick = now => { if (hintUntil && now > hintUntil) { $('hint').classList.remove('on'); hintUntil = 0; } };
   me.hinting = () => hintUntil > 0;
   me.pulse = on => $('return').classList.toggle('pulse', on);
@@ -29,7 +31,7 @@ export function createScreen() {
   me.toolPrice = (id, price) => TOOLS[id][1] + (price ? `. ${TOOLS[id][2]} ${price}` : '');
 
   me.toolbar = (tools, price, onPick) => {
-    const bar = $('bar'); bar.textContent = ''; bar.className = 'box' + (tools.length <= 3 ? ' big' : tools.length > 11 ? ' many' : ''); bar.hidden = !tools.length;
+    const bar = $('bar'); bar.textContent = ''; bar.className = 'box' + (tools.length <= 3 ? ' big' : tools.length > 11 ? ' many' : ''); bar.hidden = !tools.length; bar.style.setProperty('--n', Math.min(8, tools.length));
     tools.forEach((id, i) => {
       const b = document.createElement('button'), name = document.createElement('span'), key = document.createElement('kbd'), cost = document.createElement('em'); b.type = 'button'; b.dataset.tool = id; name.textContent = TOOLS[id][0]; key.textContent = i < 9 ? i + 1 : ''; cost.textContent = price[id] ? '-' + price[id] : '';
       if (price[id]) b.title = `${TOOLS[id][2]} ${price[id]}`; b.append(icon(id), name, key, cost); b.onclick = () => onPick(id); bar.append(b);
@@ -60,7 +62,7 @@ export function createScreen() {
   };
   me.place = p => me.hint(p.full + '. ' + p.note, 7000);
   me.closeWon = () => { $('won').hidden = true; }; me.isWon = () => !$('won').hidden;
-  me.world = (on, maze = false) => { $('places').hidden = !on; $('howFly').hidden = !on; $('how').hidden = on || maze; $('howRoll').hidden = !maze; $('time').hidden = !on; $('return').textContent = on ? 'Шар сюда' : 'Вернуть шар'; $('return').hidden = maze; $('quest').hidden = !maze; $('news').hidden = true; $('oops').hidden = true; $('won').classList.remove('maze'); document.body.classList.toggle('maze', maze); };
+  me.world = (on, maze = false) => { $('places').hidden = !on; $('howFly').hidden = !on; $('how').hidden = on || maze; $('howRoll').hidden = !maze; $('time').hidden = !on; $('return').textContent = on ? 'Шар сюда' : 'Вернуть шар'; $('return').hidden = maze; $('quest').hidden = !maze; $('news').hidden = true; $('oops').hidden = true; $('won').classList.remove('maze'); $('game').classList.toggle('maze', maze); };
   // ---------- лабиринт ----------
   const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let bagShown = null, newsUntil = 0;
   me.land = name => { $('landName').textContent = name; };
@@ -69,7 +71,7 @@ export function createScreen() {
     const skills = Object.entries(q.skills).filter(([, n]) => n > 0), key = q.keys.join() + skills.join(); if (key !== bagShown) { bagShown = key; const box = $('bag'); box.textContent = ''; for (const k of KEYS) box.append(icon(k, q.keys.includes(k) ? '' : 'none')); for (const [k, n] of skills) { const c = icon(k), w = document.createElement('span'); w.append(c); if (n > 1) { const b = document.createElement('i'); b.textContent = n; w.append(b); } box.append(w); } $('howMore').innerHTML = (q.skills.jump ? 'Пробел: прыжок' + (q.skills.hover ? ', держать: лететь' : '') + '<br>' : '') + (q.skills.dash ? 'Shift: рывок<br>' : ''); }
     for (const b of $('bar').children) { const v = q.charge[b.dataset.tool]; if (v !== undefined) b.style.setProperty('--left', Math.round(v * 100) + '%'); } if (newsUntil && performance.now() > newsUntil) { newsUntil = 0; $('news').hidden = true; }
   };
-  me.news = (id, { name, kind }, about) => { drawIcon($('news').firstElementChild, id); $('newsName').textContent = (kind === 'element' ? 'Новый элемент: ' : kind === 'skill' ? 'Новое умение: ' : '') + name; $('newsText').textContent = about; $('news').hidden = false; newsUntil = performance.now() + 6500; };
+  me.news = (id, { name, kind }, about) => { drawIcon($('news').firstElementChild, id); $('newsName').textContent = (kind === 'element' ? 'Новый элемент: ' : kind === 'skill' ? 'Новое умение: ' : '') + name; $('newsText').textContent = words(about, me.touch); $('news').hidden = false; newsUntil = performance.now() + 6500; };
   me.oops = why => { $('oops').hidden = !why; $('oopsText').textContent = why; };
   me.mazeWon = (r, was, save) => {
     const n = stars(r.points); [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i < n ? 'got' : ''; });

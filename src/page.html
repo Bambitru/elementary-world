@@ -3,10 +3,15 @@
 <head>
 <meta charset="utf-8">
 <title>Элементарный мир</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<style>/*STYLE*/</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#15273b">
+<style>/*FONT*/</style>
+<style id="style">/*STYLE*/</style>
 </head>
 <body>
+<div id="table"><div id="game">
 <canvas id="view" aria-label="Остров: игровое поле"></canvas>
 <div id="stats" class="box"><b id="fps">0</b><small>fps</small></div>
 <div id="score" class="box" hidden><div><b id="points">1000</b><small>очков</small></div><div><small>Толчки</small><b id="kicks">0</b></div><div id="ways"></div></div>
@@ -33,6 +38,9 @@
   <button class="btn" id="openAll" type="button" aria-pressed="false">Открыть всё</button>
   <button class="btn" id="rich" type="button" aria-pressed="true" title="G">Красивая графика</button>
   <button class="btn" id="time" type="button" title="N" hidden>Время суток: день</button>
+  <button class="btn" id="full" type="button" aria-pressed="false" hidden>На весь экран</button>
+  <button class="btn" id="two" type="button" aria-pressed="false">Два игрока</button>
+  <button class="btn" id="turn" type="button" aria-pressed="false" hidden>Сесть напротив</button>
   <button class="btn" id="pause" type="button" aria-pressed="false" title="Пробел">Пауза</button>
   <button class="btn" id="slow" type="button" aria-pressed="false" title="F">Медленно</button>
   <button class="btn" id="heat" type="button" aria-pressed="false" title="T">Тепло</button>
@@ -48,6 +56,8 @@
 <p id="howFly" hidden>WASD или стрелки: лететь<br>E и Q: выше и ниже, Shift: быстрее<br>Правая кнопка: повернуть<br>Колесо: ближе и дальше<br>M: карта, B: шар сюда, N: день и ночь</p>
 <p id="howRoll" hidden>WASD или стрелки: катиться<br>Мышь: лить, жечь, ставить<br>Правая кнопка, Q и E: повернуть взгляд<br><span id="howMore"></span>R: комната с начала</p>
 <div id="low"><div id="hint" class="box" role="status"></div><div id="bar" class="box" role="toolbar" aria-label="Инструменты"></div></div>
+<div id="stick" aria-hidden="true"><i></i></div>
+<div id="acts"><button class="act" id="rush" type="button" hidden>Рывок</button><button class="act" id="leap" type="button" hidden>Прыжок</button><button class="act" id="down" type="button" hidden>Ниже</button><button class="act" id="up" type="button" hidden>Выше</button></div>
 <div id="fx" aria-hidden="true"></div>
 <div id="won" class="box dlg" role="dialog" aria-labelledby="wonTitle" hidden>
   <h2 id="wonTitle">Получилось!</h2>
@@ -59,6 +69,7 @@
 </div>
 <div id="load"><b>Элементарный мир</b><span>Собираю остров…</span></div>
 <div id="stop" class="box dlg" role="alert" hidden><h2>Не получилось</h2><p id="stopText"></p></div>
+</div></div>
 <script>/*SCRIPT*/</script>
 </body>
 </html>

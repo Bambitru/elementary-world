@@ -3,7 +3,7 @@ import { MATERIALS } from './materials.js';
 import { T } from './stages.js';
 import { PLACES } from './world/places.js';
 
-export function expose(k) {
+export function expose(k, name = 'KIT') {
   const { cfg, gpu, matter, bodies, camera, input, game, tools } = k, { S } = cfg; let clock = 0; const heard = {}; k.bus.on('*', e => { heard[e.type] = (heard[e.type] || 0) + 1; });
   const idle = async () => { while (matter.busy()) await new Promise(r => setTimeout(r)); };
   const read = async (b, bytes) => { const U = GPUBufferUsage, d = gpu.dev.createBuffer({ size: bytes, usage: U.COPY_DST | U.MAP_READ }), en = gpu.dev.createCommandEncoder(); en.copyBufferToBuffer(b, 0, d, 0, bytes); gpu.dev.queue.submit([en.finish()]); await d.mapAsync(1); const a = d.getMappedRange().slice(0); d.destroy(); return a; };
@@ -29,5 +29,5 @@ export function expose(k) {
     },
     async census() { const o = {}; for (const c of await KIT.cubes()) { const r = o[c.m] ||= { n: 0, cubes: 0, top: -9, T: 0 }; r.n += c.n; r.cubes++; r.top = Math.max(r.top, c.p[1]); r.T += c.T; } for (const r of Object.values(o)) { r.T = Math.round(r.T / r.cubes); r.top = +r.top.toFixed(2); } return o; }
   };
-  globalThis.KIT = KIT;
+  globalThis[name] = KIT;
 }
