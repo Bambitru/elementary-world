@@ -1,5 +1,5 @@
 // Крупные предметы. Новый предмет это одна запись: из чего крошится, при чём плавится и бьётся, как раскрашен.
-// rho плотность; crumb крошка; melt градусов; into во что плавится и с какой температурой; breaks скорость удара, от которой крошится; soft насколько быстро греется огнём; dust какая доля осколков исчезает под молотом;
+// rho плотность; crumb крошка; melt градусов; into во что плавится и с какой температурой; breaks скорость удара, от которой крошится; soft насколько быстро греется огнём; burns от скольких градусов горит само, catches как легко огонь переходит на соседний кубик, gone какая доля горящего сгорает за шаг; dust какая доля осколков исчезает под молотом;
 // shape какие кубики есть у целого предмета; fixed стоит и ездит, как велит этап, силы его не двигают; fuse { at, sec } от такого жара загорается фитиль; blast { R, power } взрыв;
 // look: блеск, металл и собственный свет для красивой графики. Последний аргумент paint: включён ли предмет (нажатая кнопка светится)
 import { M } from './materials.js';
@@ -12,7 +12,7 @@ export const KINDS = {
     paint(x, y, z, n, h) { const c = n / 2 - .5, k = Math.floor((Math.atan2(z - c, x - c) / Math.PI + 1) * 3) % 2; return Math.abs(y - c) > n * .4 ? [250, 214, 70] : k ? [226 + h * 16, 58 + h * 14, 52] : [246, 240 + h * 8, 230]; } },
   stone: { name: 'камень', rho: 2.3, crumb: M.rock, melt: 1120, into: [M.lava, 1230], breaks: 7.5, bounce: .12, friction: .4, soft: 2900,
     paint(x, y, z, n, h) { const g = (rim(x, y, z, n) ? 74 : 112) + h * 48 + (hash3(x >> 1, y >> 1, z >> 1) - .5) * 30; return [g, g, g + 6]; } },
-  crate: { name: 'ящик', rho: .55, crumb: M.chips, melt: 330, into: [M.smoke, 820], breaks: 11, look: { gloss: .16 }, bounce: .2, friction: .45, soft: 2900, burns: 270,
+  crate: { name: 'ящик', rho: .55, crumb: M.chips, melt: 330, into: [M.smoke, 820], breaks: 11, look: { gloss: .16 }, bounce: .2, friction: .45, soft: 2900, burns: 270, catches: .03, gone: .022, spread: .02,
     paint(x, y, z, n, h) { const p = y % 2 ? 10 : 0; return rim(x, y, z, n) ? [112 + h * 14, 76 + h * 10, 40] : [176 + h * 22 - p, 128 + h * 18 - p, 74 + h * 10]; } },
   ice: { name: 'лёд', rho: .92, crumb: M.ice, melt: 8, into: [M.water, 4], breaks: 5, look: { gloss: .92 }, bounce: .08, friction: .12, soft: 0, born: -12, scrap: .25, dust: .86,
     paint(x, y, z, n, h) { const g = h * 26 + (rim(x, y, z, n) ? 22 : 0); return [142 + g, 200 + g * .8, 224 + g * .6]; } },
@@ -28,10 +28,12 @@ export const KINDS = {
     paint(x, y, z, n, h) { return x === n - 1 || z === 0 || z === n - 1 ? [104 + h * 14, 68 + h * 10, 38] : [(z % 2 ? 186 : 168) + h * 20, (z % 2 ? 134 : 118) + h * 16, 74 + h * 10]; } },
   domino: { name: 'домино', ...HARD, rho: 1.5, stand: 1, bounce: .05, friction: .35, look: { gloss: .55 }, shape: (x, y, z, n) => (x === n / 2 || x === n / 2 - 1) && z > 0 && z < n - 1,
     paint(x, y, z, n, h) { const a = z - 1, w = n - 3, dot = (y === 1 && (a === 0 || a === w)) || (y === n - 2 && (a === 0 || a === w)) || (n > 6 && (y === 3 || y === n - 4) && a === w >> 1); return dot ? [40, 44, 60] : [246 - h * 8, 240 - h * 8, 224 - h * 10]; } },
-  barrel: { name: 'бочка', ...HARD, rho: .9, breaks: 8.5, bounce: .1, friction: .6, soft: 2400, look: { gloss: .3 }, fuse: { at: 170, sec: .55 }, blast: { R: 2.3, power: 9 }, shape: (x, y, z, n) => Math.hypot(x - n / 2 + .5, z - n / 2 + .5) <= n * .46,
+  barrel: { name: 'бочка', ...HARD, rho: .9, breaks: 8.5, bounce: .1, friction: .6, soft: 2400, look: { gloss: .3 }, feel: .72, fuse: { at: 120, sec: .55 }, blast: { R: 3.3, power: 9 }, shape: (x, y, z, n) => Math.hypot(x - n / 2 + .5, z - n / 2 + .5) <= n * .46,
     paint(x, y, z, n, h) { const c = n / 2 - .5, k = Math.floor((Math.atan2(z - c, x - c) / Math.PI + 1) * 4) % 2; return y === n - 1 && Math.hypot(x - c, z - c) < 1 ? [255, 226, 150] : y === 1 || y === n - 2 ? [92 + h * 10, 96 + h * 10, 108 + h * 10] : y === n / 2 || y === n / 2 - 1 ? [250, 188, 48] : [(k ? 190 : 164) + h * 16, 48 + h * 10, 38 + h * 8]; } }
 };
 export const paintOf = (kind, x, y, z, n, on) => { const c = KINDS[kind].paint(x, y, z, n, hash3(x, y, z), on); return (c[0] & 255) | (c[1] & 255) << 8 | (c[2] & 255) << 16; };
 // Блеск, металл и собственный свет предметов для шейдеров; номер вида как в KINDS
 const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.0'; }, list = Object.values(KINDS);
 export const bodyLooksWGSL = () => ['gloss', 'metal', 'glow'].map(k => `fn ${k}B(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.look?.[k] ?? (k === 'gloss' ? .22 : 0))).join(',')}); return a[min(k,${list.length - 1}u)]; }`).join('\n') + '\n';
+// На каком расстоянии предмет чувствует тепло: меньше единицы значит и рядом с собой
+export const feelWGSL = () => `fn feelB(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.feel || 1)).join(',')}); return a[min(k,${list.length - 1}u)]; }\n`;

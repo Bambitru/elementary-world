@@ -24,7 +24,17 @@ const WAYS = {
   'плотина: молотом': ['dam', 'hammer', async P => { for (let i = 0; i < 4 && await P.ev(() => KIT.bodies.list.some(o => o && o.pinned)); i++) await P.smash('ice', [4.9, 7.1, 6, 7], 1); await P.wait(170); await P.roll(0, 8.5, 6); }],
   'плотина: огнём': ['dam', 'fire', async P => { await P.melt('ice', [4.9, 7.1, 6, 7], 90); await P.wait(170); await P.roll(0, 8.5, 6); }],
   'сосуды: водой': ['vessels', 'water', async P => { await P.use('water', [[4, 5, 9]], 118); await P.wait(60); await P.roll(0, 8.5, 6); }],
-  'сосуды: рукой': ['vessels', 'hand', async P => { for (const [i, [x, z]] of [[3, 11.7], [4.3, 12.2], [5.6, 11.8], [6.9, 12.2]].entries()) { const a = i % 2 ? 4.42 : 3.58, b = i % 2 ? 9.42 : 8.58; await P.carry([x, 5, z], [[a, 6, b + .6], [a, 4.4, b]]); } await P.wait(40); await P.roll(0, 8.5, 6); }]
+  'сосуды: рукой': ['vessels', 'hand', async P => { for (const [i, [x, z]] of [[3, 11.7], [4.3, 12.2], [5.6, 11.8], [6.9, 12.2]].entries()) { const a = i % 2 ? 4.42 : 3.58, b = i % 2 ? 9.42 : 8.58; await P.carry([x, 5, z], [[a, 6, b + .6], [a, 4.4, b]]); } await P.wait(40); await P.roll(0, 8.5, 6); }],
+  'лифт: огнём': ['lift', 'fire', async P => { for (let i = 0; i < 12 && !await P.ev(() => KIT.game.mech.on); i++) await P.use('fire', [[4, 3.9, 9.4]], 15); await P.open(260); await P.roll(0, 9, 5); }],
+  'лифт: лавой': ['lift', 'lava', async P => { for (let i = 0; i < 12 && !await P.ev(() => KIT.game.mech.on); i++) { await P.use('lava', [[4, 3.9, 9]], 10); await P.wait(12); } await P.open(260); await P.roll(0, 9, 5); }],
+  'порох: дорожкой': ['powder', 'powder', async P => { await P.use('powder', [[6.9, 4, 8.35], [6.4, 4, 8.1], [5.8, 4, 7.9], [5.3, 4, 7.8], [4.8, 4, 7.7], [4.3, 4, 7.6], [3.8, 4, 7.6], [3.5, 4, 7.5]], 3); must(await P.till(() => KIT.heard.blast, 400), 'бочка не взорвалась'); await P.wait(60); await P.roll(0, 8.5, 6); }],
+  'порох: огнём': ['powder', 'fire', async P => { for (let i = 0; i < 12 && !await P.ev(() => KIT.heard.blast || KIT.bodies.list.some(o => o && o.fuse > 0)); i++) await P.use('fire', [[7.35, 5, 8.6]], 5); must(await P.till(() => KIT.heard.blast, 200), 'бочка не взорвалась'); await P.wait(60); await P.roll(0, 8.5, 6); }],
+  'башня: рукой': ['tower', 'hand', async P => { await P.carry([5.95, 7.7, 9.5], [[9.4, 5, 9.6], [9.6, 4.4, 11.6]]); await P.wait(200); await P.roll(0, 8.5, 6); }],
+  'башня: огнём': ['tower', 'fire', async P => { await P.use('fire', [[5.95, 7.4, 9.4]], 24); await P.wait(300); await P.roll(0, 8.5, 6); }],
+  'мельница: водой': ['mill', 'water', async P => { for (let i = 0; i < 16 && !await P.ev(() => KIT.game.mech.on); i++) await P.use('water', [[7.6, 7, 3.5]], 15); await P.open(300); await P.roll(0, 8.5, 5); }],
+  'мельница: песком': ['mill', 'sand', async P => { for (let i = 0; i < 16 && !await P.ev(() => KIT.game.mech.on); i++) await P.use('sand', [[7.6, 7, 3.5]], 15); await P.open(300); await P.roll(0, 8.5, 5); }],
+  'пушка: огнём': ['cannon', 'fire', async P => { for (let i = 0; i < 12 && !await P.ev(() => KIT.heard.shot); i++) await P.use('fire', [[4, 4.9, 3]], 15); await P.till(() => KIT.screen.isWon(), 200); }],
+  'пушка: маслом': ['cannon', 'oil', async P => { await P.use('oil', [[4, 4.9, 3]], 30); await P.use('fire', [[4, 4.9, 3]], 12); await P.till(() => KIT.screen.isWon(), 600); }]
 };
 process.argv = process.argv.filter(a => a !== '--fine');
 await suite(Object.entries(WAYS).map(([name, [stage, way, play]]) => [name, async () => {

@@ -24,7 +24,8 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     const pt = matter.pick ? dot(matter.pick.map((v, i) => v / S - o[i]), d) : 1e9, q = bodies.ray(o, d, hold.o), qt = q ? q.t : 1e9, near = Math.min(pt, qt); let a;
     if (near < 1e8) { const p = at(near), n = near === qt ? q.normal : { x: 0, y: 1, z: 0 }; a = [p.x + n.x * .8, p.y + Math.max(0, n.y) * .5 + hold.h, p.z + n.z * .8]; hold.y = a[1]; } else { const p = at(Math.min(Math.max((hold.y - o[1]) / (d[1] || -1e-3), 4), 34)); a = [p.x, hold.y, p.z]; }
     const rb = hold.o.rb, t = rb.translation(), v = rb.linvel(); a[1] += Math.min(2.6, Math.max(0, Math.hypot(a[0] - t.x, a[2] - t.z) - .4) * .8);
-    const g = [a[0] - t.x, a[1] - t.y, a[2] - t.z], side = g[1] > .35 ? Math.max(0, 1 - (g[1] - .35) * 1.4) : 1; g[0] *= side; g[2] *= side;
+    const g = [a[0] - t.x, a[1] - t.y, a[2] - t.z], low = g[1] > .35; hold.jam = low && v.y < .8 ? (hold.jam || 0) + dt : 0; const side = low && hold.jam < .2 ? Math.max(0, 1 - (g[1] - .35) * 1.4) : 1; g[0] *= side; // над ношей потолок: тянем вбок
+    g[2] *= side;
     const l = Math.hypot(...g), k = Math.min(11, 17 / Math.max(l, .001)), f = .32; rb.setLinvel({ x: v.x + (g[0] * k - v.x) * f, y: v.y + (g[1] * k - v.y) * f + G * dt, z: v.z + (g[2] * k - v.z) * f }, true); hold.at = a;
     if (hold.o.K.stand) upright(hold.o); if (!input.down) { if (now - hold.since < 170) tap(); else drop(); }
   }

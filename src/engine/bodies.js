@@ -19,10 +19,10 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
 
   // ---------- появление и форма ----------
   const freeSlot = () => me.list.findIndex(o => !o);
-  function make(kind, x, y, z, { vox, rot, pinned = false, brittle = false, T = KINDS[kind].born ?? AIR } = {}) { // pinned: приколот к месту, пока цел; brittle: если сломать, соседние рухнут тоже; T: температура
+  function make(kind, x, y, z, { vox, rot, pinned = false, together = '', T = KINDS[kind].born ?? AIR } = {}) { // pinned: приколот к месту, пока цел; together: если тронуть один, остальные рядом треснут ('crack') или упадут ('fall'); T: температура
     const slot = freeSlot(); if (slot < 0) return null; const K = KINDS[kind], isBall = kind === 'ball', dim = isBall ? 3 * S : VB, D = RAPIER.RigidBodyDesc; // шар: полтора блока в поперечнике
     const d = (K.fixed ? D.kinematicPositionBased() : pinned ? D.fixed() : D.dynamic()).setTranslation(x, y, z).setCanSleep(true).setCcdEnabled(true).setLinearDamping(.05).setAngularDamping(isBall ? .35 : .25); if (rot) d.setRotation(rot);
-    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, vox: vox || new Uint8Array(dim ** 3).fill(1), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, brittle, on: false, fuse: 0, force: null };
+    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, vox: vox || new Uint8Array(dim ** 3).fill(1), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, together, on: false, fuse: 0, force: null };
     if (K.shape && !vox) for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) o.vox[k] = K.shape(a, b, c, dim) ? 1 : 0;
     if (isBall && !vox) { const r = dim / 2; for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) o.vox[k] = Math.hypot(a + .5 - r, b + .5 - r, c + .5 - r) <= r ? 1 : 0; }
     o.full = many(o); o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); me.list[slot] = o; me.newborn.push(slot); if (isBall) me.ball = o; shape(o); return o;
@@ -34,7 +34,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     o.mass = o.fixed || o.pinned ? 1e9 : o.rb.mass() || 1; o.dirty = true; // для видеокарты неподвижное неподъёмно
   }
   const many = o => o.vox.reduce((a, v) => a + v, 0);
-  function free(o) { if (!o.pinned) return; o.pinned = false; if (o.brittle) { o.brittle = false; collapse(o); } o.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.mass = o.rb.mass() || 1; o.age = 0; o.used = []; o.now = o.mean = null; me.newborn.push(o.slot); } // отколоть от места
+  function free(o) { if (!o.pinned) return; o.pinned = false; if (o.together) { const how = o.together; o.together = ''; collapse(o, how); } o.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.mass = o.rb.mass() || 1; o.age = 0; o.used = []; o.now = o.mean = null; me.newborn.push(o.slot); } // отколоть от места
   function move(o, [x, y, z], q) { o.rb.setNextKinematicTranslation({ x, y, z }); if (q) o.rb.setNextKinematicRotation(q); }
   function paint(o, on) { if (o.on !== on) { o.on = on; o.dirty = true; } }
   const box = ([a, b, c, d, e, f], k, shift) => RAPIER.ColliderDesc.cuboid((d - a) * k / 2, (e - b) * k / 2, (f - c) * k / 2).setTranslation((a + d) * k / 2 + shift, (b + e) * k / 2 + shift, (c + f) * k / 2 + shift);
@@ -66,8 +66,8 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     });
     if (!o.vox.some(v => v)) kill(o); else { shape(o); if (o.pinned && many(o) < o.full * .75) free(o); } return cut;
   }
-  function collapse(o) { // плотина держится вся или рушится вся
-    const t = o.rb.translation(); for (const c of [...me.list]) { if (!c || !c.brittle || me.list[c.slot] !== c) continue; const q = c.rb.translation(); if (Math.hypot(q.x - t.x, q.y - t.y, q.z - t.z) > 1.5) continue; const n = c.dim; chip(c, (x, y, z) => hash3(x * n | 0, y * n | 0, z * n | 0) < .8, { push: [0, .5, 0], dust: Math.max(.86, c.K.dust || 0) }); }
+  function collapse(o, how) { // стенка держится вся или рушится вся
+    const t = o.rb.translation(); for (const c of [...me.list]) { if (!c || !c.together || me.list[c.slot] !== c) continue; const q = c.rb.translation(); if (Math.hypot(q.x - t.x, q.y - t.y, q.z - t.z) > 1.5) continue; if (how === 'fall') { free(c); continue; } const n = c.dim; chip(c, (x, y, z) => hash3(x * n | 0, y * n | 0, z * n | 0) < .8, { push: [0, .5, 0], dust: Math.max(.86, c.K.dust || 0) }); }
   }
   function strike(p, R, dust) { // молот бьёт по площади: крошит всё хрупкое рядом с местом удара
     let got = 0; for (const o of [...me.list]) {
@@ -86,7 +86,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   }
   function blast(p, R, power) { // взрыв: хрупкое рядом крошит, остальное раскидывает, бочки поджигает
     const near = o => { const t = o.rb.translation(), d = [t.x - p.x, t.y - p.y, t.z - p.z]; return { k: 1 - Math.hypot(...d) / (R + .9), n: norm3([d[0], Math.max(d[1], 0) + .35, d[2]]) }; };
-    for (const o of [...me.list]) { if (!o || me.list[o.slot] !== o || o.fixed || o.isBall) continue; const { k, n } = near(o); if (k <= 0) continue; if (o.K.blast) { if (!o.fuse) o.fuse = .08 + Math.random() * .14; continue; } if (o.K.breaks > 1e8) continue; const c = local(o, p); chip(o, (x, y, z) => Math.hypot(x - c[0], y - c[1], z - c[2]) < R * (.74 + jitter(.24)), { push: n.map(v => v * power * .6 * k), dust: Math.max(.84, o.K.dust || 0) }); }
+    for (const o of [...me.list]) { if (!o || me.list[o.slot] !== o || o.fixed || o.isBall) continue; const { k, n } = near(o); if (k <= 0) continue; if (o.K.blast) { if (!o.fuse) o.fuse = .08 + Math.random() * .14; continue; } if (o.K.breaks > 1e8) continue; const c = local(o, p); chip(o, (x, y, z) => Math.hypot(x - c[0], y - c[1], z - c[2]) < R * (.94 + jitter(.2)), { push: n.map(v => v * power * .6 * k), dust: Math.max(.9, o.K.dust || 0) }); }
     for (const o of me.list) { if (!o || o.fixed || o.pinned) continue; const { k, n } = near(o); if (k <= 0) continue; const v = o.mass * power * k * (o.isBall ? .4 : 1); o.rb.applyImpulse({ x: n[0] * v, y: n[1] * v, z: n[2] * v }, true); }
     for (let i = 0; i < 90; i++) { const a = norm3([jitter(1), jitter(1) + .25, jitter(1)]), r = Math.random() * .6, v = 3 + Math.random() * 6; spit((p.x + a[0] * r) * S, (p.y + a[1] * r) * S, (p.z + a[2] * r) * S, M.smoke, a[0] * v * S, a[1] * v * S, a[2] * v * S, 1250); }
     bus.emit('blast', { x: p.x, y: p.y, z: p.z, R, power });
@@ -106,16 +106,21 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     if (shock && o.K.breaks < 1e8 && Math.random() < 9 * dt) crack(o, l);
   }
   function spreadHeat(o) { // растекание внутри предмета, остывание с поверхности, плавление
-    const n = o.dim, T = o.T, N = new Float32Array(T), cold = o.K.born !== undefined, c = o.K.spread || .05, air = cold ? .00002 : .0012; let sum = 0, cnt = 0, top = cold ? -99 : AIR;
+    const n = o.dim, T = o.T, N = new Float32Array(T), cold = o.K.born !== undefined, c = o.K.spread || .05, air = cold ? .00002 : .0012, fire = o.K.burns || 0; let burning = 0, sum = 0, cnt = 0, top = cold ? -99 : AIR;
     for (let k = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, k++) {
-      if (!o.vox[k]) continue; let s = 0, open = 0; const f = (ok, m) => { if (ok && o.vox[m]) s += T[m] - T[k]; else open++; };
+      if (!o.vox[k]) continue; let s = 0, open = 0; let lit = false; const f = (ok, m) => { if (ok && o.vox[m]) { s += T[m] - T[k]; if (fire && T[m] > fire && Math.random() < o.K.catches) lit = true; } else open++; };
       f(x < n - 1, k + 1); f(x > 0, k - 1); f(y < n - 1, k + n); f(y > 0, k - n); f(z < n - 1, k + n * n); f(z > 0, k - n * n);
-      let v = T[k] + c * s - (T[k] - AIR) * open * air; if (o.K.burns && v > o.K.burns) v += 6; N[k] = v; sum += v; cnt++; if (v > top) top = v;
+      let v = T[k] + c * s - (T[k] - AIR) * open * air; if (lit && v < fire) v = fire + 10; if (fire && v > fire) { v = Math.min(900, v + 12); burning++; } N[k] = v; sum += v; cnt++; if (v > top) top = v;
     }
     o.T = N; o.avgT = cnt ? sum / cnt : AIR; o.hot = top > (cold ? o.K.born + 1 : AIR + 4);
     if (o.K.fuse && top > o.K.fuse.at && !o.fuse) o.fuse = o.K.fuse.sec;
-    if (top > o.K.melt) chip(o, (x, y, z, k) => o.T[k] > o.K.melt && (!o.K.burns || Math.random() < .12), { push: [0, o.K.burns ? 1.5 : 0, 0], matter: o.K.into[0], temp: o.K.into[1] });
+    o.fire = burning; if (burning > 6 && frame % 12 === o.slot % 12) for (const c of me.list) if (c && c !== o && c.K.burns && !c.fire) kindle(c, o); // огонь перекидывается на соседний ящик
+    if (top > o.K.melt && (!fire || frame % 4 === o.slot % 4)) chip(o, (x, y, z, k) => o.T[k] > o.K.melt && (!fire || Math.random() < o.K.gone * 4), { push: [0, o.K.burns ? 1.5 : 0, 0], matter: o.K.into[0], temp: o.K.into[1] });
     return top;
+  }
+
+  function kindle(c, o) { // загорается ближняя к огню сторона
+    const p = o.rb.translation(), q = c.rb.translation(); if (Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) > 1.3 || Math.random() < .5) return; const l = local(c, p), far = (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]); let d = 9; each(c.dim, (x, y, z, k) => { if (c.vox[k]) d = Math.min(d, far(x, y, z)); }); own(c); each(c.dim, (x, y, z, k) => { if (far(x, y, z) < d + .22) c.T[k] = Math.max(c.T[k], c.K.burns + 60); }); c.hot = true;
   }
 
   // ---------- силы от веществ ----------

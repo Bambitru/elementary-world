@@ -30,8 +30,9 @@ test('приколотый лёд висит, а после удара пада�
 });
 test('приколотый лёд тает от огня и отпускается', () => { const { b, crumbs } = world(), o = b.make('ice', 5, 6.5, 4, { pinned: true }); for (let i = 0; i < 300 && b.list[o.slot] === o && o.pinned; i++) { b.heat(o, { x: 5, y: 7, z: 4 }, 1 / 60, 'fire'); b.step(1 / 60); } assert.ok(!o.pinned || b.list[o.slot] !== o, 'так и держится'); assert.ok(crumbs.some(c => c[3] === M.water)); });
 test('плотина от одного удара рушится вся и почти не оставляет крошки', () => {
-  const { b, crumbs } = world(), dam = [4.5, 5.5].flatMap(y => [5.5, 6.5].map(x => b.make('ice', x, y, 12, { pinned: true, brittle: true, T: -1 }))); run(b, 30); b.strike({ x: 5.5, y: 6, z: 12.4 }, .62, .6); run(b, 60); const left = b.list.filter(o => o && o.kind === 'ice').reduce((a, o) => a + count(o), 0); assert.ok(left < 864 * .2, 'осталось ' + left); assert.ok(crumbs.length < 864 * .25, 'крошки ' + crumbs.length); assert.ok(dam.every(o => !o.pinned || b.list[o.slot] !== o));
+  const { b, crumbs } = world(), dam = [4.5, 5.5].flatMap(y => [5.5, 6.5].map(x => b.make('ice', x, y, 12, { pinned: true, together: 'crack', T: -1 }))); run(b, 30); b.strike({ x: 5.5, y: 6, z: 12.4 }, .62, .6); run(b, 60); const left = b.list.filter(o => o && o.kind === 'ice').reduce((a, o) => a + count(o), 0); assert.ok(left < 864 * .2, 'осталось ' + left); assert.ok(crumbs.length < 864 * .25, 'крошки ' + crumbs.length); assert.ok(dam.every(o => !o.pinned || b.list[o.slot] !== o));
 });
+test('стенка из ящиков: тронули один, отпустились все', () => { const { b } = world(), w = [4.5, 5.5, 6.5].flatMap(y => [5.5, 6.5].map(x => b.make('crate', x, y, 12, { pinned: true, together: 'fall' }))); b.free(w[1]); assert.ok(w.every(o => !o.pinned)); });
 test('взятое рукой отпускается', () => { const { b } = world(), o = b.make('crate', 5, 6.5, 4, { pinned: true }); b.free(o); run(b, 40); assert.ok(at(o).y < 6); assert.ok(o.mass < 1e6); });
 
 test('домино тонкое и стоит само', () => { for (const S of [3, 4]) { const { b, cfg } = world(S), d = b.make('domino', 5, 4.5, 4); assert.ok(count(d) < (2 * S) ** 3 * .4); run(b, 240); const q = d.rb.rotation(); assert.ok(Math.abs(q.w) > .9999, `S ${cfg.S}: упало само`); } });
@@ -47,6 +48,9 @@ test('куда бы ни щёлкнули по костяшке, она пада
 });
 test('пропуск в ряду останавливает падение', () => { const { b } = world(), row = []; for (let i = 0; i < 9; i++) if (i !== 4 && i !== 5) row.push(b.make('domino', 3 + i * .7, 4.5, 12)); run(b, 20); const p = at(row[0]); b.strike({ x: p.x - .17, y: p.y + .3, z: p.z }, .62, .6); run(b, 360); assert.ok(row.slice(0, 4).every(o => Math.abs(o.rb.rotation().z) > .3), 'первые не упали'); assert.ok(row.slice(4).every(o => Math.abs(o.rb.rotation().z) < .1), 'перепрыгнуло через пропуск'); });
 
+test('ящик от короткого огня сгорает весь, и соседний ящик тоже, а далёкий цел', () => {
+  for (const S of [3, 4]) { const { b, crumbs } = world(S), a = b.make('crate', 6, 4.5, 12, { pinned: true }), c = b.make('crate', 6, 5.5, 12, { pinned: true }), far = b.make('crate', 9, 4.5, 12); let n = 0; for (; n < 900 && b.list.filter(o => o && o.kind === 'crate').length > 1; n++) { if (n < 15) b.heat(a, { x: 6.3, y: 4.8, z: 12.5 }, 1 / 60, 'fire'); b.step(1 / 60); } assert.ok(n > 90 && n < 800, `S ${S}: сгорели за ${n} шагов`); assert.equal(count(far), (2 * S) ** 3); assert.ok(crumbs.every(q => q[3] === M.smoke || q[3] === M.chips)); assert.ok(b.list[c.slot] !== c); }
+});
 test('бочка от огня взрывается не сразу, крошит камни рядом и толкает остальное', () => {
   const { b, heard, crumbs } = world(), k = b.make('barrel', 6, 4.5, 12), near = b.make('stone', 7.1, 4.5, 12), far = b.make('stone', 12, 4.5, 12), iron = b.make('iron', 4.9, 4.5, 12); let n = 0;
   for (; n < 300 && !heard.some(e => e.type === 'blast'); n++) { if (n < 20) b.heat(k, { x: 6, y: 5, z: 12 }, 1 / 60, 'fire'); b.step(1 / 60); } assert.ok(n > 15 && n < 150, `взрыв через ${n} шагов`); assert.equal(b.list[k.slot] === k, false, 'бочка осталась'); run(b, 5);

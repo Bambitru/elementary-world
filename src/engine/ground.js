@@ -33,7 +33,7 @@ export function glassOf(map, size) {
   return { panes, bars };
 }
 
-// Узлы: биты 0–5 направление наружу, 6 у земли, 7 у горячего дна, 16–23 доля места, занятая землёй. Дальше сами блоки.
+// Узлы: биты 0–5 направление наружу, 6 у земли, 7 у горячего дна, 8 у скользкой стенки (стекло и металл), 16–23 доля места, занятая землёй. Дальше сами блоки.
 // Вес узла по каждой оси делится между двумя блоками, поэтому вместо сотен точек хватает восьми блоков
 const OF = [-1.25, -.75, -.25, .25, .75, 1.25], OW = [.015625, .140625, .34375, .34375, .140625, .015625];
 const axis = (N, S) => { const lo = new Int32Array(N), hi = new Int32Array(N), a = new Int32Array(N), b = new Int32Array(N), w = new Float64Array(N); for (let i = 0; i < N; i++) { lo[i] = Math.floor((i - .5) / S); hi[i] = Math.floor((i + .5) / S); a[i] = Math.floor((i - 1.25) / S); b[i] = Math.floor((i + 1.25) / S); OF.forEach((o, k) => { if (Math.floor((i + o) / S) === a[i]) w[i] += OW[k]; }); } return { lo, hi, a, b, w }; };
@@ -47,7 +47,7 @@ export function groundNodes(cfg, map, at = reader(map, sizeOf(cfg))) { // at: б
     for (let x = 0; x < NX; x++, i++) {
       const a = X.a[x], b = X.b[x], wx = X.w[x]; let miss = 0; if (box[r0 + a]) miss += wx * wy * wz; if (box[r0 + b]) miss += (1 - wx) * wy * wz; if (box[r1 + a]) miss += wx * (1 - wy) * wz; if (box[r1 + b]) miss += (1 - wx) * (1 - wy) * wz; if (box[r2 + a]) miss += wx * wy * (1 - wz); if (box[r2 + b]) miss += (1 - wx) * wy * (1 - wz); if (box[r3 + a]) miss += wx * (1 - wy) * (1 - wz); if (box[r3 + b]) miss += (1 - wx) * (1 - wy) * (1 - wz);
       if (miss <= 0) continue; let n = 0, sx = 0, sy = 0, sz = 0, hot = 0;
-      for (let o = 0; o < 8; o++) { const t = c[o] = box[id(o & 1 ? X.hi[x] : X.lo[x], o & 2 ? Y.hi[y] : Y.lo[y], o & 4 ? Z.hi[z] : Z.lo[z])]; if (t) { n++; if (t === T.MAGMA) hot = 128; } else { sx += o & 1 ? 1 : -1; sy += o & 2 ? 1 : -1; sz += o & 4 ? 1 : -1; } }
+      for (let o = 0; o < 8; o++) { const t = c[o] = box[id(o & 1 ? X.hi[x] : X.lo[x], o & 2 ? Y.hi[y] : Y.lo[y], o & 4 ? Z.hi[z] : Z.lo[z])]; if (t) { n++; if (t === T.MAGMA) hot |= 128; else if (t === T.GLASS || t === T.METAL) hot |= 256; } else { sx += o & 1 ? 1 : -1; sy += o & 2 ? 1 : -1; sz += o & 4 ? 1 : -1; } }
       if (n > 4) sx = sy = sz = 0; out[i] = (n ? 64 | hot | sg(sx) | sg(sy) << 2 | sg(sz) << 4 : 21) | Math.round(Math.min(1, miss) * 255) << 16;
     }
   }

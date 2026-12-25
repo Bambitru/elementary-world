@@ -18,7 +18,7 @@ function slow(cfg, map) { // прямой перебор 216 точек на у�
 }
 test('быстрый счёт узлов совпадает с прямым перебором', () => {
   for (const S of [3, 4]) for (const st of [STAGES[0], STAGES[3], SANDBOX]) {
-    const cfg = makeConfig(S), map = groundOf(st), a = slow(cfg, map), b = groundNodes(cfg, map); let bad = 0; for (let i = 0; i < cfg.NN; i++) { const m = b[i] || 21; if ((a[i] & 0xffff) !== (m & 0xffff) || Math.abs((a[i] >>> 16) - (m >>> 16)) > 1) bad++; }
+    const cfg = makeConfig(S), map = groundOf(st), a = slow(cfg, map), b = groundNodes(cfg, map); let bad = 0; for (let i = 0; i < cfg.NN; i++) { const m = b[i] || 21; if ((a[i] & 0xffff) !== (m & 0xfeff) || Math.abs((a[i] >>> 16) - (m >>> 16)) > 1) bad++; }
     assert.equal(bad, 0, `S ${S}, ${st.id}: разных узлов ${bad}`); assert.deepEqual([...b.subarray(cfg.NN)], [...map]);
   }
 });

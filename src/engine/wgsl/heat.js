@@ -1,6 +1,7 @@
 // Тепло: кубики -> сетка, растекание, обмен с воздухом и предметами, сетка -> кубики и превращения веществ
 import { common, bodyFns } from './common.js';
 import { propsWGSL, changesWGSL } from '../../materials.js';
+import { feelWGSL } from '../../objects.js';
 
 export const HP2G = c => common(c) + `
 @group(0) @binding(0) var<storage,read> pos:array<vec4f>;
@@ -43,7 +44,7 @@ export const HDIFF = c => common(c) + `
 @group(0) @binding(4) var<storage,read> B:array<Body>;
 @group(0) @binding(5) var<storage,read_write> react:array<atomic<i32>>;
 @group(0) @binding(6) var<storage,read> pick:array<vec4f>;
-` + bodyFns + `
+` + bodyFns + feelWGSL() + `
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u,@builtin(num_workgroups) nw:vec3u){
   let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;} let n=i32(ni);
   let w=f32(hg[n*2])/SM; let T0=tg[n];
@@ -62,10 +63,10 @@ export const HDIFF = c => common(c) + `
   if(U.tool==4u && pick[0].w>0.5){ let d=length(x-pick[0].xyz); let k=1.0-smoothstep(U.radius*0.3,U.radius,d); T=mix(T,-160.0,k*U.power); }
   for(var b=0u;b<U.nb;b++){
     let bp=B[b].p; if(bp.w<=0.0){continue;} let d=x-bp.xyz; if(any(abs(d)>vec3f(bp.w))){continue;}
-    var ins=false; if(B[b].e.w>0.5){ ins=length(d)<B[b].e.x+0.3; } else { ins=occ(b,qrot(qinv(B[b].q),d)); }
+    let fe=feelB(u32(max(-B[b].e.w,0.0)+0.5)); var ins=false; if(B[b].e.w>0.5){ ins=length(d)<B[b].e.x+0.3; } else { ins=occ(b,qrot(qinv(B[b].q),d)*fe); }
     if(!ins){continue;}
     let q=(T-B[b].w.w)*0.06; T-=q; let r=b*16u;
-    atomicAdd(&react[r+7u],i32(clamp(q*w,-1e3,1e3)*100.0));
+    atomicAdd(&react[r+7u],i32(clamp(q*w,-1e3,1e3)*select(100.0,1200.0,fe<0.99&&q>5.0))); // чуткой бочке хватает и слабого огня
     let a=min(abs(q*w)*20.0,4000.0);
     atomicAdd(&react[r+8u],i32(d.x*a)); atomicAdd(&react[r+9u],i32(d.y*a)); atomicAdd(&react[r+10u],i32(d.z*a)); atomicAdd(&react[r+11u],i32(a));
   }

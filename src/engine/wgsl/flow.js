@@ -152,7 +152,7 @@ export const GRID = c => common(c) + `
     else {
       var push=0.0; for(var a=0;a<3;a++){ if(nn[a]*v[a]<0.0){ push+=abs(v[a]); v[a]=0.0; } }
       let mean=m/max(f32(grid[g+4])/SM,0.00001); let dry=(mean>1.25)||(mean>0.4&&mean<0.7);
-      let lt=length(v); v*=max(0.0,1.0-select(0.02,0.85,dry)*push/max(lt,0.0001));
+      let lt=length(v); v*=max(0.0,1.0-select(0.02,select(0.85,0.06,(s&256u)!=0u),dry)*push/max(lt,0.0001));
     }
   }
   if(room>0.1){ vol/=room; } else { vol=-1.0; }

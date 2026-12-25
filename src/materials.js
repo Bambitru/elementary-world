@@ -23,8 +23,8 @@ export const MATERIALS = [
   { key: 'smoke', name: 'Дым', rho: .08, grav: -.45, cond: .02, rest: .6, gas: 1, cool: 5, life: 150, look: { a: [.192, .184, .192], b: [.288, .276, .288], shape: 'fade', glow: 1 } },
   { key: 'chips', name: 'Щепки', rho: .55, shear: .35, mu: .80, grav: 1, cond: .05,
     look: { a: [.55, .38, .20], b: [.74, .55, .33], glow: 1, loose: 1.4 }, fuel: { over: 300, heat: 9, steps: 70, to: 'smoke', T: 900 } },
-  { key: 'powder', name: 'Порох', rho: 1.30, shear: .40, mu: .75, grav: 1, cond: .10, grip: 1,
-    look: { a: [.085, .08, .10], b: [.20, .185, .22], glow: 1, loose: .9 }, fuel: { over: 170, heat: 90, top: 1450, steps: 8, to: 'smoke', T: 1250 } },
+  { key: 'powder', name: 'Порох', rho: 1.30, shear: .40, mu: .75, grav: 1, cond: .32, grip: 1,
+    look: { a: [.085, .08, .10], b: [.20, .185, .22], glow: 1, loose: .9 }, fuel: { over: 150, heat: 110, top: 1500, steps: 16, to: 'smoke', T: 1250 } },
   { key: 'oil', name: 'Масло', rho: .80, grav: 1, cond: .06, rest: .93, visc: 1.4,
     look: { a: [.56, .33, .04], b: [.72, .47, .08], shape: 'drop', amber: 1, glow: 1 }, fuel: { over: 230, heat: 30, top: 1100, steps: 200, to: 'smoke', T: 950 } }
 ];
