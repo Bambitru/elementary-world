@@ -16,7 +16,8 @@ fn puff(p:vec3f,lo:f32,hi:f32)->f32{ // облака слоем между lo и
   c=mix(c,V.hor.rgb*0.86,fog);
   let y1=-10.5; let y0=-17.5; let t0=(y1-o.y)/d.y; let t1=(y0-o.y)/d.y; let n=16; let st=(t1-t0)/f32(n); var t=t0+st*dots(floor(i.p.xy)); var a=0.0; var light=vec3f(0.0);
   for(var k=0;k<n;k++){ let p=o+d*t; let m=puff(p,y0,y1); if(m>0.004){ let s=puff(p+V.sun.xyz*1.7,y0,y1)+0.6*puff(p+V.sun.xyz*4.2,y0,y1); let lit=exp(-s*1.55); let A=1.0-exp(-m*st*1.10); let col=V.cloud.rgb*(V.sunC.rgb*0.42*lit+V.zen.rgb*0.42+V.hor.rgb*0.16)+V.gnd.rgb*0.12*(1.0-(p.y-y0)/(y1-y0)); light+=col*A*(1.0-a); a+=A*(1.0-a); if(a>0.98){break;} } t+=st; }
-  let far=1.0-exp(-max(t0-30.0,0.0)*0.0070); light=mix(light,V.hor.rgb*0.90*a,far*0.6); return vec4f(c*(1.0-a)+light,1.0);
+  let far=1.0-exp(-max(t0-30.0,0.0)*0.0070); light=mix(light,V.hor.rgb*0.90*a,far*select(0.6,0.98,V.far.x>0.0)); // над страной облака у горизонта растворяются
+  return vec4f(c*(1.0-a)+light,1.0);
 }`;
 
 // Дымка: шагаем по объёму света, где солнце пробивается между деревьями, а над лавой светится воздух

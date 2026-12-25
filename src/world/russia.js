@@ -9,7 +9,7 @@ import { ostankino, square } from './moscow.js';
 import { baikal, elbrus, kamchatka, kizhi, windmill } from './north.js';
 
 const [W, , D] = SIZE, G = 18; // первый свободный блок над ровной землёй
-const FLAT = [[84, 232, 74, 66], [150, 240, 52, 44], [92, 112, 56, 44], [160, 72, 20, 20], [46, 46, 22, 22], [236, 176, 46, 30], [270, 88, 40, 30], [166, 146, 26, 20], [152, 290, 20, 16]]; // ровные места: центр и половины сторон
+const FLAT = [[84, 232, 74, 66], [150, 240, 52, 44], [92, 112, 56, 44], [160, 72, 20, 20], [46, 46, 22, 22], [236, 176, 46, 30], [270, 96, 40, 40], [166, 146, 26, 20], [152, 290, 20, 16]]; // ровные места: центр и половины сторон
 const flat = (x, z) => { let k = 0; for (const [cx, cz, a, c] of FLAT) k = Math.max(k, 1 - step(0, 14, Math.max(Math.abs(x - cx) - a, Math.abs(z - cz) - c))); return k; };
 const edge = (x, z) => { const u = Math.max(Math.abs(x - W / 2) - W / 2 + 26, 0), v = Math.max(Math.abs(z - D / 2) - D / 2 + 26, 0); return 21 - Math.hypot(u, v) + (hills(x * .07, z * .07, 41) - .5) * 9; }; // сколько блоков до обрыва
 const RIVER = z => 206 + Math.sin(z * .035) * 13 + Math.sin(z * .011 + 1) * 9; // Волга течёт с севера на юг

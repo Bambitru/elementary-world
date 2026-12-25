@@ -22,16 +22,17 @@ export function createCamera() {
     to.tx = clamp(to.tx + (c * right - s * ahead) / l * v, -10, land.size[0] + 10); to.tz = clamp(to.tz + (-s * right - c * ahead) / l * v, -10, land.size[2] + 10); me.lift = clamp(me.lift + up * v * .8, 0, 130); to.ty = me.ground(to.tx, to.tz) + 1 + me.lift; return true;
   };
   me.look = (p, lift = 0) => { if (trip) return; to.tx = p.x; to.tz = p.z; to.ty = p.y; me.lift = lift; }; // следить за точкой
-  me.go = (place, seconds) => { // перелёт дугой к месту { x, z, yaw, pitch, dist }
+  const STEEP = 1.06; // так смотрим, пока ныряем сквозь отверстие в крыше
+  me.go = (place, seconds) => { // перелёт дугой к месту { x, z, yaw, pitch, dist, dive }; dive: сверху, под крышу
     const end = { yaw: place.yaw ?? to.yaw, pitch: place.pitch ?? .6, dist: place.dist ?? 26, tx: place.x, tz: place.z, ty: place.y ?? me.ground(place.x, place.z, 1e3) + 1 }, far = Math.hypot(end.tx - at.tx, end.tz - at.tz); end.yaw = at.yaw + Math.atan2(Math.sin(end.yaw - at.yaw), Math.cos(end.yaw - at.yaw));
-    trip = { from: { ...at }, to: end, t: 0, T: seconds ?? clamp(.7 + far / 90, .7, 3.2), up: Math.min(95, far * .34) }; me.lift = Math.max(0, end.ty - me.ground(place.x, place.z, end.ty) - 1); Object.assign(to, end);
+    trip = { from: { ...at }, to: place.dive ? { ...end, pitch: STEEP } : end, t: 0, T: seconds ?? clamp(.7 + far / 90, .7, 3.2), up: Math.max(place.dive ? 30 : 0, Math.min(95, far * .34)) }; me.lift = Math.max(0, end.ty - me.ground(place.x, place.z, end.ty) - 1); Object.assign(to, end);
   };
-  me.arrive = () => { const end = { ...to }; at.yaw = to.yaw + .9; at.pitch = .85; at.dist = 150; trip = { from: { ...at }, to: end, t: 0, T: 3.4, up: 0 }; }; // первый раз прилетаем издалека, видно всю страну
+  me.arrive = () => { const end = { ...to, pitch: STEEP }; Object.assign(at, { yaw: to.yaw + 1.1, pitch: STEEP, dist: 165 }); trip = { from: { ...at }, to: end, t: 0, T: 3.4, up: 0 }; }; // первый раз прилетаем издалека
   const tight = p => { const a = p.map(v => Math.floor(v - .6)), b = p.map(v => Math.floor(v + .6)); for (let x = a[0]; x <= b[0]; x++) for (let y = a[1]; y <= b[1]; y++) for (let z = a[2]; z <= b[2]; z++) if (land.at(x, y, z)) return true; return false; };
 
   me.update = (aspect, seconds) => { // без seconds камера сразу на месте
     if (trip) {
-      trip.t += seconds === undefined ? trip.T : seconds; const s = Math.min(1, trip.t / trip.T), k = ease(s), h = Math.sin(s * Math.PI) * trip.up; for (const a in to) at[a] = trip.from[a] + (trip.to[a] - trip.from[a]) * k; at.dist += h; at.pitch += (Math.min(1.1, at.pitch + .35) - at.pitch) * Math.min(1, h / 40); if (s >= 1) { Object.assign(at, trip.to); trip = null; }
+      trip.t += seconds === undefined ? trip.T : seconds; const s = Math.min(1, trip.t / trip.T), k = ease(s), h = Math.sin(s * Math.PI) * trip.up; for (const a in to) at[a] = trip.from[a] + (trip.to[a] - trip.from[a]) * k; at.dist += h; at.pitch += (Math.min(1.1, at.pitch + .35) - at.pitch) * Math.min(1, h / 40); if (s >= 1) { Object.assign(at, trip.to); if (trip.to.pitch === STEEP && to.pitch < STEEP) flight = 1.8; trip = null; }
     } else if (seconds === undefined) Object.assign(at, to);
     else { flight = Math.max(0, flight - seconds); const k = 1 - Math.exp(-seconds / (flight ? .42 : .075)), slow = land ? 1 - Math.exp(-seconds / .22) : k; for (const a in to) at[a] += (to[a] - at[a]) * (a === 'ty' ? slow : k); } // над землёй высота меняется мягче
     const c = Math.cos(at.pitch), full = at.dist * (aspect < 1.25 && !land ? Math.min(2.1, 1.25 / aspect * .84) : 1), d = [Math.sin(at.yaw) * c, Math.sin(at.pitch), Math.cos(at.yaw) * c], eye = q => [at.tx + d[0] * q, at.ty + d[1] * q, at.tz + d[2] * q]; let dist = full; // в узком окне отъезжаем

@@ -3,5 +3,5 @@
 export const SANDBOX = {
   id: 'sandbox', n: 0, name: 'Песочница', theme: 0, light: 'country', tools: [], price: {}, gives: [], world: 'russia',
   hint: 'Летайте: клавиши WASD или стрелки. Правая кнопка мыши поворачивает, колесо приближает. Карта: кнопка «Места»',
-  ball: [84.5, 20.76, 232.5], pad: null, trap: null, cam: { yaw: .35, pitch: .47, dist: 17, tx: 84.5, tz: 232.5 }, kick: { max: 16, up: .36 }, help: () => '', bodies: [], fills: []
+  ball: [84.5, 20.76, 232.5], pad: null, trap: null, cam: { yaw: .35, pitch: .47, dist: 15.5, tx: 84.5, tz: 232.5 }, kick: { max: 16, up: .36 }, help: () => '', bodies: [], fills: []
 };
