@@ -19,7 +19,7 @@ export const STAGES = [
     bodies: [], fills: []
   },
   {
-    id: 'rubble', n: 2, name: 'Завал', theme: 0, tools: ['hand', 'hammer'], price: { hand: 40, hammer: 20 }, gives: ['hand', 'hammer', 'stone'],
+    id: 'rubble', n: 2, name: 'Завал', theme: 0, tools: ['hand', 'hammer'], price: { hand: 40, hammer: 18 }, gives: ['hand', 'hammer', 'stone'],
     hint: 'Проход завален камнями. Растащите их рукой или разбейте молотом',
     ball: [4.2, 4.76, 8.4], pad: [10.7, 13, 6, 10], trap: null, cam: CAM, kick: KICK, help: () => '',
     ground(g) { g.base(T.GRASS, T.DIRT); g.walls(5, 10, T.SANDSTONE); g.set(7, 7, 4, 5, 5, 6, T.SANDSTONE); g.set(11, 12, 3, 3, 6, 9, T.PAD); g.tree(4, 3, 1, T.LEAF); g.tree(11, 3, 2, T.LEAF); },
@@ -44,7 +44,7 @@ export const STAGES = [
     bodies: [], fills: [[[7, 3, 6, 10, 3.92, 10], 'lava', 1230]]
   },
   {
-    id: 'ice', n: 5, name: 'Лёд', theme: 2, tools: ['fire', 'hammer'], price: { fire: 60, hammer: 20 }, gives: ['fire', 'ice'],
+    id: 'ice', n: 5, name: 'Лёд', theme: 2, tools: ['fire', 'hammer'], price: { fire: 60, hammer: 18 }, gives: ['fire', 'ice'],
     hint: 'Ледяная стена. Растопите её огнём или разбейте молотом',
     ball: [4.2, 4.76, 8.4], pad: [10.7, 13, 6, 10], trap: null, cam: CAM, kick: KICK, help: () => '',
     ground(g) { g.base(T.SNOW, T.DIRT); g.walls(5, 10, T.FROST); g.set(7, 7, 4, 5, 5, 6, T.FROST); g.set(11, 12, 3, 3, 6, 9, T.PAD); g.tree(3, 3, 2, T.SPRUCE); g.tree(12, 3, 1, T.SPRUCE); },

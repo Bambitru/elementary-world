@@ -1,13 +1,15 @@
-// Камера вокруг острова. Длины в блоках
+// Камера вокруг острова. Длины в блоках. to: куда игрок её повернул, at: где она сейчас, догоняет плавно
 import { cross, dot, norm3, clamp } from '../math.js';
 
 export function createCamera() {
-  const at = { yaw: 0, pitch: .8, dist: 18, tx: 8, ty: 3, tz: 8 }, FOV = .72, tan = Math.tan(FOV / 2);
+  const to = { yaw: 0, pitch: .8, dist: 18, tx: 8, ty: 3, tz: 8 }, at = { ...to }, FOV = .72, tan = Math.tan(FOV / 2); let flight = 0;
   const me = { eye: [0, 0, 0], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], aspect: 1, tan };
-  me.set = c => Object.assign(at, c);
-  me.turn = (dx, dy) => { at.yaw -= dx * .006; at.pitch = clamp(at.pitch + dy * .005, .12, 1.45); };
-  me.zoom = k => { at.dist = clamp(at.dist * k, 7, 40); };
-  me.update = aspect => {
+  me.set = c => { Object.assign(to, c); Object.assign(at, to); flight = 0; };
+  me.turn = (dx, dy) => { to.yaw -= dx * .006; to.pitch = clamp(to.pitch + dy * .005, .12, 1.45); flight = 0; };
+  me.zoom = k => { to.dist = clamp(to.dist * k, 7, 40); flight = 0; };
+  me.intro = () => { at.yaw = to.yaw - .85; at.pitch = Math.min(1.3, to.pitch + .22); at.dist = to.dist * 1.55; flight = 2.2; }; // короткий облёт в начале этапа
+  me.update = (aspect, seconds) => { // без seconds камера сразу на месте
+    if (seconds === undefined) Object.assign(at, to); else { flight = Math.max(0, flight - seconds); const k = 1 - Math.exp(-seconds / (flight ? .42 : .075)); for (const a in to) at[a] += (to[a] - at[a]) * k; }
     const c = Math.cos(at.pitch), dist = at.dist * (aspect < 1.25 ? Math.min(2.1, 1.25 / aspect * .84) : 1), d = [Math.sin(at.yaw) * c, Math.sin(at.pitch), Math.cos(at.yaw) * c]; // в узком окне отъезжаем
     me.aspect = aspect; me.eye = [at.tx + d[0] * dist, at.ty + d[1] * dist, at.tz + d[2] * dist]; me.f = d.map(v => -v); me.r = norm3(cross(me.f, [0, 1, 0])); me.u = cross(me.r, me.f);
   };

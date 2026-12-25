@@ -64,7 +64,7 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects }) {
   for (let i = STEPS - 2; i >= 0; i--) P.up.push([i, pass('сияние вверх ' + i, POST.UP, `V src=glow:${i + 1} smp`, one(HDR, ADD))]);
 
   // ---------- размеры и остров ----------
-  let w = 0, h = 0, light = null, pad = [0, 0, 0, 0]; const me = {}, V = new Float32Array(VIEW_FLOATS), bitF = new Float32Array(BITS * 12);
+  let w = 0, h = 0, light = null, pad = [0, 0, 0, 0], tape = 0; const me = {}, V = new Float32Array(VIEW_FLOATS), bitF = new Float32Array(BITS * 12);
   me.resize = (a, c) => {
     w = a; h = c; age++; for (const t of Object.values(T)) t.destroy(); const make = (format, k, o = {}) => dev.createTexture({ size: [Math.max(1, Math.ceil(w * k)), Math.max(1, Math.ceil(h * k))], format, usage: TU.RENDER_ATTACHMENT | TU.TEXTURE_BINDING, ...o });
     for (const [k, [format, scale]] of Object.entries(TARGETS)) T[k] = make(format, scale); T.depth = make(DEPTH, 1, { sampleCount: MS }); T.wd = make(DEPTH, 1); if (MS > 1) T.color = make(HDR, 1, { sampleCount: MS, usage: TU.RENDER_ATTACHMENT }); else delete T.color; T.glow = make(HDR, .5, { mipLevelCount: STEPS });
@@ -77,9 +77,9 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects }) {
 
   // ---------- кадр ----------
   me.paint = (en, out, view, stamp) => {
-    const { cam, time, mix, bodies } = view, L = light, near = .5 * S, far = 80 * S, t = time % 4096;
-    V.set(view.uniform.subarray(0, 16), 0); V.set([...cam.eye.map(v => v * S), t, ...cam.r, cam.tan * cam.aspect, ...cam.u, cam.tan, ...cam.f, mix, ...L.sun, L.motes, ...L.sunC, L.expose || .80, ...L.zen, L.glow, ...L.hor, L.cover, ...L.gnd, L.haze, ...L.deep, 0, ...L.cloud, L.lava || 0, w, h, 1 / w, 1 / h, bodies.data[0], bodies.data[1], bodies.data[2], bodies.data[16], near, far, h / 2 / cam.tan, .16 * S / 4, ...pad, ...L.tone, 0], 32); dev.queue.writeBuffer(uni, 0, V);
-    const list = (view.marks || []).slice(0, MARKS); list.forEach(([x, y, z, k, c], i) => bitF.set([x * S, y * S, z * S, k, c[0], c[1], c[2], c[3], 0, 0, 1.25, 1], i * 12)); const nBits = list.length + effects.write(bitF, list.length * 12, S, BITS - list.length); if (nBits) dev.queue.writeBuffer(bits, 0, bitF, 0, nBits * 12);
+    const { cam, time, mix, bodies } = view, L = light, near = .5 * S, far = 80 * S, t = time % 4096; tape += ((view.back ? 1 : 0) - tape) * (1 - Math.exp(-(view.seconds || 0) / .1));
+    V.set(view.uniform.subarray(0, 16), 0); V.set([...cam.eye.map(v => v * S), t, ...cam.r, cam.tan * cam.aspect, ...cam.u, cam.tan, ...cam.f, mix, ...L.sun, L.motes, ...L.sunC, L.expose || .80, ...L.zen, L.glow, ...L.hor, L.cover, ...L.gnd, L.haze, ...L.deep, 0, ...L.cloud, L.lava || 0, w, h, 1 / w, 1 / h, bodies.data[0], bodies.data[1], bodies.data[2], bodies.data[16], near, far, h / 2 / cam.tan, .16 * S / 4, ...pad, ...L.tone, tape], 32); dev.queue.writeBuffer(uni, 0, V);
+    const list = (view.marks || []).slice(0, MARKS); list.forEach(([x, y, z, k, c], i) => bitF.set([x * S, y * S, z * S, k * S, c[0] ** 2.2, c[1] ** 2.2, c[2] ** 2.2, c[3], 0, 0, 1.9, 1], i * 12)); const nBits = list.length + effects.write(bitF, list.length * 12, S, BITS - list.length); if (nBits) dev.queue.writeBuffer(bits, 0, bitF, 0, nBits * 12);
 
     const draw = (label, colors, depth, fn, extra = {}) => { const r = en.beginRenderPass({ label, colorAttachments: colors.map(([v, clear, resolve]) => ({ view: v.createView ? v.createView() : v, loadOp: clear ? 'clear' : 'load', clearValue: clear || undefined, storeOp: resolve ? 'discard' : 'store', resolveTarget: resolve ? resolve.createView() : undefined })), depthStencilAttachment: depth || undefined, ...extra }), use = q => { r.setPipeline(q.p); r.setBindGroup(0, q.group()); }; r.setIndexBuffer(idx, 'uint16'); fn(r, use); r.end(); };
     const fill = (label, target, q, clear = [0, 0, 0, 0], extra) => draw(label, [[target, clear]], null, (r, use) => { use(q); r.draw(3); }, extra), zed = (v, store) => ({ view: v.createView ? v.createView() : v, depthLoadOp: 'clear', depthStoreOp: store ? 'store' : 'discard', depthClearValue: 1 });

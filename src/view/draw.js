@@ -8,9 +8,10 @@ export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, 
   const { dev } = gpu, fmt = navigator.gpu.getPreferredCanvasFormat(), ctx = canvas.getContext('webgpu'), made = {}, effects = createEffects(bus); ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque' });
   let map = null, stage = null, off = null, w = 0, h = 0, sharp = 1, tuned = 0; const mode = () => (me.rich ? 'rich' : 'simple') + (gpu.weak ? 'Weak' : ''), best = () => BEST[mode()];
   const me = { rich: false, refused: '', get aspect() { return w / h || 1; }, get size() { return [w, h]; }, get sharp() { return sharp; } };
-  async function hire(name) { if (made[name]) return; const p = await gpu.attempt(() => (name === 'rich' ? createRich : createSimple)(gpu, cfg, matter, { fmt, smooth, effects })); if (map) p.setGround(map, stage); if (w) p.resize(w, h); made[name] = p; }
+  const hiring = {}; // художник собирается один раз, даже если на кнопку нажали дважды
+  const hire = name => hiring[name] ||= gpu.attempt(() => (name === 'rich' ? createRich : createSimple)(gpu, cfg, matter, { fmt, smooth, effects })).then(p => { if (map) p.setGround(map, stage); if (w) p.resize(w, h); made[name] = p; });
   me.setGround = (m, s) => { map = m; stage = s; effects.clear(); for (const p of Object.values(made)) p.setGround(map, stage); };
-  me.choose = async on => { if (on) try { await hire('rich'); } catch (e) { me.refused = e.message; return; } me.rich = on; sharp = best(); }; // не подошла видеокарте: остаёмся с простой
+  me.choose = async on => { if (on) try { await hire('rich'); } catch (e) { me.refused = e.message; gpu.error = ''; return; } me.rich = on; sharp = best(); }; // не подошла видеокарте: остаёмся с простой
   me.resize = () => {
     const k = Math.min(Math.max(.5, Math.min(devicePixelRatio || 1, 1.5) * (offscreen ? 1 : sharp)), Math.sqrt(MOST[mode()] / Math.max(1, canvas.clientWidth * canvas.clientHeight))), a = Math.max(2, Math.round(canvas.clientWidth * k)), c = Math.max(2, Math.round(canvas.clientHeight * k)); if (a === w && c === h) return; w = a; h = c; canvas.width = w; canvas.height = h; if (off) off.destroy();
     off = offscreen ? dev.createTexture({ size: [w, h], format: fmt, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC }) : null; for (const p of Object.values(made)) p.resize(w, h);

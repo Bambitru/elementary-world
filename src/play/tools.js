@@ -74,13 +74,16 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     if (id in game.poured) game.poured[id] += n; game.pay(id, n / (8 * S ** 3));
   }
 
-  // Значки в мире: отвес под ношей, стрелка толчка, подсказка первого толчка, кольцо курсора
+  // Значки в мире: отвес под ношей, стрелка толчка, подсказка первого толчка, кольцо курсора. Размеры в блоках: половина стороны кубика
   me.marks = now => {
     const out = [], put = (x, y, z, k, c) => out.push([x, y, z, k, c]);
-    if (hold && hold.at) { const t = hold.o.rb.translation(), q = bodies.ray([t.x, t.y, t.z], [0, -1, 0], hold.o), l = q ? q.t : 6; for (let y = .7; y < l; y += .3) put(t.x, t.y - y, t.z, .09, [1, 1, 1, .75]); if (q) for (const [a, c] of [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]) put(t.x + a, t.y - l + .06, t.z + c, .16, [1, 1, 1, .9]); }
-    else if (kick && kick.pull > .3) { const t = bodies.ball.s1 ? bodies.ball.s1.t : bodies.ball.rb.translation(), c = Math.min(1, kick.pull / PULL), n = Math.max(3, Math.round(kick.pull * 3)); for (let i = 1; i <= n; i++) { const s = .7 + i / n * kick.pull; put(t.x + kick.dir[0] * s, t.y + .1, t.z + kick.dir[1] * s, .09 + .17 * c * i / n, [1, .92 - .5 * c, .25, .95]); } }
-    else if (game.stage.n === 1 && !game.kicks && !game.save.best[game.stage.id]) { const t = bodies.ball.rb.translation(), f = now / 900 % 1; for (let i = 0; i < 6; i++) { const s = (i + f) / 6; put(t.x + 1 + s * 2.4, t.y, t.z, .10 + .10 * s, [1, .88, .25, Math.sin(s * Math.PI) * .95]); } }
-    else if (cursor && input.over && !kick) { const c = RING[me.id] || PALE, { r, u, f } = camera; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, p = [cursor.x, cursor.y, cursor.z].map((v, k) => v + (r[k] * Math.cos(a) + u[k] * Math.sin(a)) * .28 - f[k] * .15); put(...p, .14, c); } }
+    if (hold && hold.at) { const t = hold.o.rb.translation(), q = bodies.ray([t.x, t.y, t.z], [0, -1, 0], hold.o), l = q ? q.t : 6; for (let y = .7; y < l; y += .3) put(t.x, t.y - y, t.z, .026, [1, 1, 1, .8]); if (q) for (const [a, c] of [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]) put(t.x + a, t.y - l + .02, t.z + c, .045, [1, 1, 1, .95]); }
+    else if (kick && kick.pull > .3) { // чем сильнее тянут, тем длиннее, толще и краснее
+      const t = bodies.ball.s1 ? bodies.ball.s1.t : bodies.ball.rb.translation(), c = Math.min(1, kick.pull / PULL), [dx, dz] = kick.dir, n = Math.max(3, Math.round(kick.pull * 2.6)), col = [1, .86 - .62 * c, .12, .97], end = .85 + kick.pull;
+      for (let i = 0; i < n; i++) { const s = .85 + i / n * (kick.pull - .25); put(t.x + dx * s, t.y + .1, t.z + dz * s, .038 + .034 * c * (i + 1) / n, col); } const w = .062 + .03 * c; put(t.x + dx * end, t.y + .1, t.z + dz * end, w, col); for (const k of [1, 2]) for (const e of [1, -1]) put(t.x + dx * (end - .17 * k) - dz * e * .17 * k, t.y + .1, t.z + dz * (end - .17 * k) + dx * e * .17 * k, w, col);
+    }
+    else if (game.stage.n === 1 && !game.kicks && !game.save.best[game.stage.id]) { const t = bodies.ball.rb.translation(), f = now / 900 % 1; for (let i = 0; i < 6; i++) { const s = (i + f) / 6; put(t.x + 1 + s * 2.4, t.y, t.z, .034 + .034 * s, [1, .84, .18, Math.sin(s * Math.PI) * .95]); } }
+    else if (cursor && input.over && !kick) { const c = RING[me.id] || PALE, { r, u, f } = camera; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, p = [cursor.x, cursor.y, cursor.z].map((v, k) => v + (r[k] * Math.cos(a) + u[k] * Math.sin(a)) * .28 - f[k] * .15); put(...p, .036, c); } }
     return out;
   };
   me.holding = () => hold ? hold.o : null; me.kicking = () => !!kick;

@@ -39,5 +39,6 @@ fn look(uv:vec2f)->vec3f{ let c=textureSampleLevel(mixed,smp,uv,0.0).rgb+texture
   let e=V.size.zw; var c=look(i.uv);
   ${soft ? `let g=vec3f(0.299,0.587,0.114); let m=dot(c,g); let a=dot(look(i.uv+vec2f(-0.5,-0.5)*e),g); let b=dot(look(i.uv+vec2f(0.5,-0.5)*e),g); let f=dot(look(i.uv+vec2f(-0.5,0.5)*e),g); let h=dot(look(i.uv+vec2f(0.5,0.5)*e),g); let lo=min(m,min(min(a,b),min(f,h))); let hi=max(m,max(max(a,b),max(f,h)));
   if(hi-lo>max(0.045,hi*0.11)){ var d=vec2f(-((a+b)-(f+h)),(a+f)-(b+h)); d=clamp(d/(min(abs(d.x),abs(d.y))+max((a+b+f+h)*0.03,0.004)),vec2f(-6.0),vec2f(6.0))*e; let x=0.5*(look(i.uv+d*(-0.1667))+look(i.uv+d*0.1667)); let y=x*0.5+0.25*(look(i.uv-d*0.5)+look(i.uv+d*0.5)); let q=dot(y,g); c=select(y,x,q<lo||q>hi); }` : ''}
-  let q=i.uv-0.5; c*=1.0-dot(q,q)*0.34; return vec4f(c+(dots(i.p.xy)-0.5)/255.0,1.0);
+  let q=i.uv-0.5; let tape=V.tone.w; if(tape>0.003){ let y=dot(c,vec3f(0.30,0.59,0.11)); c=mix(c,vec3f(y)*vec3f(0.78,0.94,1.16),tape*0.62)*(1.0-0.05*tape*step(0.5,fract(i.uv.y*70.0-V.eye.w*3.0))); } // перемотка: кадр холоднее, бегут строки, как на старой плёнке
+  c*=1.0-dot(q,q)*(0.34+0.5*tape); return vec4f(c+(dots(i.p.xy)-0.5)/255.0,1.0);
 }`;

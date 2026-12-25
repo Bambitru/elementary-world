@@ -30,7 +30,7 @@ export function createSimple(gpu, cfg, matter, { fmt, smooth }) {
   };
   me.paint = (en, out, view, stamp) => {
     dev.queue.writeBuffer(cam, 0, view.uniform); const list = (view.marks || []).slice(0, MARKS);
-    if (list.length) { const f = new Float32Array(list.length * 8); list.forEach(([x, y, z, k, c], i) => f.set([x * S, y * S, z * S, k, ...c], i * 8)); dev.queue.writeBuffer(marks, 0, f); }
+    if (list.length) { const f = new Float32Array(list.length * 8); list.forEach(([x, y, z, k, c], i) => f.set([x * S, y * S, z * S, k * S, ...c], i * 8)); dev.queue.writeBuffer(marks, 0, f); }
     const r = en.beginRenderPass({ colorAttachments: [{ view: MS > 1 ? color.createView() : out, resolveTarget: MS > 1 ? out : undefined, loadOp: 'clear', storeOp: MS > 1 ? 'discard' : 'store', clearValue: [0, 0, 0, 1] }], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 1 }, ...stamp });
     const use = q => { r.setPipeline(q.p); r.setBindGroup(0, q.group()); };
     use(R.sky); r.draw(3); if (landN) { use(R.land); r.setVertexBuffer(0, land); r.draw(landN); } r.setIndexBuffer(idx, 'uint16');

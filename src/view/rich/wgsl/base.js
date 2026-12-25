@@ -14,7 +14,7 @@ struct View {
   ball:vec4f,  // шар: место, радиус
   lens:vec4f,  // ближняя и дальняя плоскость, точек экрана на единицу вблизи, сдвиг от собственной тени
   pad:vec4f,   // площадка в блоках: x0, x1, z0, z1
-  tone:vec4f   // оттенок кадра; w: праздник 0..1
+  tone:vec4f   // оттенок кадра; w: идёт перемотка, 0..1
 }
 fn rayAt(uv:vec2f)->vec3f{ return V.f.xyz+V.r.xyz*((uv.x*2.0-1.0)*V.r.w)-V.u.xyz*((uv.y*2.0-1.0)*V.u.w); } // шаг луча на единицу глубины
 fn depthOf(z:f32)->f32{ return V.lens.y*(z-V.lens.x)/(z*(V.lens.y-V.lens.x)); }

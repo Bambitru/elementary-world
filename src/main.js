@@ -17,7 +17,7 @@ import { SANDBOX } from './stages.js';
 import { readSave } from './score.js';
 import { expose } from './testkit.js';
 
-const query = new URLSearchParams(location.search), TEST = query.has('test'), LIVE = !TEST || query.get('test') === 'live', SAVE = 'elementary-world', HARDWARE = 'elementary-world-gpu';
+const query = new URLSearchParams(location.search), TEST = query.has('test'), LIVE = !TEST || query.get('test') === 'live', FLIGHT = !TEST || query.has('flight'), SAVE = 'elementary-world', HARDWARE = 'elementary-world-gpu';
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* сохранение закрыто: играем без него */ } } };
 const hardware = () => { try { const h = JSON.parse(store.get(HARDWARE)); return h && typeof h === 'object' ? h : {}; } catch { return {}; } };
 
@@ -46,7 +46,7 @@ async function start() {
 
   // ---------- шаг и кадр ----------
   const view = { pause: false, slow: false, heat: false }; let mix = 1, holdBack = false;
-  game.onLoad = toolsOnly => { if (!toolsOnly) { rewind.clear(); tools.reset(); } screen.toolbar(game.tools, game.stage.price, tools.choose); if (game.tools.length && !(toolsOnly && game.tools.includes(tools.id))) tools.choose(game.tools.includes(tools.id) && !toolsOnly && tools.stage === game.stage ? tools.id : game.tools[0], true); else screen.picked(tools.id); tools.stage = game.stage; };
+  game.onLoad = toolsOnly => { if (!toolsOnly) { rewind.clear(); tools.reset(); if (FLIGHT && tools.stage !== game.stage) camera.intro(); } screen.toolbar(game.tools, game.stage.price, tools.choose); if (game.tools.length && !(toolsOnly && game.tools.includes(tools.id))) tools.choose(game.tools.includes(tools.id) && !toolsOnly && tools.stage === game.stage ? tools.id : game.tools[0], true); else screen.picked(tools.id); tools.stage = game.stage; };
   function step(now, speed) {
     const dt = DT * speed, react = matter.takeReact(); if (react) { react.behind = matter.frame - react.last; bodies.push(react); matter.applied = react.last; } tools.step(now, dt);
     if (game.caught) { bodies.ball.rb.setLinearDamping(5); bodies.ball.rb.setAngularDamping(5); } if (bodies.step(dt)) game.lostBall(); game.watch(dt);
@@ -54,8 +54,8 @@ async function start() {
     matter.step({ dt, bodies: data, nb, act }); rewind.tick();
   }
   function frame(now, seconds, opt) {
-    draw.resize(); camera.update(draw.aspect); bodies.flush((slot, data) => matter.write(matter.buf.vox, data, slot * cfg.VSLOT * 8));
-    draw.frame({ uniform: camera.uniform(S, { theme: game.stage.theme, time: matter.clock, mix, heat: view.heat }), cam: camera, time: now / 1000, seconds, mix, heat: view.heat, bodies: bodies.pack(mix), eye: camera.eye, dir: input.over ? camera.ray(input.x, input.y) : [0, 1, 0], blend: 1 - Math.exp(-seconds / .09), marks: rewind.active ? [] : tools.marks(now) }, opt);
+    draw.resize(); camera.update(draw.aspect, LIVE ? seconds : undefined); bodies.flush((slot, data) => matter.write(matter.buf.vox, data, slot * cfg.VSLOT * 8));
+    draw.frame({ uniform: camera.uniform(S, { theme: game.stage.theme, time: matter.clock, mix, heat: view.heat }), cam: camera, time: now / 1000, seconds, mix, heat: view.heat, back: rewind.active, bodies: bodies.pack(mix), eye: camera.eye, dir: input.over ? camera.ray(input.x, input.y) : [0, 1, 0], blend: 1 - Math.exp(-seconds / .09), marks: rewind.active ? [] : tools.marks(now) }, opt);
   }
   function goBack(seconds) { const p = rewind.back(seconds); if (!p) return false; tools.reset(); input.release(); mix = p.mix; screen.rewind(p.left); return true; }
   function stopBack() { if (rewind.active) { rewind.release(); tools.reset(); mix = 1; } screen.rewind(null); }
@@ -77,7 +77,7 @@ async function start() {
   function every(now, fps) { // дважды в секунду
     screen.fps(fps); draw.tune(now, fps); screen.canRewind(rewind.length > 1 || rewind.active); const t = matter.time;
     if (!view.pause && !view.slow && !rewind.active && now - begun > 6000) { const p = pace.tick({ fps, alive: matter.alive(), budget: matter.budget, ms: t.sim && t.sim + Math.min(t.draw, 4) }); if (p.budget !== matter.budget) { matter.budget = p.budget; remember({ budget: Math.round(p.budget) }); } if (p.coarse && S > 3) lighten(); if (p.roomy && hardware().coarse) remember({ coarse: undefined }); }
-    const n = v => Math.round(v).toLocaleString('ru-RU'); screen.info(gpu.error ? 'Ошибка: ' + gpu.error.slice(0, 120) : `Кубиков: ${n(matter.alive())} из ${n(matter.budget)}\nПредметов: ${bodies.list.filter(Boolean).length}\n${t.sim ? `Физика ${t.sim.toFixed(1)} мс, картинка ${t.draw.toFixed(1)} мс\n` : ''}Видеокарта: ${gpu.name}`);
+    const n = v => Math.round(v).toLocaleString('ru-RU'); screen.info(gpu.error && !draw.refused ? 'Ошибка: ' + gpu.error.slice(0, 120) : `Кубиков: ${n(matter.alive())} из ${n(matter.budget)}\nПредметов: ${bodies.list.filter(Boolean).length}\n${t.sim ? `Физика ${t.sim.toFixed(1)} мс, картинка ${t.draw.toFixed(1)} мс\n` : ''}Видеокарта: ${gpu.name}`);
     tired = draw.strained() && fps < 28 && !view.pause ? tired + 1 : 0; if (tired === 16) screen.hint('Красивая графика тяжела для этой видеокарты. Выключить её можно в меню «Ещё»', 10000);
     if (!tipped && gpu.windowsBuiltIn && fps < 45 && now - begun > 12000) { tipped = true; screen.hint('Игра идёт на встроенной видеокарте. Как включить мощную, написано в меню «Ещё»', 9000); }
   }
@@ -98,7 +98,7 @@ async function start() {
   addEventListener('click', e => { if (e.detail) document.activeElement?.blur(); }); // после щелчка мышью пробел снова ставит паузу, а не жмёт ту же кнопку
   addEventListener('keyup', e => { if (e.code === 'KeyZ') hold(false); }); addEventListener('blur', () => { hold(false); input.release(); });
 
-  game.load(query.get('stage') || hw.stage || game.first()); if (hw.stage) remember({ stage: undefined }); camera.update(1.6); screen.pressed('rich', draw.rich); if (draw.refused) refused(); if (!LIVE) screen.ready();
+  game.load(query.get('stage') || hw.stage || game.first()); if (hw.stage) remember({ stage: undefined }); camera.update(1.6, LIVE ? 0 : undefined); screen.pressed('rich', draw.rich); if (draw.refused) refused(); if (!LIVE) screen.ready();
   if (TEST) expose({ cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, bus, step, frame, goBack, stopBack, view, setMix: v => { mix = v; } }); if (LIVE) requestAnimationFrame(loop);
 }
 start().catch(e => { console.error(e); createScreen().fail('Игра не запустилась. Обновите страницу, а если не поможет, пришлите мне этот текст: ' + (e && e.message || e)); });
