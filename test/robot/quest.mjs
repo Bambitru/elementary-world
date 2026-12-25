@@ -23,7 +23,8 @@ export const driver = ([INK, T]) => {
   B.wait = async (sec, until) => { stop(); for (let i = 0; i < sec * 60; i++) { if (q.back) B.why = q.back.why; if (until && until()) return true; await run(1); } return !until; };
   B.hop = async (x, z, o) => { const [dx, dz] = face(x, z); steer(dx, dz); q.leap(true); await run(2); q.leap(false); return B.go(x, z, { jump: false, near: .9, ...o }); };
   B.use = async (id, p, sec, until) => { // держать кнопку мыши на точке: камера едет, поэтому целимся каждый кадр
-    if (!q.tools.includes(id)) bad('нет элемента ' + id); tools.choose(id, true); KIT.aim(...p); await run(1); for (let i = 0; i < sec * 60; i++) { if (until && until()) break; KIT.aim(...p); input.down = true; input.start = i === 0; await run(1); } KIT.up(); await run(1);
+    if (!q.tools.includes(id)) bad('нет элемента ' + id); const at = k => typeof p === 'function' ? p(k) : p; tools.choose(id, true); KIT.aim(...at(0)); await run(1); for (let i = 0; i < sec * 60; i++) { if (until && until()) break; KIT.aim(...at(i / sec / 60)); // p: точка или путь от 0 до 1
+      input.down = true; input.start = i === 0; await run(1); } KIT.up(); await run(1);
   };
   B.full = async id => B.wait(9, () => (q.info().charge[id] ?? 1) > .98); // подождать, пока элемент наберётся
   const need = async (ok, sec, text) => { if (!await B.wait(sec, ok)) bad(text); };
@@ -41,14 +42,14 @@ export const driver = ([INK, T]) => {
     async geyser(p, L) { await B.go(...L(5, 8.5), { near: .4 }); await B.wait(5, () => v().y > 6); await B.go(...L(10, 8.5), { near: .5, limit: 5, until: () => t().y < p.org[1] + 8 && t().x > p.org[0] + 9.6 }); await B.wait(6, () => v().y > 6); },
     async rink(p, L) { await B.go(...L(3.4, 9.5), { near: .9 }); await B.go(...L(4.5, 12), { near: 1.1 }); await B.go(...L(9.5, 12), { near: 1.2 }); await B.go(...L(12.4, 9.4), { near: 1 }); await B.go(...L(14.2, 8.5), { near: .8 }); },
     async hole(p, L, A) { await B.go(...L(3.6, 8.5)); for (const x of [6, 8, 6, 8]) { await B.use('cold', A(x, 3.1, 8.5), 2.6); await B.wait(1); } await B.full('cold'); await B.go(...L(7, 8.5)); },
-    async dam(p, L, A) { await B.go(...L(2.6, 8.5)); await B.use('fire', A(6, 5, 6.5), 5.6, () => !bodies.list.some(o => o && o.kind === 'ice')); await B.wait(4); if (bodies.list.some(o => o && o.kind === 'ice')) { await B.full('fire'); await B.use('fire', A(6, 5, 6.5), 5.6, () => !bodies.list.some(o => o && o.kind === 'ice')); await B.wait(3); } },
+    async dam(p, L, A) { await B.go(...L(2.6, 8.5)); await B.use('fire', A(6, 5, 7), 5.6, () => !bodies.list.some(o => o && o.kind === 'ice')); await B.wait(4); if (bodies.list.some(o => o && o.kind === 'ice')) { await B.full('fire'); await B.use('fire', A(6, 5, 7), 5.6, () => !bodies.list.some(o => o && o.kind === 'ice')); await B.wait(3); } },
     async icicles(p, L) { for (const x of [5.5, 11.5]) { await B.go(...L(x - 3.2, 8.5), { near: .3 }); for (let i = 0; i < 240 && !q.meta().r.icicles.some(a => Math.abs(a[0] - p.org[0] - x) < .1); i++) { steer(.4, 0); await run(1); } await B.wait(1.6); await B.go(...L(x + 1.4, 8.5), { near: .7 }); } },
     async crust(p, L, A) { await B.go(...L(3.4, 8.5)); for (let i = 0; i < 3; i++) { await B.use('cold', A(6 + i * 1.6, 4, 8.5), 3.4); if (i === 1) await B.full('cold'); } await B.full('cold'); for (const x of [6.2, 8.6, 9.8]) await B.use('cold', A(x, 4, 8.5), 1.8); await B.wait(1); },
-    async blast(p, L, A) { await B.go(...L(3, 8.5)); for (const x of [7.6, 6.8, 6, 5.2, 4.6]) await B.use('powder', A(x, 4, 8.5), .55); await B.go(...L(1.2, 8.5)); await B.use('fire', A(4.6, 4.1, 8.5), 3, () => !bodies.list.some(o => o && o.kind === 'barrel')); await B.wait(2.5); if (bodies.list.some(o => o && o.kind === 'barrel')) bad('бочка не взорвалась'); },
+    async blast(p, L, A) { await B.go(...L(3, 8.5)); await B.use('powder', k => A(7.7 - 3.2 * k, 4, 8.5), 3.2); await B.wait(.4); await B.go(...L(1.2, 8.5)); await B.use('fire', A(4.6, 4.1, 8.5), 3, () => !bodies.list.some(o => o && o.kind === 'barrel')); await B.wait(2.5); if (bodies.list.some(o => o && o.kind === 'barrel')) bad('бочка не взорвалась'); },
     async escape(p, L) { await B.go(...L(2.6, 8.5)); const jump = async (x, dash) => { await B.go(...L(x, 8.5), { near: .35, jump: false, brake: false }); steer(1, 0); q.leap(true); await run(3); q.leap(false); if (dash) { await run(14); q.rush(); } }; await jump(8.6); await jump(14.6, true); await jump(23.6); await B.go(...L(29, 8.5)); },
     async cannon(p, L, A) { await B.go(...L(3, 8.9), { near: .3 }); await B.go(...L(6, 9), { near: .35 }); for (let i = 0; i < 4 && q.state !== 'flight'; i++) { await B.use('fire', A(6, 4.6, 3), 5.6, () => q.state === 'flight'); await B.wait(4, () => q.state === 'flight'); } if (q.state !== 'flight') bad('пушка не выстрелила: ' + JSON.stringify(KIT.matter.zones[0])); },
     async craters(p, L) { const far = async (x, z, a, b) => { await B.go(...L(a, b), { near: .5, jump: false }); await B.hop(...L(x, z), { limit: 9 }); }; await far(15, 6, 4.8, 8); await far(25, 11, 17, 7); await far(25, 11, 25, 11); await far(36, 7, 27, 10.3); await far(45, 8.5, 38.6, 7.4); },
-    async cubes(p, L, A) { await B.go(...L(3.2, 8.5)); await B.go(...L(2.6, 8.5)); for (const x of [5, 6]) { tools.choose('stone', true); await B.use('stone', A(x, 4, 5), .05); await B.wait(1.2); } await need(() => game.mech.open > .95, 4, 'камни не открыли ворота: ' + JSON.stringify(KIT.matter.zones[0])); },
+    async cubes(p, L, A) { await B.go(...L(3.2, 8.5)); await B.go(...L(5, 8.8)); for (const x of [5.1, 6.2]) { await B.use('stone', A(x, 4, 5), .05); await B.wait(1.6); } await need(() => game.mech.open > .95, 4, 'камни не открыли ворота: ' + JSON.stringify(KIT.matter.zones[0])); },
     async jets(p, L) { await B.go(...L(3, 8.5)); await B.go(...L(5.8, 8.5)); await B.wait(.4); q.leap(true); await run(12); for (let i = 0; i < 540 && t().y < p.org[1] + 18.6; i++) { steer(t().x < p.org[0] + 6.6 ? .3 : 0, 0); if (t().x >= p.org[0] + 6.6) stop(); q.held = true; await run(1); } steer(1, 0); await run(40); q.leap(false); },
     async last(p, L) { await B.go(...L(5.4, 8.5)); await B.go(...L(12.5, 8.5), { until: () => q.state === 'done' }); }
   };
@@ -62,11 +63,25 @@ export const driver = ([INK, T]) => {
   };
 };
 export async function enter(g, run) { await g.ev(run => { KIT.game.openAll(true); KIT.game.save.maze = { run, best: null }; KIT.game.load('maze'); }, run); await g.ev(driver, [INK, T]); }
+// Ошибка: время само возвращается туда, где шар стоял спокойно, и мир возвращается вместе с ним
+const mistake = (k, spoil, check) => async () => {
+  const g = await open({ s: S, w: 320, h: 200 }); try {
+    await enter(g, runAt(k)); const r = await g.ev(async ([k, spoil]) => { const q = KIT.game.quest, p = q.parts[k], L = (x, z) => [p.org[0] + x, p.org[2] + z], t = () => KIT.bodies.ball.rb.translation(), at = () => { const a = t(); return [a.x - p.org[0], a.y - p.org[1], a.z - p.org[2]].map(v => +v.toFixed(2)); }; const before = await eval(`(${spoil})`)({ q, p, L, t, at, B: BOT });
+      let n = 0, why = ''; while (!q.back && n < 420) { await KIT.run(1); n++; } why = q.back && q.back.why; const fell = at(); let m = 0; while (q.back && m < 900) { await KIT.run(1); m++; } await KIT.run(3); return { before, why, wait: n, fell, took: m, now: at(), backs: q.backs, state: q.state, part: q.part, oops: document.getElementById('oops').hidden, stones: KIT.bodies.list.filter(Boolean).length, tape: KIT.rewind.length }; }, [k, String(spoil)]);
+    const text = `${r.why || 'ошибки не было'}: был ${r.before}, упал на ${r.fell}, вернулся на ${r.now} за ${r.took} кадров`; must(r.why, text); must(r.took > 0 && r.took < 900, text); must(r.backs === 1 && r.state === 'play' && r.part === k && r.oops, text + JSON.stringify(r)); must(check(r), text); must(!g.errors.length, g.errors.join(' | ')); return text;
+  } finally { await g.close(); }
+}, near = (a, b, d) => Math.hypot(a[0] - b[0], a[2] - b[2]) < d;
+const FAILS = [
+  ['откат: сдуло с моста', mistake(8, async ({ L, B, at }) => { await B.go(...L(5, 8.3)); await B.wait(1.5); const a = at(); KIT.bodies.ball.rb.setLinvel({ x: 2, y: 3, z: 9 }, true); return a; }, r => r.now[1] > 4.6 && near(r.now, r.before, 2.6))],
+  ['откат: сгорел в лаве', mistake(7, async ({ L, B, at, q }) => { await B.go(...L(3.6, 8.5)); await B.wait(1.5); const a = at(); q.want = [0, 1]; return a; }, r => r.now[1] > 4.6 && r.now[0] < 5.4)],
+  ['откат: затянула трясина', mistake(12, async ({ L, B, at, q }) => { await B.go(...L(2.4, 8.3)); await B.wait(1.5); const a = at(); q.want = [.9, .4]; await KIT.run(70); q.want = [0, 0]; return a; }, r => r.now[1] > 4.6 && near(r.now, r.before, 3))],
+  ['откат: ошибся сразу, безопасного места ещё нет: комната с начала', mistake(8, async ({ at }) => { const a = at(); KIT.bodies.ball.rb.setLinvel({ x: 6, y: 5, z: 9 }, true); return a; }, r => near(r.now, r.before, .6))]
+];
 if (process.argv[1] && process.argv[1].endsWith('quest.mjs')) {
   if (ALL) await suite([['весь лабиринт', async () => {
     const g = await open({ s: S, w: 320, h: 200 }); try { await enter(g, runAt(+(process.env.FROM || 0))); for (let k = +(process.env.FROM || 0); k < W.parts.length; k++) { const t0 = Date.now(); console.log(`       ${k} ${W.parts[k].land} ${W.parts[k].room}: ${await g.ev(k => BOT.part(k), k)} · ${((Date.now() - t0) / 1000).toFixed(0)} с`); must(!g.errors.length, g.errors.join(' | ')); } return await g.ev(() => `прошёл за ${Math.round(KIT.game.quest.time)} с, откатов ${KIT.game.quest.backs}`); } finally { await g.close(); }
   }]]);
-  else await suite(W.parts.filter(p => !p.maze || process.env.MAZES).map(p => [`${p.id} ${p.land} ${p.room}`, async () => {
+  else await suite([...FAILS, ...W.parts.filter(p => !p.maze || process.env.MAZES).map(p => [`${p.id} ${p.land} ${p.room}`, async () => {
     const g = await open({ s: S, w: 480, h: 300 }); try { await enter(g, runAt(p.id)); let said; try { said = await g.ev(k => BOT.part(k), p.id); } catch (e) { await g.shot('q-' + p.id); throw new Error(String(e.message).split('\n')[0].replace('page.evaluate: Error: ', '')); } must(!g.errors.length, g.errors.join(' | ')); must(/откатов 0/.test(said), said); return said; } finally { await g.close(); }
-  }]));
+  }])]);
 }

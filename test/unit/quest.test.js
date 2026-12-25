@@ -71,3 +71,8 @@ test('без ключа дальше не пройти, даже если шар
 test('к стене в два блока шар с прыжка не цепляется, а из воды на берег вылезает', () => {
   const w = start(13), p = W.parts[13]; w.go(p.org[0] + 4, p.org[2] + 8.5); w.q.want = [1, 0]; let top = 0; for (let k = 0; k < 5; k++) { w.q.leap(true); w.step(2); w.q.leap(false); w.step(55); top = Math.max(top, w.bodies.ball.rb.translation().z - p.org[2]); } assert.ok(top < 9.4, `ушёл за ограду: ${top.toFixed(1)}`);
 });
+test('стена между глазом и шаром тает, и курсор проходит сквозь неё, а сквозь соседние стены нет', () => {
+  const w = start(4), p = W.parts[4], [ex, ey, ez] = p.entry; w.bodies.ball.rb.setTranslation({ x: ex + 2.6, y: ey, z: ez + 4 }, true); w.camera.update(1.6); const t = w.bodies.ball.rb.translation(); w.camera.eye = [t.x, t.y + 4, t.z - 8]; // глаз с севера: между ним и шаром стена
+  const wall = [Math.floor(t.x), p.floor + 1, Math.floor(ez) + 2], side = [wall[0] + 3, wall[1], wall[2]]; w.game.dig.edit([[...wall, 1], [...side, 1]]); assert.ok(w.q.faded(...wall), 'стена перед шаром'); assert.ok(!w.q.faded(...side), 'стена в стороне'); assert.ok(!w.q.faded(wall[0], p.floor - 1, wall[2]), 'пол не тает');
+  w.step(1); w.camera.eye = [t.x, t.y + 4, t.z - 8]; const eye = w.camera.eye, d = [t.x - eye[0], t.y + .5 - eye[1], t.z - eye[2]], l = Math.hypot(...d), dir = d.map(v => v / l), hit = w.bodies.ray(eye, dir, null, w.q.faded); assert.ok(hit.body === w.bodies.ball, 'луч упёрся в невидимую стену'); assert.ok(!w.bodies.ray(eye, dir).body);
+});
