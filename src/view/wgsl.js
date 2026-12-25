@@ -68,7 +68,9 @@ export const PICK = c => common(c) + `
 
 const rcommon = c => common(c) + `
 struct Cam { vp:mat4x4f, eye:vec4f, sun:vec4f, view:vec4f, axes:mat4x4f, org:vec4f }
-fn lit(tex:texture_3d<f32>,sm:sampler,p:vec3f)->vec4f{ return textureSampleLevel(tex,sm,(p+0.5)/vec3f(f32(NX),f32(NY),f32(NZ)),0.0); }
+fn litOr(tex:texture_3d<f32>,sm:sampler,p:vec3f,sun:f32)->vec4f{ // за окном физики в большой стране вещества нет, там светит sun
+  let D=vec3f(f32(NX),f32(NY),f32(NZ)); let v=textureSampleLevel(tex,sm,(p+0.5)/D,0.0); if(C.view.y<0.5){return v;} let a=min(p,D-p); return mix(vec4f(sun,0.0,0.0,0.0),v,clamp((min(a.x,min(a.y,a.z))-0.6)/(1.6*S),0.0,1.0)); }
+fn lit(tex:texture_3d<f32>,sm:sampler,p:vec3f)->vec4f{ return litOr(tex,sm,p,1.0); }
 fn heat(T:f32)->vec3f{ let t=clamp((T+20.0)/1300.0,0.0,1.0);
   return mix(mix(vec3f(0.10,0.18,0.55),vec3f(0.12,0.65,0.70),smoothstep(0.0,0.09,t)),mix(vec3f(0.95,0.80,0.20),vec3f(1.0,0.25,0.10),smoothstep(0.35,0.8,t)),smoothstep(0.08,0.35,t)); }
 fn incand(T:f32)->vec3f{ let t=clamp((T-480.0)/800.0,0.0,1.0); return vec3f(1.25,0.36,0.05)*t*t*1.15+vec3f(0.35,0.42,0.12)*pow(t,5.0); }
@@ -166,14 +168,15 @@ export const TERR = c => rcommon(c) + faceWGSL + `
 @group(0) @binding(4) var tex:texture_3d<f32>;
 @group(0) @binding(5) var sm:sampler;
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f, @location(2) @interpolate(flat) t:u32, @location(3) q:vec3f }
-@vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:u32,@location(1) b:u32,@location(2) kind:u32)->VO{ var o:VO; var uv:vec2f; var n:vec3f; let p=sink(facePos(vi,a,&uv,&n),a,kind); o.q=p; o.w=(p-C.org.xyz)*S; o.p=C.vp*vec4f(o.w,1.0); o.n=n; o.t=kind; return o; }
+@vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:u32,@location(1) b:u32,@location(2) kind:u32)->VO{ var o:VO; var uv:vec2f; var n:vec3f; let p=sink(facePos(vi,a,&uv,&n),a,kind); o.q=p; o.w=(p-C.org.xyz)*S; o.p=C.vp*vec4f(o.w,1.0); o.n=n; o.t=kind|((a>>28u)<<8u); return o; }
 fn h3(p:vec3i)->f32{ return hash(u32(p.x*73856093)^u32(p.y*19349663)^u32(p.z*83492791)); }
 @fragment fn fs(i:VO)->@location(0) vec4f{
+  let kd=i.t&255u; let sunny=f32(i.t>>8u)/15.0;
   // пиксельная раскраска: 8 точек на сторону блока
   let q=vec3i(floor((i.q-i.n*0.02)*8.0)); let h=h3(q); let h2=h3(q/2+vec3i(91,7,33)); let top=i.n.y>0.5; let fy=q.y&7;
   var b=vec3f(0.5);
   let dirt=mix(vec3f(0.44,0.29,0.19),vec3f(0.56,0.39,0.26),h); let grass=mix(vec3f(0.33,0.60,0.24),vec3f(0.47,0.74,0.31),h*0.7+h2*0.3);
-  switch i.t {
+  switch kd {
     case 1u: { b=dirt; if(top||fy>=6-i32(h2*2.2)){ b=grass; } }
     case 2u: { b=dirt; }
     case 3u: { b=mix(vec3f(0.42,0.42,0.45),vec3f(0.57,0.57,0.60),h*0.6+h2*0.4); }
@@ -192,11 +195,12 @@ fn h3(p:vec3i)->f32{ return hash(u32(p.x*73856093)^u32(p.y*19349663)^u32(p.z*834
 ${PAINT.map(p => `    case ${p.id}u: { b=vec3f(${[1, 3, 5].map(k => (parseInt(p.color.slice(k, k + 2), 16) / 255).toFixed(3)).join(',')})*(${p.style === 'glow' ? '1.25' : '0.86'}+0.24*h*0.6+0.24*h2*0.4); }`).join('\n')}
     default: { b=vec3f(0.6); }
   }
-  let L=lit(tex,sm,i.w+i.n*0.9); let A=lit(tex,sm,i.w+i.n*1.7); let ao=1.0-0.45*A.a; let f=faceShade(i.n);
+  let L=litOr(tex,sm,i.w+i.n*0.9,0.22+0.78*sunny); let A=lit(tex,sm,i.w+i.n*1.7); let ao=1.0-0.45*A.a; let f=faceShade(i.n);
   var c=b*(vec3f(0.36,0.42,0.52)*ao+vec3f(0.86,0.80,0.70)*C.sun.y*L.r*f)+b*vec3f(1.7,0.55,0.12)*L.g*1.1;
-  if(i.t==4u){ c+=vec3f(0.75,0.16,0.02)*step(0.80,h2)*0.8; }
-  if(i.t==6u&&top){ c+=b*(0.16+0.12*sin(C.view.x*3.0)); }
-  if(C.view.w>0.5){ c=vec3f(0.16,0.18,0.24)*(0.6+0.5*f); if(i.t==4u){c=heat(1200.0)*0.8;} }
+  if(kd==4u){ c+=vec3f(0.75,0.16,0.02)*step(0.80,h2)*0.8; }
+  if(kd==6u&&top){ c+=b*(0.16+0.12*sin(C.view.x*3.0)); }
+  if(C.view.w>0.5){ c=vec3f(0.16,0.18,0.24)*(0.6+0.5*f); if(kd==4u){c=heat(1200.0)*0.8;} }
+  if(C.view.y>0.5){ let d=length(C.eye.xyz-i.w)/S/300.0; c=mix(c,vec3f(0.62,0.76,0.88),1.0-exp(-d*d*1.2)); } // даль тает в воздухе
   return vec4f(c,1.0);
 }`;
 
