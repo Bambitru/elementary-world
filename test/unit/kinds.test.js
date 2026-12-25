@@ -29,6 +29,9 @@ test('приколотый лёд висит, а после удара пада�
   b.strike({ x: 5, y: 7, z: 4 }, .62, .6); run(b, 60); const left = b.list.filter(o => o && o.kind === 'ice'); assert.ok(left.every(o => at(o).y < 6), 'осколок висит в воздухе');
 });
 test('приколотый лёд тает от огня и отпускается', () => { const { b, crumbs } = world(), o = b.make('ice', 5, 6.5, 4, { pinned: true }); for (let i = 0; i < 300 && b.list[o.slot] === o && o.pinned; i++) { b.heat(o, { x: 5, y: 7, z: 4 }, 1 / 60, 'fire'); b.step(1 / 60); } assert.ok(!o.pinned || b.list[o.slot] !== o, 'так и держится'); assert.ok(crumbs.some(c => c[3] === M.water)); });
+test('плотина от одного удара рушится вся и почти не оставляет крошки', () => {
+  const { b, crumbs } = world(), dam = [4.5, 5.5].flatMap(y => [5.5, 6.5].map(x => b.make('ice', x, y, 12, { pinned: true, brittle: true, T: -1 }))); run(b, 30); b.strike({ x: 5.5, y: 6, z: 12.4 }, .62, .6); run(b, 60); const left = b.list.filter(o => o && o.kind === 'ice').reduce((a, o) => a + count(o), 0); assert.ok(left < 864 * .2, 'осталось ' + left); assert.ok(crumbs.length < 864 * .25, 'крошки ' + crumbs.length); assert.ok(dam.every(o => !o.pinned || b.list[o.slot] !== o));
+});
 test('взятое рукой отпускается', () => { const { b } = world(), o = b.make('crate', 5, 6.5, 4, { pinned: true }); b.free(o); run(b, 40); assert.ok(at(o).y < 6); assert.ok(o.mass < 1e6); });
 
 test('домино тонкое и стоит само', () => { for (const S of [3, 4]) { const { b, cfg } = world(S), d = b.make('domino', 5, 4.5, 4); assert.ok(count(d) < (2 * S) ** 3 * .4); run(b, 240); const q = d.rb.rotation(); assert.ok(Math.abs(q.w) > .9999, `S ${cfg.S}: упало само`); } });
@@ -38,6 +41,9 @@ test('ряд домино падает до конца от удара моло�
     b.strike({ x: p.x - .17, y: p.y + .3, z: p.z }, .62, .6); let n = 0; for (; n < 600 && row.some(o => Math.abs(o.rb.rotation().z) < .3); n++) b.step(1 / 60);
     const still = row.filter(o => Math.abs(o.rb.rotation().z) < .3).length; assert.equal(still, 0, `S ${S}, шаг ${gap}: стоят ${still}`); assert.equal(row.filter(o => count(o) > 0).length, 11);
   }
+});
+test('куда бы ни щёлкнули по костяшке, она падает к соседке', () => {
+  for (const S of [3, 4]) for (const [dx, dy, dz] of [[-.17, .1, 0], [0, .1, .33], [.12, .3, .33], [0, .5, 0], [.1, .5, .2]]) { const { b } = world(S), row = []; for (let i = 0; i < 5; i++) row.push(b.make('domino', 4 + i * .75, 4.5, 12)); run(b, 10); b.strike({ x: 4 + dx, y: 4.5 + dy, z: 12 + dz }, .1, 0); run(b, 200); assert.ok(row.every(o => Math.abs(o.rb.rotation().z) > .3), `S ${S}, щелчок ${dx},${dy},${dz}: ` + row.map(o => o.rb.rotation().z.toFixed(2))); }
 });
 test('пропуск в ряду останавливает падение', () => { const { b } = world(), row = []; for (let i = 0; i < 9; i++) if (i !== 4 && i !== 5) row.push(b.make('domino', 3 + i * .7, 4.5, 12)); run(b, 20); const p = at(row[0]); b.strike({ x: p.x - .17, y: p.y + .3, z: p.z }, .62, .6); run(b, 360); assert.ok(row.slice(0, 4).every(o => Math.abs(o.rb.rotation().z) > .3), 'первые не упали'); assert.ok(row.slice(4).every(o => Math.abs(o.rb.rotation().z) < .1), 'перепрыгнуло через пропуск'); });
 

@@ -9,7 +9,7 @@ function tileName(kind, axis, y, covered) {
   switch (kind) {
     case T.GRASS: return top ? 'grassTop' : covered ? 'dirt' : 'grassSide'; case T.SNOW: return top ? 'snowTop' : covered ? 'dirt' : 'snowSide'; case T.DIRT: return 'dirt';
     case T.STONE: return y > 3 ? top ? 'brickTop' : 'brick' : 'stone'; case T.SANDSTONE: return top ? 'sandstoneTop' : 'sandstone'; case T.FROST: return top ? 'frostTop' : 'frost'; case T.ASH: return 'ash'; case T.MAGMA: return 'magma';
-    case T.PAD: return top ? 'pad' : 'sandstone'; case T.TRUNK: return top ? 'rings' : 'bark'; case T.LEAF: return 'leaf'; case T.SPRUCE: return top ? 'snowTop' : 'spruce'; case T.METAL: return 'metal'; default: return 'stone';
+    case T.PAD: return top ? 'pad' : 'sandstone'; case T.TRUNK: return top ? 'rings' : 'bark'; case T.LEAF: return 'leaf'; case T.SPRUCE: return top ? 'snowTop' : 'spruce'; case T.METAL: return 'metal'; case T.DUNE: return 'dune'; case T.PLANK: return 'plank'; default: return 'stone';
   }
 }
 // На вершину: место (3 числа) и два слова. Первое: плитка, сторона, выпуклые рёбра. Второе: тень в четырёх углах, случайный оттенок блока

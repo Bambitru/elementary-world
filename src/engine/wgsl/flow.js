@@ -65,7 +65,7 @@ var<workgroup> L:array<atomic<i32>,3645>;
 const roomFn = `
 fn bodyRoom(b:u32,d:vec3f,room:ptr<function,f32>){
   var k=0.0; let iq=qinv(B[b].q);
-  for(var i=0u;i<8u;i++){ let e=d+(vec3f(f32(i&1u),f32((i>>1u)&1u),f32(i>>2u))*2.0-1.0)*0.55;
+  for(var i=0u;i<8u;i++){ let e=d+(vec3f(f32(i&1u),f32((i>>1u)&1u),f32(i>>2u))*2.0-1.0)*0.41;
     if(B[b].e.w>0.5){ if(length(e)<B[b].e.x){k+=0.125;} } else if(occ(b,qrot(iq,e))){ k+=0.125; } }
   *room=max(0.0,*room-k);
 }
@@ -123,6 +123,7 @@ export const GRID = c => common(c) + `
     let bp=B[b].p; if(bp.w<=0.0){continue;}
     let ctr=bp.xyz+B[b].v.xyz*U.sub; let d=x-ctr;
     if(any(abs(d)>vec3f(bp.w))){continue;}
+    bodyRoom(b,d,&room); // и для узлов снаружи у самой стенки, иначе предмет вытесняет меньше, чем занимает
     let ty=B[b].e.w; let vb=B[b].v.xyz+cross(B[b].w.xyz,d); let old=v; let vr=v-vb;
     if(ty>0.5){
       let r=length(d); if(r>=B[b].e.x){continue;}
@@ -138,7 +139,6 @@ export const GRID = c => common(c) + `
         let lt=length(u); u*=max(0.0,1.0-0.35*push/max(lt,0.0001)); v=vb+qrot(B[b].q,u);
       }
     }
-    bodyRoom(b,d,&room);
     let J=(old-v)*m; let L=cross(d,J); let r=b*16u;
     atomicAdd(&react[r],i32(J.x*SQ)); atomicAdd(&react[r+1u],i32(J.y*SQ)); atomicAdd(&react[r+2u],i32(J.z*SQ));
     atomicAdd(&react[r+3u],i32(L.x*SQ*0.1)); atomicAdd(&react[r+4u],i32(L.y*SQ*0.1)); atomicAdd(&react[r+5u],i32(L.z*SQ*0.1));

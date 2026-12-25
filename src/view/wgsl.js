@@ -185,6 +185,8 @@ fn h3(p:vec3i)->f32{ return hash(u32(p.x*73856093)^u32(p.y*19349663)^u32(p.z*834
     case 12u: { b=mix(vec3f(0.13,0.34,0.24),vec3f(0.22,0.47,0.33),h*0.6+h2*0.4); if(top||fy>=6-i32(h2*2.4)){ b=mix(vec3f(0.84,0.90,0.97),vec3f(0.98,0.99,1.0),h); } }
     case 8u: { b=mix(vec3f(0.16,0.42,0.17),vec3f(0.30,0.60,0.24),h*0.6+h2*0.4); }
     case 14u: { b=mix(vec3f(0.26,0.28,0.34),vec3f(0.40,0.43,0.50),h*0.5+h2*0.5); }
+    case 15u: { b=mix(vec3f(0.86,0.70,0.42),vec3f(0.96,0.83,0.56),h*0.5+h2*0.5); }
+    case 16u: { b=mix(vec3f(0.50,0.33,0.18),vec3f(0.68,0.48,0.28),h*0.5+f32((q.x+q.z)&2)*0.18+h2*0.2); }
     default: { b=vec3f(0.6); }
   }
   let L=lit(tex,sm,i.w+i.n*0.9); let A=lit(tex,sm,i.w+i.n*1.7); let ao=1.0-0.45*A.a; let f=faceShade(i.n);

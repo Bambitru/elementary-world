@@ -4,7 +4,10 @@ export const LIGHTS = {
   sunset: { sun: [-.70, .56, -.44], sunC: [3.25, 1.82, .88], zen: [.32, .36, .74], hor: [1.0, .60, .46], gnd: [.30, .20, .12], deep: [.070, .060, .22], cloud: [1.08, .74, .62], cover: .50, haze: .014, glow: 1, motes: 0, tone: [1.05, .99, .95] },
   noon: { sun: [-.36, .86, -.36], sunC: [2.6, 2.32, 1.90], zen: [.22, .55, .92], hor: [.55, .88, .98], gnd: [.17, .26, .16], deep: [.004, .17, .27], cloud: [1.0, 1.0, 1.0], cover: .55, haze: .006, glow: 1, motes: 0, tone: [.99, 1.01, 1.0] },
   volcano: { sun: [-.60, .66, -.45], sunC: [2.1, 1.28, .98], zen: [.22, .17, .34], hor: [.34, .13, .12], gnd: [.34, .10, .04], deep: [.040, .008, .010], cloud: [.13, .085, .105], cover: .47, haze: .022, glow: 1.15, motes: 1, tone: [1.03, .98, 1.0], lava: 1 },
-  winter: { sun: [-.58, .60, -.55], sunC: [2.75, 2.10, 1.75], zen: [.22, .36, .84], hor: [.62, .56, .86], gnd: [.26, .31, .46], deep: [.035, .095, .30], cloud: [1.08, .92, .98], cover: .50, haze: .008, expose: .68, glow: 1, motes: 2, tone: [1.0, .985, 1.02] }
+  winter: { sun: [-.58, .60, -.55], sunC: [2.75, 2.10, 1.75], zen: [.22, .36, .84], hor: [.62, .56, .86], gnd: [.26, .31, .46], deep: [.035, .095, .30], cloud: [1.08, .92, .98], cover: .50, haze: .008, expose: .68, glow: 1, motes: 2, tone: [1.0, .985, 1.02] },
+  lagoon: { sun: [-.42, .80, -.40], sunC: [2.7, 2.35, 1.80], zen: [.16, .56, .86], hor: [.60, .98, .96], gnd: [.16, .27, .20], deep: [.002, .22, .27], cloud: [1.0, 1.0, .97], cover: .57, haze: .006, glow: 1, motes: 0, tone: [.99, 1.01, 1.0] },
+  desert: { sun: [-.64, .64, -.42], sunC: [3.1, 2.25, 1.35], zen: [.30, .50, .82], hor: [1.0, .82, .60], gnd: [.36, .27, .15], deep: [.20, .11, .06], cloud: [1.05, .90, .72], cover: .60, haze: .014, glow: 1, motes: 0, tone: [1.04, 1.0, .95] },
+  night: { sun: [-.46, .72, -.50], sunC: [.62, .80, 1.35], zen: [.030, .055, .16], hor: [.075, .11, .26], gnd: [.045, .055, .09], deep: [.004, .012, .05], cloud: [.42, .52, .85], cover: .50, haze: .012, expose: 1.15, glow: 1.5, motes: 0, tone: [.98, 1.0, 1.05] }
 };
 const OF = { pit: 'day', rubble: 'sunset', well: 'noon', sandbox: 'day' }, BY = ['day', 'volcano', 'winter'];
-export const lightOf = stage => LIGHTS[OF[stage.id] || BY[stage.theme] || 'day'];
+export const lightOf = stage => LIGHTS[stage.light || OF[stage.id] || BY[stage.theme] || 'day'];

@@ -45,7 +45,9 @@ const DRAW = { // имя: [палитра, сколько вариантов, р
   frostTop: ['snow', 4, (x, y, v) => { const t = .45 + mix(x, y, v + 61) * .7; return { t, h: t * .6, g: .55 }; }],
   spruce: ['spruce', 3, (x, y, v) => { const t = soft(x, y, 8, v + 4) * .7 + rnd(x, y, v + 4) * .4; return { t: t < .28 ? 0 : t, h: t, g: .14, m: t < .28 ? .7 : 1 }; }],
   magma: ['magma', 3, (x, y, v) => { const d = Math.abs(soft(x, y, 4, v + 31) - .5), hot = d < .07; return hot ? { c: hex(d < .03 ? '#ffd23f' : '#ff7a1a'), h: 0, g: .1, e: 1 } : { t: mix(x, y, v + 14), h: .8, g: .2 }; }],
-  metal: ['metal', 2, (x, y, v) => { const seam = x === 0 || y === 0, lip = x === 15 || y === 15, bolt = (x === 2 || x === 13) && (y === 2 || y === 13); return bolt ? { c: hex('#aab3c2'), h: 1, g: .9 } : { t: seam ? 0 : .34 + rnd(x >> 2, y, v) * .22 + (lip ? .3 : 0), h: seam ? 0 : .6, g: seam ? .1 : .72 }; }]
+  metal: ['metal', 2, (x, y, v) => { const seam = x === 0 || y === 0, lip = x === 15 || y === 15, bolt = (x === 2 || x === 13) && (y === 2 || y === 13); return bolt ? { c: hex('#aab3c2'), h: 1, g: .9 } : { t: seam ? 0 : .34 + rnd(x >> 2, y, v) * .22 + (lip ? .3 : 0), h: seam ? 0 : .6, g: seam ? .1 : .72 }; }],
+  dune: ['sandstone', 4, (x, y, v) => { const t = .42 + soft(x, y, 4, 40) * .34 + soft(x, y, 8, v) * .18 + Math.sin((x + y * 2.2) * .8 + soft(x, y, 4, 7) * 5) * .07 + rnd(x, y, v) * .12; return { t, h: t * .7, g: .1 }; }],
+  plank: ['rings', 3, (x, y, v) => { const p = y >> 2, seam = (y & 3) === 0, end = (x + p * 7 + v * 5) % 16 === 0, s = rnd(p, 1, v), n = rnd(x >> 2, y, v + 3), nail = !seam && (y & 3) === 2 && (x + p * 7 + v * 5) % 16 === 2; return nail ? { c: hex('#4d3a28'), h: .3, g: .5 } : { t: seam || end ? 0 : .28 + s * .34 + n * .3, h: seam || end ? 0 : .7, g: .16, m: seam || end ? .62 : 1 }; }]
 };
 export const TILES = {}; { let k = 0; for (const [name, [, n]] of Object.entries(DRAW)) { TILES[name] = [k, n]; k += n; } }
 export const LAYERS = Object.values(TILES).reduce((a, [, n]) => a + n, 0);

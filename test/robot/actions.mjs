@@ -1,6 +1,7 @@
 // Движения игрока для робота: толкнуть, налить, унести, ударить, нагреть. Координаты в блоках
+import { must } from './robot.mjs';
 export function player(g) {
-  const { ev } = g, P = {};
+  const { ev } = g, P = { ev };
   P.load = id => ev(id => { KIT.game.save.all = true; KIT.game.load(id); }, id);
   // на живой видеокарте ответ про силы приходит на 1–3 кадра позже
   P.lag = n => ev(n => { const m = KIT.matter, take = m.takeReact, line = []; m.takeReact = () => { line.push(take()); return line.length > n ? line.shift() : null; }; }, n);
@@ -18,9 +19,13 @@ export function player(g) {
   P.melt = (kind, area, most) => ev(async ([src, kind, area, most]) => { const f = eval(src); KIT.tools.choose('fire', true); let n = 0; for (; n < most; n += 5) { const p = f(kind, area); if (!p) break; KIT.aim(...p); if (!n) { await KIT.run(1); KIT.input.down = true; } await KIT.run(5); } KIT.up(); await KIT.run(1); return n; }, [top, kind, area, most]);
   P.stones = area => ev(([x0, x1, z0, z1]) => KIT.bodies.list.filter(o => o && o.kind === 'stone').map(o => { const t = o.rb.translation(); return [t.x, t.y, t.z]; }).filter(t => t[0] > x0 && t[0] < x1 && t[2] > z0 && t[2] < z1).sort((a, c) => (c[1] - a[1]) * 4 + c[2] - a[2]), area);
   P.roll = async (gate, z, most) => { // к проходу, а за ним к площадке; если уже ловится площадкой, ждём
-    for (let i = 0; i < most && !await P.won(); i++) { const b = await P.ball(); if (await ev(() => KIT.game.won > 0)) { await P.wait(30); continue; } const to = b.x < gate ? [gate + 1.4, z] : [11.9, 8], d = [to[0] - b.x, to[1] - b.z], l = Math.hypot(...d) || 1; await P.kick(d[0] / l * 3.7, d[1] / l * 3.7); await P.wait(58); if (process.env.TALK) console.log('   ', await P.state()); }
+    const [x0, x1, z0, z1] = await ev(() => KIT.game.stage.pad), goal = [(x0 + x1) / 2, (z0 + z1) / 2];
+    for (let i = 0; i < most && !await P.won(); i++) { const b = await P.ball(); if (await ev(() => KIT.game.won > 0)) { await P.wait(30); continue; } const to = b.x < gate ? [gate + 1.4, z] : goal, d = [to[0] - b.x, to[1] - b.z], l = Math.hypot(...d) || 1; await P.kick(d[0] / l * 3.7, d[1] / l * 3.7); await P.wait(58); if (process.env.TALK) console.log('   ', await P.state()); }
     if (!await P.won()) await P.wait(30);
   };
+  P.mech = () => ev(() => { const m = KIT.game.mech, z = KIT.matter.zones[0] || {}; return `набралось ${m.fill.toFixed(2)}${m.on ? ' НАЖАТО' : ''}, открыто ${m.open.toFixed(2)}, пар ${(z.steam || 0).toFixed(2)}, вес ${(z.weight || 0).toFixed(2)}, оборот ${m.turned.toFixed(2)}`; });
+  P.till = async (test, most, step = 10) => { for (let i = 0; i < most; i += step) { if (await ev(test)) return true; await P.wait(step); } return false; }; // ждать, пока не сбудется
+  P.open = async most => must(await P.till(() => KIT.game.mech.on && (!KIT.game.mech.spec.moves || KIT.game.mech.open === 1), most), 'механизм не сработал: ' + await P.mech());
   P.result = async () => { const r = await ev(() => KIT.game.result && KIT.screen.isWon() ? { p: KIT.game.result.points, s: KIT.game.result.stars, w: KIT.game.result.way } : null); return r ? { ok: true, text: `${r.p} очков, звёзд ${r.s}, способ ${r.w}, ${await P.state()}`, ...r } : { ok: false, text: await P.state() }; };
   return P;
 }

@@ -4,7 +4,7 @@ import { DT, G } from '../config.js';
 import { KINDS, paintOf } from '../objects.js';
 import { M } from '../materials.js';
 import { boxesOf } from './boxes.js';
-import { T } from '../stages.js';
+import { T as LAND } from '../stages.js';
 import { cross, jitter, mixPose, norm3, qconj, qmul, hash3 } from '../math.js';
 
 const KIND_ID = Object.keys(KINDS), AIR = 20, SIX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], ZERO = { x: 0, y: 0, z: 0 };
@@ -19,10 +19,10 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
 
   // ---------- появление и форма ----------
   const freeSlot = () => me.list.findIndex(o => !o);
-  function make(kind, x, y, z, { vox, rot, pinned = false } = {}) { // pinned: приколот к месту, пока цел
+  function make(kind, x, y, z, { vox, rot, pinned = false, brittle = false, T = KINDS[kind].born ?? AIR } = {}) { // pinned: приколот к месту, пока цел; brittle: если сломать, соседние рухнут тоже; T: температура
     const slot = freeSlot(); if (slot < 0) return null; const K = KINDS[kind], isBall = kind === 'ball', dim = isBall ? 3 * S : VB, D = RAPIER.RigidBodyDesc; // шар: полтора блока в поперечнике
     const d = (K.fixed ? D.kinematicPositionBased() : pinned ? D.fixed() : D.dynamic()).setTranslation(x, y, z).setCanSleep(true).setCcdEnabled(true).setLinearDamping(.05).setAngularDamping(isBall ? .35 : .25); if (rot) d.setRotation(rot);
-    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, vox: vox || new Uint8Array(dim ** 3).fill(1), T: new Float32Array(dim ** 3).fill(K.born ?? AIR), avgT: K.born ?? AIR, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, on: false, fuse: 0, force: null };
+    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, vox: vox || new Uint8Array(dim ** 3).fill(1), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, brittle, on: false, fuse: 0, force: null };
     if (K.shape && !vox) for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) o.vox[k] = K.shape(a, b, c, dim) ? 1 : 0;
     if (isBall && !vox) { const r = dim / 2; for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) o.vox[k] = Math.hypot(a + .5 - r, b + .5 - r, c + .5 - r) <= r ? 1 : 0; }
     o.full = many(o); o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); me.list[slot] = o; me.newborn.push(slot); if (isBall) me.ball = o; shape(o); return o;
@@ -34,7 +34,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     o.mass = o.fixed || o.pinned ? 1e9 : o.rb.mass() || 1; o.dirty = true; // для видеокарты неподвижное неподъёмно
   }
   const many = o => o.vox.reduce((a, v) => a + v, 0);
-  function free(o) { if (!o.pinned) return; o.pinned = false; o.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.mass = o.rb.mass() || 1; o.age = 0; o.used = []; o.now = o.mean = null; me.newborn.push(o.slot); } // отколоть от места
+  function free(o) { if (!o.pinned) return; o.pinned = false; if (o.brittle) { o.brittle = false; collapse(o); } o.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.mass = o.rb.mass() || 1; o.age = 0; o.used = []; o.now = o.mean = null; me.newborn.push(o.slot); } // отколоть от места
   function move(o, [x, y, z], q) { o.rb.setNextKinematicTranslation({ x, y, z }); if (q) o.rb.setNextKinematicRotation(q); }
   function paint(o, on) { if (o.on !== on) { o.on = on; o.dirty = true; } }
   const box = ([a, b, c, d, e, f], k, shift) => RAPIER.ColliderDesc.cuboid((d - a) * k / 2, (e - b) * k / 2, (f - c) * k / 2).setTranslation((a + d) * k / 2 + shift, (b + e) * k / 2 + shift, (c + f) * k / 2 + shift);
@@ -66,9 +66,12 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     });
     if (!o.vox.some(v => v)) kill(o); else { shape(o); if (o.pinned && many(o) < o.full * .75) free(o); } return cut;
   }
+  function collapse(o) { // плотина держится вся или рушится вся
+    const t = o.rb.translation(); for (const c of [...me.list]) { if (!c || !c.brittle || me.list[c.slot] !== c) continue; const q = c.rb.translation(); if (Math.hypot(q.x - t.x, q.y - t.y, q.z - t.z) > 1.5) continue; const n = c.dim; chip(c, (x, y, z) => hash3(x * n | 0, y * n | 0, z * n | 0) < .8, { push: [0, .5, 0], dust: Math.max(.86, c.K.dust || 0) }); }
+  }
   function strike(p, R, dust) { // молот бьёт по площади: крошит всё хрупкое рядом с местом удара
     let got = 0; for (const o of [...me.list]) {
-      if (!o || o.fixed || o.isBall) continue; const l = local(o, p); if (Math.max(...l.map(Math.abs)) > .5 + R) continue;
+      if (!o || me.list[o.slot] !== o || o.fixed || o.isBall) continue; const l = local(o, p); if (Math.max(...l.map(Math.abs)) > .5 + R) continue;
       if (o.K.blast) { if (!o.fuse) o.fuse = .12; got++; continue; } if (o.K.breaks > 1e8) { got += knock(o, l, p); continue; } const q = o.rb.translation(), n = norm3([q.x - p.x, 0, q.z - p.z]); got += chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < R + Math.random() * .14, { push: [n[0] * 2.4, 1.6, n[2] * 2.4], dust: Math.max(dust, o.K.dust || 0) });
     }
     if (got) bus.emit('crack', { ...p, power: got, kind: 'hammer' }); return got;
@@ -76,8 +79,10 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function knock(o, l, p) { // небьющееся от молота отлетает: в сторону от той грани, по которой попали
     const n = o.dim, lo = [9, 9, 9], hi = [-9, -9, -9]; each(n, (x, y, z, k) => { if (o.vox[k]) [x, y, z].forEach((v, a) => { lo[a] = Math.min(lo[a], v - .5 / n); hi[a] = Math.max(hi[a], v + .5 / n); }); });
     if (l.some((v, a) => v < lo[a] - .1 || v > hi[a] + .1)) return 0; const mid = lo.map((v, a) => (v + hi[a]) / 2), half = lo.map((v, a) => (hi[a] - v) / 2), part = l.map((v, a) => (v - mid[a]) / half[a]), q = o.rb.rotation(), axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(e => qmul(q, e)); let best = 0, score = -1;
-    axes.forEach((e, a) => { const v = Math.abs(part[a]) * (Math.abs(e[1]) > .7 ? 0 : 1) + (Math.abs(e[1]) > .7 ? -1 : 0) + .3 * (half[a] < .3 ? 1 : 0); if (v > score) { score = v; best = a; } }); // вниз не бьём, тонкое валим поперёк
-    const s = part[best] > .05 ? -1 : 1, d = axes[best].map(v => v * s), k = o.mass * (half[best] < .3 ? 2.6 : 4.5); o.rb.applyImpulseAtPoint({ x: d[0] * k, y: 0, z: d[2] * k }, half[best] < .3 ? { x: o.rb.translation().x, y: Math.max(p.y, o.rb.translation().y + .25), z: o.rb.translation().z } : o.rb.translation(), true); return 1;
+    axes.forEach((e, a) => { const v = Math.abs(part[a]) * (Math.abs(e[1]) > .7 ? 0 : 1) + (Math.abs(e[1]) > .7 ? -1 : 0) + (half[a] < .3 ? 2 : 0); if (v > score) { score = v; best = a; } }); // вниз не бьём, тонкое валим поперёк
+    const side = e => me.list.some(c => { if (!c || c === o || !c.K.stand) return false; const a = c.rb.translation(), b = o.rb.translation(), v = [a.x - b.x, a.y - b.y, a.z - b.z], along = v[0] * e[0] + v[2] * e[2]; return along > .2 && along < 1.35 && Math.hypot(v[0] - e[0] * along, v[1], v[2] - e[2] * along) < .5; }), fwd = o.K.stand && side(axes[best]), rev = o.K.stand && side(axes[best].map(v => -v));
+    const s = fwd !== rev ? fwd ? 1 : -1 : part[best] > .05 ? -1 : 1, d = axes[best].map(v => v * s), // костяшка падает к соседке, а если соседи с обеих сторон, то от места щелчка
+      k = o.mass * (half[best] < .3 ? 2.6 : 4.5); o.rb.applyImpulseAtPoint({ x: d[0] * k, y: 0, z: d[2] * k }, half[best] < .3 ? { x: o.rb.translation().x, y: Math.max(p.y, o.rb.translation().y + .25), z: o.rb.translation().z } : o.rb.translation(), true); return 1;
   }
   function blast(p, R, power) { // взрыв: хрупкое рядом крошит, остальное раскидывает, бочки поджигает
     const near = o => { const t = o.rb.translation(), d = [t.x - p.x, t.y - p.y, t.z - p.z]; return { k: 1 - Math.hypot(...d) / (R + .9), n: norm3([d[0], Math.max(d[1], 0) + .35, d[2]]) }; };
@@ -207,7 +212,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function reset(map) {
     if (world) world.free(); world = new RAPIER.World({ x: 0, y: -G, z: 0 }); events ||= new RAPIER.EventQueue(true); byCollider = new Map(); me.list.forEach((o, i) => { if (o) gone.push(i); }); me.list = new Array(MAXB).fill(null); me.ball = null; me.held = null;
     const land = world.createRigidBody(RAPIER.RigidBodyDesc.fixed()); glass.clear(); const at = (x, y, z) => map[x + BX * (y + BY * z)];
-    for (const b of boxesOf(BX, BY, BZ, (x, y, z) => at(x, y, z) && at(x, y, z) !== T.GLASS)) world.createCollider(box(b, 1, 0).setFriction(.8).setRestitution(.2), land); for (const b of boxesOf(BX, BY, BZ, (x, y, z) => at(x, y, z) === T.GLASS)) glass.add(world.createCollider(box(b, 1, 0).setFriction(.2).setRestitution(.2), land).handle);
+    for (const b of boxesOf(BX, BY, BZ, (x, y, z) => at(x, y, z) && at(x, y, z) !== LAND.GLASS)) world.createCollider(box(b, 1, 0).setFriction(.8).setRestitution(.2), land); for (const b of boxesOf(BX, BY, BZ, (x, y, z) => at(x, y, z) === LAND.GLASS)) glass.add(world.createCollider(box(b, 1, 0).setFriction(.2).setRestitution(.2), land).handle);
   }
   function ray(from, dir, except) { // первый предмет или земля на луче
     const h = world.castRayAndGetNormal(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] }), 80, true, undefined, undefined, undefined, except && except.rb, glass.size ? c => !glass.has(c.handle) : undefined); // сквозь стекло видно и можно дотянуться

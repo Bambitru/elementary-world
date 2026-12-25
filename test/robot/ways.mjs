@@ -13,9 +13,20 @@ const WAYS = {
   'лава: водой': ['lava', 'water', async P => { await P.use('water', [[7.6, 4, 7.6], [8.6, 4, 7.6], [9.4, 4, 7.6], [9.4, 4, 8.6], [8.4, 4, 8.6], [7.5, 4, 8.6]], 22); await P.wait(60); await P.roll(0, 8, 6); }],
   'лава: песком': ['lava', 'sand', async P => { await P.use('sand', [[7.3, 4, 8], [7.9, 4, 8], [8.5, 4, 8], [9.1, 4, 8], [9.7, 4, 8]], 12); await P.wait(30); await P.roll(0, 8, 7); }],
   'лёд: огнём': ['ice', 'fire', async P => { await P.melt('ice', GATE, 700); await P.wait(30); await P.roll(7.6, 8.5, 6); }],
-  'лёд: молотом': ['ice', 'hammer', async P => { await P.smash('ice', GATE, 18); await P.wait(10); await P.roll(7.6, 8.5, 7); }]
+  'лёд: молотом': ['ice', 'hammer', async P => { await P.smash('ice', GATE, 18); await P.wait(10); await P.roll(7.6, 8.5, 7); }],
+  'плита: рукой': ['plate', 'hand', async P => { await P.carry([4.6, 5, 3.6], [[9, 5.4, 3], [10, 4.4, 3]]); await P.open(200); await P.roll(0, 8.5, 5); }],
+  'плита: песком': ['plate', 'sand', async P => { await P.use('sand', [[10, 4.4, 3]], 24); await P.open(200); await P.roll(0, 8.5, 5); }],
+  'плита: водой': ['plate', 'water', async P => { await P.use('water', [[10, 4.4, 3]], 36); await P.open(200); await P.roll(0, 8.5, 5); }],
+  'пар: огнём': ['steam', 'fire', async P => { for (let i = 0; i < 9 && !await P.ev(() => KIT.game.mech.on); i++) await P.use('fire', [[5, 4.9, 3]], 15); await P.open(160); await P.roll(0, 8.5, 5); }],
+  'пар: водой': ['steam', 'water', async P => { for (let i = 0; i < 9 && !await P.ev(() => KIT.game.mech.on); i++) await P.use('water', [[8, 4, 3]], 15); await P.open(160); await P.roll(0, 8.5, 5); }],
+  'домино: рукой': ['domino', 'hand', async P => { await P.carry([5.4, 4.95, 5.2], [[5.7, 5.2, 3.2], [5.8, 5, 3]]); await P.put('hand', [1.97, 5.6, 3.34]); await P.open(400); await P.roll(0, 8.5, 5); }],
+  'домино: молотом': ['domino', 'hammer', async P => { await P.put('hammer', [6.55, 5.6, 3.34]); await P.open(400); await P.roll(0, 8.5, 5); }],
+  'плотина: молотом': ['dam', 'hammer', async P => { for (let i = 0; i < 4 && await P.ev(() => KIT.bodies.list.some(o => o && o.pinned)); i++) await P.smash('ice', [4.9, 7.1, 6, 7], 1); await P.wait(170); await P.roll(0, 8.5, 6); }],
+  'плотина: огнём': ['dam', 'fire', async P => { await P.melt('ice', [4.9, 7.1, 6, 7], 90); await P.wait(170); await P.roll(0, 8.5, 6); }],
+  'сосуды: водой': ['vessels', 'water', async P => { await P.use('water', [[4, 5, 9]], 118); await P.wait(60); await P.roll(0, 8.5, 6); }],
+  'сосуды: рукой': ['vessels', 'hand', async P => { for (const [i, [x, z]] of [[3, 11.7], [4.3, 12.2], [5.6, 11.8], [6.9, 12.2]].entries()) { const a = i % 2 ? 4.42 : 3.58, b = i % 2 ? 9.42 : 8.58; await P.carry([x, 5, z], [[a, 6, b + .6], [a, 4.4, b]]); } await P.wait(40); await P.roll(0, 8.5, 6); }]
 };
 process.argv = process.argv.filter(a => a !== '--fine');
 await suite(Object.entries(WAYS).map(([name, [stage, way, play]]) => [name, async () => {
-  const g = await open({ s: S, w: 480, h: 320 }), P = player(g); try { await P.load(stage); if (process.env.LAG) await P.lag(+process.env.LAG); await P.wait(4); await play(P); const r = await P.result(); must(!g.errors.length, g.errors.join(' | ')); if (process.env.SHOTS) await g.shot('way-' + name.replace(/[: ]+/g, '-')); must(r.ok, 'не дошёл: ' + r.text); must(r.w === way, `способ ${r.w}, а ждали ${way}`); must(r.s === 3, 'мало звёзд: ' + r.text); return r.text; } finally { await g.close(); }
+  const g = await open({ s: S, w: 480, h: 320 }), P = player(g); try { await P.load(stage); if (process.env.LAG) await P.lag(+process.env.LAG); await P.wait(4); try { await play(P); } catch (e) { if (process.env.PEEK) await g.shot('peek-' + name.replace(/[: ]+/g, '-')); throw e; } if (process.env.PEEK) await g.shot('peek-' + name.replace(/[: ]+/g, '-')); const r = await P.result(); must(!g.errors.length, g.errors.join(' | ')); if (process.env.SHOTS) await g.shot('way-' + name.replace(/[: ]+/g, '-')); must(r.ok, 'не дошёл: ' + r.text); must(r.w === way, `способ ${r.w}, а ждали ${way}`); must(r.s === 3, 'мало звёзд: ' + r.text); return r.text; } finally { await g.close(); }
 }]));
