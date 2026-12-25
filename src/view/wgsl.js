@@ -69,7 +69,8 @@ export const PICK = c => common(c) + `
 const rcommon = c => common(c) + `
 struct Cam { vp:mat4x4f, eye:vec4f, sun:vec4f, view:vec4f, axes:mat4x4f, org:vec4f, amb:vec4f, day:vec4f, hor:vec4f, zen:vec4f } // amb, day: оттенок неба и солнца; hor, zen: небо у горизонта и вверху; hor.w: ночь, zen.w: небо своё, а не дневное
 fn litOr(tex:texture_3d<f32>,sm:sampler,p:vec3f,sun:f32)->vec4f{ // за окном физики в большой стране вещества нет, там светит sun
-  let D=vec3f(f32(NX),f32(NY),f32(NZ)); let v=textureSampleLevel(tex,sm,(p+0.5)/D,0.0); if(C.view.y<0.5){return v;} let a=min(p,D-p); return mix(vec4f(sun,0.0,0.0,0.0),v,clamp((min(a.x,min(a.y,a.z))-0.6)/(1.6*S),0.0,1.0)); }
+  let D=vec3f(f32(NX),f32(NY),f32(NZ)); let a=min(p,D-p); let k=clamp((min(a.x,min(a.y,a.z))-0.6)/(1.6*S),0.0,1.0); if(C.view.y>0.5&&k<=0.0){ return vec4f(sun,0.0,0.0,0.0); }
+  let v=textureSampleLevel(tex,sm,(p+0.5)/D,0.0); if(C.view.y<0.5){return v;} return mix(vec4f(sun,0.0,0.0,0.0),v,k); }
 fn lit(tex:texture_3d<f32>,sm:sampler,p:vec3f)->vec4f{ return litOr(tex,sm,p,1.0); }
 fn heat(T:f32)->vec3f{ let t=clamp((T+20.0)/1300.0,0.0,1.0);
   return mix(mix(vec3f(0.10,0.18,0.55),vec3f(0.12,0.65,0.70),smoothstep(0.0,0.09,t)),mix(vec3f(0.95,0.80,0.20),vec3f(1.0,0.25,0.10),smoothstep(0.35,0.8,t)),smoothstep(0.08,0.35,t)); }
@@ -201,7 +202,7 @@ ${PAINT.map(p => `    case ${p.id}u: { b=vec3f(${[1, 3, 5].map(k => (parseInt(p.
   if(kd==6u&&top){ c+=b*(0.16+0.12*sin(C.view.x*3.0)); }
   if(kd==${INK.WINDOW}u&&C.hor.w>0.5&&h3(vec3i(floor(i.q-i.n*0.02))+vec3i(5,3,9))>0.28){ c=vec3f(1.0,0.78,0.40)*(0.75+0.25*h); } // ночью в окнах горит свет
   if(C.view.w>0.5){ c=vec3f(0.16,0.18,0.24)*(0.6+0.5*f); if(kd==4u){c=heat(1200.0)*0.8;} }
-  if(C.view.y>0.5){ let d=length(C.eye.xyz-i.w)/S/300.0; let far=select(select(vec3f(0.62,0.76,0.88),mix(C.hor.rgb,C.zen.rgb,0.25),C.zen.w>0.5),vec3f(0.08,0.10,0.16),C.view.w>0.5); c=mix(c,far,1.0-exp(-d*d*1.2)); } // даль тает в воздухе
+  if(C.view.y>0.5){ let d=length(C.eye.xyz-i.w)/S/430.0; let far=select(select(vec3f(0.62,0.76,0.88),mix(C.hor.rgb,C.zen.rgb,0.25),C.zen.w>0.5),vec3f(0.08,0.10,0.16),C.view.w>0.5); c=mix(c,far,1.0-exp(-d*d*1.2)); } // даль тает в воздухе
   return vec4f(c,1.0);
 }`;
 

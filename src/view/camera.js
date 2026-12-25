@@ -5,7 +5,7 @@ import { cross, dot, norm3, clamp } from '../math.js';
 const NARROW = .72, WIDE = .92, ease = k => k * k * (3 - 2 * k); // угол зрения: у острова поуже, над страной пошире
 export function createCamera() {
   const to = { yaw: 0, pitch: .8, dist: 18, tx: 8, ty: 3, tz: 8 }, at = { ...to }; let flight = 0, land = null, trip = null, room = 1;
-  const me = { eye: [0, 0, 0], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], aspect: 1, tan: Math.tan(NARROW / 2), lift: 0, see: 460, // see: докуда видно страну, в блоках
+  const me = { eye: [0, 0, 0], f: [0, 0, 1], r: [1, 0, 0], u: [0, 1, 0], aspect: 1, tan: Math.tan(NARROW / 2), lift: 0, see: 900, // see: докуда рисуем страну, в блоках. Она вся ближе, поэтому ничего не отрезается
     target: at, goal: to, get free() { return !!land; }, get travelling() { return !!trip; } };
   me.set = ({ land: l = null, ...c }) => { land = l; trip = null; me.lift = 0; room = 1; me.tan = Math.tan((land ? WIDE : NARROW) / 2); Object.assign(to, c); if (land) to.ty = me.ground(to.tx, to.tz, 1e3) + 1; Object.assign(at, to); flight = 0; };
   const stop = () => { flight = 0; if (trip) { trip = null; Object.assign(to, at); if (land) me.lift = Math.max(0, at.ty - me.ground(at.tx, at.tz, at.ty) - 1); } };

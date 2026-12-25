@@ -7,6 +7,7 @@ import { PLACES, placeAt } from '../../src/world/places.js';
 import { PAINT, P } from '../../src/world/paint.js';
 import { chartOf } from '../../src/world/chart.js';
 import { landOf } from '../../src/engine/land.js';
+import { facesOf, facing } from '../../src/view/faces.js';
 import { makeConfig } from '../../src/config.js';
 import { createBus } from '../../src/bus.js';
 import { createBodies } from '../../src/engine/bodies.js';
@@ -38,3 +39,13 @@ test('прилетели на полигон: там всё разложено, 
 test('«Вернуть шар» ставит его туда, куда смотрим, на землю', () => { const w = trip(); w.run(5); w.t.go(PLACES.find(p => p.id === 'baikal')); w.run(300); w.t.call(); w.run(60); const p = w.pos(); assert.ok(Math.hypot(p[0] - w.camera.goal.tx, p[2] - w.camera.goal.tz) < 1.5, 'шар в ' + p); assert.ok(p[1] > 17 && p[1] < 24); });
 test('на полигоне шар ставится на траву, а не в лаву', () => { const w = trip(); w.run(5); w.t.go(PLACES.find(p => p.id === 'yard')); w.run(200); w.t.call(); w.run(60); const p = w.pos(); assert.ok(p[1] > 18.5, 'шар внизу: ' + p); assert.notEqual(land.at(Math.floor(p[0]), 15, Math.floor(p[2])), T.MAGMA); w.t.go(PLACES.find(p => p.id === 'volcano')); w.run(300); w.t.call(); assert.notEqual(land.at(Math.floor(w.pos()[0]), land.top(Math.floor(w.pos()[0]), Math.floor(w.pos()[2])), Math.floor(w.pos()[2])), T.MAGMA); });
 test('гейзер бьёт, когда мы рядом, и молчит вдали', () => { const w = trip(); w.run(60); assert.equal(w.matter.n, 0); w.t.go(PLACES.find(p => p.id === 'geysers')); w.run(300); w.matter.n = 0; w.run(600); assert.ok(w.matter.n > 200, 'вылетело ' + w.matter.n); });
+test('грани куска лежат по сторонам, и ни одна, что смотрит на глаз, не пропущена', () => {
+  const land = { map: russia().map, size: russia().size }, N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  for (const area of [[96, 112, 112, 128], [48, 64, 32, 48], [256, 272, 256, 272], [80, 96, 224, 240]]) {
+    const f = facesOf(land, area); assert.equal(f.runs[6], f.count);
+    for (const eye of [[104, 40, 200], [30, 90, 30], [300, 25, 300], [104, 30, 120], [84, 25, 232]]) {
+      const drawn = new Set(); let n = 0; for (const [a, many] of facing(f, eye)) for (let i = a; i < a + many; i++) { drawn.add(i); n++; } assert.equal(n, drawn.size, 'грань рисуется дважды');
+      for (let i = 0; i < f.count; i++) { const a = f.data[i * 3], k = a >>> 25 & 7, p = [a & 511, a >>> 9 & 127, a >>> 16 & 511], ax = k >> 1, plane = p[ax] + (k & 1 ? 0 : 1); if (N[k][ax] * (eye[ax] - plane) > 0) assert.ok(drawn.has(i), `пропущена грань ${p} сторона ${k} для глаза ${eye}`); }
+    }
+  }
+});

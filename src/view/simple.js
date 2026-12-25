@@ -6,7 +6,7 @@ import { FACE_BUF, seer } from './faces.js';
 import { T } from '../stages/blocks.js';
 
 const DAY = [1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], TONE = { // время суток: оттенок неба, оттенок солнца, горизонт и ночь ли, зенит
-  dusk: [.86, .70, .80, 0, 1.16, .70, .42, 0, .97, .62, .43, 0, .30, .27, .52, 1], midnight: [.42, .54, .86, 0, .28, .38, .62, 0, .11, .15, .31, 1, .02, .04, .13, 1]
+  dusk: [.86, .70, .80, 0, 1.16, .70, .42, 0, .97, .62, .43, 0, .30, .27, .52, 1], midnight: [.46, .58, .92, 0, .32, .42, .68, 0, .24, .32, .58, 1, .03, .05, .16, 1]
 };
 export const MARKS = 160; // стрелка, курсор и провод механизма
 const CUBE = [0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7, 8, 9, 10, 10, 9, 11], DISC = [0, 4, 8, 0, 2, 4, 4, 6, 8, 8, 10, 0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 0]; // три видимые грани и круглая капля
@@ -40,7 +40,7 @@ export function createSimple(gpu, cfg, matter, { fmt, smooth, faces }) {
     if (list.length) { const f = new Float32Array(list.length * 8); list.forEach(([x, y, z, k, c], i) => f.set([(x - org[0]) * S, (y - org[1]) * S, (z - org[2]) * S, k * S, ...c], i * 8)); dev.queue.writeBuffer(marks, 0, f); }
     const r = en.beginRenderPass({ colorAttachments: [{ view: MS > 1 ? color.createView() : out, resolveTarget: MS > 1 ? out : undefined, loadOp: 'clear', storeOp: MS > 1 ? 'discard' : 'store', clearValue: [0, 0, 0, 1] }], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 1 }, ...stamp });
     const use = q => { r.setPipeline(q.p); r.setBindGroup(0, q.group()); };
-    use(R.sky); r.draw(3); use(R.land); faces.draw(r, seer(view.uniform, S, org)); if (barN) { use(R.bars); r.setVertexBuffer(0, bars); r.draw(36, barN); } r.setIndexBuffer(idx, 'uint16');
+    use(R.sky); r.draw(3); use(R.land); faces.draw(r, seer(view.uniform, S, org), view.eye); if (barN) { use(R.bars); r.setVertexBuffer(0, bars); r.draw(36, barN); } r.setIndexBuffer(idx, 'uint16');
     use(R.body); r.drawIndexed(18, view.bodies.nb * VSLOT); use(R.cube); r.drawIndexedIndirect(b.args, 16); use(R.dropZ); r.drawIndexedIndirect(b.args, 36); use(R.drop); r.drawIndexedIndirect(b.args, 36);
     if (paneN) { use(R.glass); r.setVertexBuffer(0, panes); r.draw(paneN); }
     if (list.length) { use(R.mark); r.drawIndexed(18, list.length); } r.end();

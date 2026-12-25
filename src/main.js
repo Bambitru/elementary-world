@@ -70,7 +70,7 @@ async function start() {
 
   let last = 0, acc = 0, fpsAt = 0, frames = 0, begun = 0, drawn = false;
   function loop(now) {
-    requestAnimationFrame(loop); begun ||= now; if (document.hidden || dead || now - last > 1000) { last = fpsAt = now; frames = 0; return; } if (matter.busy()) return; // видеокарта не успевает: не копим очередь
+    requestAnimationFrame(loop); draw.beat(now); begun ||= now; if (document.hidden || dead || now - last > 1000) { last = fpsAt = now; frames = 0; return; } if (matter.busy()) return; // видеокарта не успевает: не копим очередь
     const seconds = Math.min(.1, (now - last) / 1000 || 0); last = now; frames++;
     try {
       if (holdBack && !screen.isWon() && goBack(seconds)) acc = 0; else {
@@ -83,7 +83,7 @@ async function start() {
   }
   let tipped = false, tired = 0;
   function every(now, fps) { // дважды в секунду
-    screen.fps(fps); draw.tune(now, fps); screen.canRewind(rewind.length > 1 || rewind.active); const t = matter.time;
+    screen.fps(fps); draw.tune(fps); screen.canRewind(rewind.length > 1 || rewind.active); const t = matter.time;
     if (!view.pause && !view.slow && !rewind.active && now - begun > 6000) { const p = pace.tick({ fps, alive: matter.alive(), budget: matter.budget, ms: t.sim && t.sim + Math.min(t.draw, 4) }); if (p.budget !== matter.budget) { matter.budget = p.budget; remember({ budget: Math.round(p.budget) }); } if (p.coarse && S > 3) lighten(); if (p.roomy && hardware().coarse) remember({ coarse: undefined }); }
     const n = v => Math.round(v).toLocaleString('ru-RU'); screen.info(gpu.error && !draw.refused ? 'Ошибка: ' + gpu.error.slice(0, 120) : `Кубиков: ${n(matter.alive())} из ${n(matter.budget)}\nПредметов: ${bodies.list.filter(Boolean).length}\n${t.sim ? `Физика ${t.sim.toFixed(1)} мс, картинка ${t.draw.toFixed(1)} мс\n` : ''}Видеокарта: ${gpu.name}`);
     tired = draw.strained() && fps < 28 && !view.pause ? tired + 1 : 0; if (tired === 16) screen.hint('Красивая графика тяжела для этой видеокарты. Выключить её можно в меню «Ещё»', 10000);

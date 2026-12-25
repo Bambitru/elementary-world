@@ -17,6 +17,10 @@ function tileName(kind, axis, y, covered) {
 }
 const tileCache = new Map(), tileOf = (kind, axis, y, covered) => { const key = kind * 16 + (axis === 1 ? 8 : 0) + (y > 3 ? 4 : 0) + (covered ? 2 : 0); let t = tileCache.get(key); if (!t) tileCache.set(key, t = TILES[tileName(kind, axis, y, covered)]); return t; };
 
+const ORDER = [2, 1, 3, 0, 4, 5]; // порядок сторон в куске: −y −x +x +y +z −z, так соседние чаще видны вместе
+export function facing({ runs, box: [x0, y0, z0, x1, y1, z1] }, [x, y, z]) { // какие подряд лежащие грани могут смотреть на глаз: [[первая, сколько]]
+  const on = [y < y1, x < x1, x > x0, y > y0, z > z0, z < z1], out = []; for (let k = 0; k < 6; k++) { const a = runs[k], b = runs[k + 1]; if (!on[k] || a === b) continue; const last = out[out.length - 1]; if (last && a - last[1] < 48) last[1] = b; else out.push([a, b]); } return out.map(([a, b]) => [a, b - a]);
+}
 // Стороны: +x −x +y −y +z −z; вдоль плитки идут оси: вправо и вверх
 const N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], A = [[0, 0, 1], [0, 0, 1], [1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 0, 0]], B = [[0, 1, 0], [0, 1, 0], [0, 0, 1], [0, 0, 1], [0, 1, 0], [0, 1, 0]];
 // Тень от солнца для всей страны разом: для каждого столбца высота, выше которой светло. Идём от солнца, тень спускается по лучу
@@ -40,7 +44,9 @@ export function facesOf({ map, size: [W, H, D] }, [x0, x1, z0, z1] = [0, W, 0, D
       if (n + 3 > out.length) { const big = new Uint32Array(out.length * 2); big.set(out); out = big; } out[n++] = (x | y << 9 | z << 16 | f << 25 | lit(x, y, z, f) << 28) >>> 0; out[n++] = (word | (h >>> 8 & 255) << 20) >>> 0; out[n++] = kind; if (y < lo) lo = y; if (y + 1 > hi) hi = y + 1;
     }
   }
-  return { data: out.subarray(0, n), count: n / 3, box: [x0, Math.min(lo, hi), z0, x1, hi, z1] };
+  const runs = [0, 0, 0, 0, 0, 0, 0], data = new Uint32Array(n), side = i => ORDER[out[i] >>> 25 & 7]; for (let i = 0; i < n; i += 3) runs[side(i) + 1]++; for (let k = 0; k < 6; k++) runs[k + 1] += runs[k]; const next = runs.slice(); // грани одной стороны лежат подряд, чтобы не рисовать те, что смотрят от нас
+  for (let i = 0; i < n; i += 3) { const j = next[side(i)]++ * 3; data[j] = out[i]; data[j + 1] = out[i + 1]; data[j + 2] = out[i + 2]; }
+  return { data, count: n / 3, runs, box: [x0, Math.min(lo, hi), z0, x1, hi, z1] };
 }
 
 export const faceWGSL = `const LAKE=${INK.WATER}u;
@@ -54,10 +60,10 @@ fn facePos(vi:u32,a:u32,uv:ptr<function,vec2f>,n:ptr<function,vec3f>)->vec3f{ //
 // Земля на видеокарте: куски со своими буферами. ask(кусок) говорит, виден ли он
 export function createFaces(dev, buffer) {
   let chunks = [], land = null, sun = null, shade = null; const U = GPUBufferUsage, me = { get count() { return chunks.reduce((a, c) => a + c.count, 0); } };
-  const span = k => [k * CHUNK, Math.min((k + 1) * CHUNK, 1e9)], build = c => { const f = facesOf(land, c.area, shade); c.count = f.count; c.box = f.box; if (!c.buf || c.buf.size < f.data.byteLength) { if (c.buf) c.buf.destroy(); c.buf = buffer(Math.max(48, Math.ceil(f.data.byteLength * (land.big ? 1.15 : 1))), U.VERTEX | U.COPY_DST); } if (f.count) dev.queue.writeBuffer(c.buf, 0, f.data); };
+  const span = k => [k * CHUNK, Math.min((k + 1) * CHUNK, 1e9)], build = c => { const f = facesOf(land, c.area, shade); c.count = f.count; c.box = f.box; c.runs = f.runs; if (!c.buf || c.buf.size < f.data.byteLength) { if (c.buf) c.buf.destroy(); c.buf = buffer(Math.max(48, Math.ceil(f.data.byteLength * (land.big ? 1.15 : 1))), U.VERTEX | U.COPY_DST); } if (f.count) dev.queue.writeBuffer(c.buf, 0, f.data); };
   me.set = (l, to) => { if (l === land && me.count) return; for (const c of chunks) c.buf.destroy(); land = l; sun = to; shade = land.big && sun ? sunHeights(land, sun) : null; chunks = []; const [W, , D] = l.size; for (let z = 0; z < D; z += CHUNK) for (let x = 0; x < W; x += CHUNK) { const c = { area: [x, Math.min(W, x + CHUNK), z, Math.min(D, z + CHUNK)], buf: null, count: 0 }; build(c); chunks.push(c); } };
   me.touch = (x, z) => { if (shade) { const [W, H] = land.size; let y = H - 1; while (y >= 0 && !land.map[x + W * (y + H * z)]) y--; shade.high[x + W * z] = y + 1; } for (const c of chunks) if (x >= c.area[0] - 1 && x <= c.area[1] && z >= c.area[2] - 1 && z <= c.area[3]) c.stale = true; }; me.refresh = () => { for (const c of chunks) if (c.stale) { c.stale = false; build(c); } }; // после раскопок
-  me.draw = (r, ask) => { for (const c of chunks) if (c.count && (!ask || ask(c.box))) { r.setVertexBuffer(0, c.buf); r.draw(6, c.count); } };
+  me.draw = (r, ask, eye) => { for (const c of chunks) if (c.count && (!ask || ask(c.box))) { r.setVertexBuffer(0, c.buf); if (eye) for (const [a, n] of facing(c, eye)) r.draw(6, n, 0, a); else r.draw(6, c.count); } }; // eye: глаз в блоках, для тени от солнца его нет
   return me;
 }
 // Виден ли ящик из блоков через матрицу вида (матрица в клетках окна, org начало окна в блоках)
