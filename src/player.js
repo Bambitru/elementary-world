@@ -97,5 +97,5 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
   game.load(n ? game.first() : query.get('stage') || hw.stage || game.first(), true); camera.update(1.6, LIVE ? 0 : undefined); screen.pressed('rich', draw.rich); if (draw.refused) refused(); if (!LIVE) screen.ready();
   if (TEST) expose({ store, cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, map, bus, step, frame, goBack, stopBack, undo, view, setMix: v => { mix = v; } }, n ? 'KIT2' : 'KIT');
   if (room.tablet) fingers.show(true); const flip = on => { input.flip = map.flip = fingers.flip = on; }; // вторая половина вверх ногами
-  return { n, seat, screen, game, draw, matter, input, fingers, flip, fly, loop, keydown, keyup, letGo };
+  return { n, seat, screen, game, draw, matter, input, fingers, hands, flip, fly, loop, keydown, keyup, letGo };
 }

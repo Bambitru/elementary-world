@@ -161,3 +161,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @container(max-width:760px){.touch .btn{height:44px}.act{width:78px;height:78px;font-size:9px}#stick{width:146px;height:146px;left:8px;bottom:10px}#stick i{width:58px;height:58px;margin:-29px}#acts{right:12px;gap:10px;bottom:20px}.touch.rolls #low{bottom:166px}}
 @container(max-height:480px){#stick{width:124px;height:124px;left:4px;bottom:4px}#stick i{width:50px;height:50px;margin:-25px}.act{width:64px;height:64px;font-size:8px}.touch.rolls #low{bottom:8px}}
 @container(max-width:519px){#bar:not(.big){grid-template-columns:repeat(4,minmax(0,1fr));width:min(420px,calc(100cqw - 20px))}}
+@container(max-height:640px) and (min-width:740px){ /* половина планшета, стоящего вертикально: низкая и широкая */
+  .touch.rolls #low{bottom:12px;gap:8px}.touch.rolls #bar:not(.many):not(.big) button{width:68px;height:66px}.touch.rolls #bar.many{display:grid;grid-template-columns:repeat(8,52px);width:auto}.touch.rolls #bar.many button{height:50px;font-size:7px;padding:5px 1px 6px}.touch.rolls #bar.many canvas{width:24px;height:24px}
+  .touch.rolls #hint{max-width:calc(100cqw - 330px);font-size:14px}
+  .touch.rolls #acts{flex-direction:column;right:12px;bottom:12px;gap:10px}.touch.rolls .act{width:76px;height:76px;font-size:9px}.touch.rolls #stick{width:146px;height:146px;left:6px;bottom:6px}
+}
