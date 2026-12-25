@@ -3,6 +3,8 @@ import { common, bodyFns } from '../engine/wgsl/common.js';
 import { propsWGSL, looksWGSL } from '../materials.js';
 import { T } from '../stages.js';
 import { bodyLooksWGSL } from '../objects.js';
+import { PAINT } from '../world/paint.js';
+import { faceWGSL } from './faces.js';
 
 // Свет: косые столбцы сверху вниз плюс свечение горячего. Заодно запоминает, где есть вещество, для курсора
 export const LIGHT = c => common(c) + `
@@ -65,7 +67,7 @@ export const PICK = c => common(c) + `
 }`;
 
 const rcommon = c => common(c) + `
-struct Cam { vp:mat4x4f, eye:vec4f, sun:vec4f, view:vec4f, axes:mat4x4f }
+struct Cam { vp:mat4x4f, eye:vec4f, sun:vec4f, view:vec4f, axes:mat4x4f, org:vec4f }
 fn lit(tex:texture_3d<f32>,sm:sampler,p:vec3f)->vec4f{ return textureSampleLevel(tex,sm,(p+0.5)/vec3f(f32(NX),f32(NY),f32(NZ)),0.0); }
 fn heat(T:f32)->vec3f{ let t=clamp((T+20.0)/1300.0,0.0,1.0);
   return mix(mix(vec3f(0.10,0.18,0.55),vec3f(0.12,0.65,0.70),smoothstep(0.0,0.09,t)),mix(vec3f(0.95,0.80,0.20),vec3f(1.0,0.25,0.10),smoothstep(0.35,0.8,t)),smoothstep(0.08,0.35,t)); }
@@ -159,16 +161,16 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @inte
 }`;
 
 // Земля, пиксельная раскраска
-export const TERR = c => rcommon(c) + `
+export const TERR = c => rcommon(c) + faceWGSL + `
 @group(0) @binding(0) var<uniform> C:Cam;
 @group(0) @binding(4) var tex:texture_3d<f32>;
 @group(0) @binding(5) var sm:sampler;
-struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f, @location(2) @interpolate(flat) t:u32 }
-@vertex fn vs(@location(0) p:vec3f,@location(1) n:vec3f,@location(2) t:u32)->VO{ var o:VO; o.w=p*S; o.p=C.vp*vec4f(o.w,1.0); o.n=n; o.t=t; return o; }
+struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f, @location(2) @interpolate(flat) t:u32, @location(3) q:vec3f }
+@vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:u32,@location(1) b:u32,@location(2) kind:u32)->VO{ var o:VO; var uv:vec2f; var n:vec3f; let p=facePos(vi,a,&uv,&n); o.q=p; o.w=(p-C.org.xyz)*S; o.p=C.vp*vec4f(o.w,1.0); o.n=n; o.t=kind; return o; }
 fn h3(p:vec3i)->f32{ return hash(u32(p.x*73856093)^u32(p.y*19349663)^u32(p.z*83492791)); }
 @fragment fn fs(i:VO)->@location(0) vec4f{
   // пиксельная раскраска: 8 точек на сторону блока
-  let q=vec3i(floor((i.w-i.n*0.05)/S*8.0)); let h=h3(q); let h2=h3(q/2+vec3i(91,7,33)); let top=i.n.y>0.5; let fy=q.y&7;
+  let q=vec3i(floor((i.q-i.n*0.02)*8.0)); let h=h3(q); let h2=h3(q/2+vec3i(91,7,33)); let top=i.n.y>0.5; let fy=q.y&7;
   var b=vec3f(0.5);
   let dirt=mix(vec3f(0.44,0.29,0.19),vec3f(0.56,0.39,0.26),h); let grass=mix(vec3f(0.33,0.60,0.24),vec3f(0.47,0.74,0.31),h*0.7+h2*0.3);
   switch i.t {
@@ -177,7 +179,7 @@ fn h3(p:vec3i)->f32{ return hash(u32(p.x*73856093)^u32(p.y*19349663)^u32(p.z*834
     case 3u: { b=mix(vec3f(0.42,0.42,0.45),vec3f(0.57,0.57,0.60),h*0.6+h2*0.4); }
     case 4u: { b=mix(vec3f(0.15,0.10,0.11),vec3f(0.26,0.16,0.15),h); }
     case 5u: { b=mix(vec3f(0.80,0.70,0.48),vec3f(0.90,0.81,0.60),h); }
-    case 6u: { let e=vec3f(fract(i.w/S)); let ring=max(abs(e.x-0.5),abs(e.z-0.5)); b=mix(vec3f(0.98,0.80,0.22),vec3f(1.0,0.90,0.45),h); if(!top){ b=mix(vec3f(0.80,0.58,0.14),vec3f(0.90,0.68,0.2),h); } }
+    case 6u: { let e=vec3f(fract(i.q)); let ring=max(abs(e.x-0.5),abs(e.z-0.5)); b=mix(vec3f(0.98,0.80,0.22),vec3f(1.0,0.90,0.45),h); if(!top){ b=mix(vec3f(0.80,0.58,0.14),vec3f(0.90,0.68,0.2),h); } }
     case 7u: { b=mix(vec3f(0.36,0.24,0.14),vec3f(0.48,0.33,0.20),step(0.5,fract(f32(q.x+q.z)*0.5))*0.6+h*0.4); }
     case 9u: { b=mix(vec3f(0.80,0.88,0.96),vec3f(0.97,0.99,1.0),h*0.6+h2*0.4); if(!top&&fy<5-i32(h2*2.0)){ b=dirt; } }
     case 10u: { b=mix(vec3f(0.19,0.17,0.20),vec3f(0.32,0.29,0.32),h*0.6+h2*0.4); }
@@ -187,6 +189,7 @@ fn h3(p:vec3i)->f32{ return hash(u32(p.x*73856093)^u32(p.y*19349663)^u32(p.z*834
     case 14u: { b=mix(vec3f(0.26,0.28,0.34),vec3f(0.40,0.43,0.50),h*0.5+h2*0.5); }
     case 15u: { b=mix(vec3f(0.86,0.70,0.42),vec3f(0.96,0.83,0.56),h*0.5+h2*0.5); }
     case 16u: { b=mix(vec3f(0.50,0.33,0.18),vec3f(0.68,0.48,0.28),h*0.5+f32((q.x+q.z)&2)*0.18+h2*0.2); }
+${PAINT.map(p => `    case ${p.id}u: { b=vec3f(${[1, 3, 5].map(k => (parseInt(p.color.slice(k, k + 2), 16) / 255).toFixed(3)).join(',')})*(${p.style === 'glow' ? '1.25' : '0.86'}+0.24*h*0.6+0.24*h2*0.4); }`).join('\n')}
     default: { b=vec3f(0.6); }
   }
   let L=lit(tex,sm,i.w+i.n*0.9); let A=lit(tex,sm,i.w+i.n*1.7); let ao=1.0-0.45*A.a; let f=faceShade(i.n);
@@ -226,5 +229,14 @@ struct VO { @builtin(position) p:vec4f, @location(0) @interpolate(flat) c:vec4f 
 export const GLASS = c => rcommon(c) + `
 @group(0) @binding(0) var<uniform> C:Cam;
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f }
-@vertex fn vs(@location(0) p:vec3f,@location(1) k:u32)->VO{ var o:VO; var n=vec3f(0.0); n[k&3u]=select(1.0,-1.0,(k&4u)!=0u); o.w=p*S; o.n=n; o.p=C.vp*vec4f(o.w,1.0); if(dot(C.eye.xyz-o.w,n)<=0.0||C.view.w>0.5){ o.p=vec4f(0.0,0.0,2.0,1.0); } return o; }
+@vertex fn vs(@location(0) p:vec3f,@location(1) k:u32)->VO{ var o:VO; var n=vec3f(0.0); n[k&3u]=select(1.0,-1.0,(k&4u)!=0u); o.w=(p-C.org.xyz)*S; o.n=n; o.p=C.vp*vec4f(o.w,1.0); if(dot(C.eye.xyz-o.w,n)<=0.0||C.view.w>0.5){ o.p=vec4f(0.0,0.0,2.0,1.0); } return o; }
 @fragment fn fs(i:VO)->@location(0) vec4f{ let q=i.w/S; let v=normalize(C.eye.xyz-i.w); let f=pow(1.0-abs(dot(v,i.n)),3.0); let s=fract((q.x+q.y+q.z)*0.27); let g=smoothstep(0.0,0.05,s)*(1.0-smoothstep(0.13,0.18,s))*0.13; let a=0.07+0.30*f+g; return vec4f(vec3f(0.80,0.94,1.0)*a,a*0.75); }`;
+
+// Рейки стеклянного каркаса: коробочка на экземпляр
+export const BARS = c => rcommon(c) + `
+@group(0) @binding(0) var<uniform> C:Cam;
+struct VO { @builtin(position) p:vec4f, @location(0) @interpolate(flat) n:vec3f }
+@vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:vec3f,@location(1) b:vec3f)->VO{
+  var o:VO; let f=vi/6u; let k=vi%6u; let ax=f>>1u; let u=f32(k==1u||k==4u||k==5u); let v=f32(k==2u||k==3u||k==5u); var q=vec3f(0.0); q[ax]=f32(f&1u); q[(ax+1u)%3u]=u; q[(ax+2u)%3u]=v; var n=vec3f(0.0); n[ax]=f32(f&1u)*2.0-1.0; o.n=n; o.p=C.vp*vec4f((mix(a,b,q)-C.org.xyz)*S,1.0); return o;
+}
+@fragment fn fs(i:VO)->@location(0) vec4f{ return vec4f(vec3f(0.42,0.33,0.20)*(0.4+0.8*faceShade(i.n)*C.sun.y),1.0); }`;

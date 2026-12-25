@@ -1,19 +1,9 @@
-// Остров для движка: поверхность для рисования, стекло отдельно, и таблица узлов сетки
+// Земля для движка: стекло с каркасом и таблица узлов сетки
 import { T } from '../stages.js';
 
 export const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 export const reader = (map, [W, H, D]) => (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D ? map[x + W * (y + H * z)] : 0;
 const sizeOf = cfg => [cfg.BX, cfg.BY, cfg.BZ];
-
-// Видимые грани: на вершину 7 чисел, позиция, нормаль и вид земли. Сквозь стекло видно, поэтому грани за ним остаются
-export function groundMesh(cfg, map) {
-  const get = reader(map, sizeOf(cfg)), solid = (x, y, z) => { const t = get(x, y, z); return t === T.GLASS ? 0 : t; }, v = [], kinds = [];
-  const face = (lo, hi, d, t) => { const a = d[0] ? 0 : d[1] ? 1 : 2, b = (a + 1) % 3, c = (a + 2) % 3; for (const [i, j] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) { const q = [0, 0, 0]; q[a] = d[a] > 0 ? hi[a] : lo[a]; q[b] = i ? hi[b] : lo[b]; q[c] = j ? hi[c] : lo[c]; v.push(...q, ...d, 0); kinds.push(t); } };
-  for (let z = 0; z < cfg.BZ; z++) for (let y = 0; y < cfg.BY; y++) for (let x = 0; x < cfg.BX; x++) { const t = solid(x, y, z); if (t) for (const d of SIDES) if (!solid(x + d[0], y + d[1], z + d[2])) face([x, y, z], [x + 1, y + 1, z + 1], d, t); }
-  for (const b of glassOf(map, sizeOf(cfg)).bars) for (const d of SIDES) face(b.slice(0, 3), b.slice(3), d, T.METAL);
-  const data = new Float32Array(v), u = new Uint32Array(data.buffer); kinds.forEach((t, k) => { u[k * 7 + 6] = t; });
-  return { data, count: kinds.length };
-}
 
 // Стекло: панели [x, y, z, ось, сторона] там, где за стеклом воздух, и рейки каркаса [x0, y0, z0, x1, y1, z1] по краям панелей
 export function glassOf(map, size) {

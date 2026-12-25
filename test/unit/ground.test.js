@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeConfig, WORLD } from '../../src/config.js';
 import { STAGES, SANDBOX, T, groundOf } from '../../src/stages.js';
-import { groundNodes, groundMesh, glassOf } from '../../src/engine/ground.js';
+import { groundNodes, glassOf } from '../../src/engine/ground.js';
+import { facesOf } from '../../src/view/faces.js';
+import { landOf } from '../../src/engine/land.js';
 
 const { BX, BY, BZ } = WORLD;
 function slow(cfg, map) { // прямой перебор 216 точек на узел: медленно, зато очевидно
@@ -25,8 +27,7 @@ test('быстрый счёт узлов совпадает с прямым пе
 test('таблица узлов считается быстро: окно большого мира двигается на ходу', () => { const cfg = makeConfig(3), map = groundOf(SANDBOX); for (let i = 0; i < 5; i++) groundNodes(cfg, map); const t = performance.now(); for (let i = 0; i < 10; i++) groundNodes(cfg, map); const ms = (performance.now() - t) / 10; assert.ok(ms < 25, `${ms.toFixed(1)} мс`); });
 const box = groundOf({ ground(g) { g.base(T.GRASS, T.DIRT); g.set(6, 8, 4, 6, 6, 8, T.GLASS); g.set(7, 7, 4, 6, 7, 7, 0); } });
 test('под стеклом земля нарисована, а само стекло рисуется отдельно', () => {
-  const m = groundMesh(makeConfig(3), box), u = new Uint32Array(m.data.buffer); let under = 0, glass = 0; for (let i = 0; i < m.count; i += 6) { const t = u[i * 7 + 6]; if (t === T.GLASS) glass++; const [x, y, z] = m.data.subarray(i * 7, i * 7 + 3), up = m.data[i * 7 + 4]; if (up > .5 && y === 4 && x >= 6 && x <= 8 && z >= 6 && z <= 8) under++; }
-  assert.equal(glass, 0); assert.equal(under, 9);
+  const f = facesOf(landOf(box, [BX, BY, BZ])); let under = 0; for (let i = 0; i < f.count; i++) { const a = f.data[i * 3], x = a & 511, y = a >>> 9 & 127, z = a >>> 16 & 511; assert.notEqual(f.data[i * 3 + 2], T.GLASS); if (a >>> 25 === 2 && y === 3 && x >= 6 && x <= 8 && z >= 6 && z <= 8) under++; } assert.equal(under, 9);
 });
 test('у стекла есть панели и каркас по краям, внутри сплошного стекла ничего лишнего', () => {
   const g = glassOf(box, [BX, BY, BZ]); assert.equal(g.panes.length, 3 * 3 * 4 + 4 * 3 + 8, 'панелей ' + g.panes.length); assert.ok(g.bars.length > 12 && g.bars.length < 120, 'реек ' + g.bars.length); for (const b of g.bars) assert.ok(b[3] > b[0] && b[4] > b[1] && b[5] > b[2]);

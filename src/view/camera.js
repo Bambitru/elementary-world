@@ -16,8 +16,8 @@ export function createCamera() {
   me.ray = (x, y) => norm3([0, 1, 2].map(i => me.f[i] + me.r[i] * x * tan * me.aspect + me.u[i] * y * tan)); // x, y от −1 до 1
   me.project = p => { const v = [p.x - me.eye[0], p.y - me.eye[1], p.z - me.eye[2]], z = dot(v, me.f); return { x: dot(v, me.r) / z / tan / me.aspect, y: dot(v, me.u) / z / tan, z }; };
   // Матрица вида и всё, что нужно шейдерам. sun: сила солнца для дня, вулкана и зимы
-  me.uniform = (S, { theme = 0, time = 0, mix = 1, heat = false }) => {
-    const e = me.eye.map(v => v * S), n = .5 * S, f = 80 * S, t = 1 / tan, V = [me.r[0], me.u[0], -me.f[0], 0, me.r[1], me.u[1], -me.f[1], 0, me.r[2], me.u[2], -me.f[2], 0, -dot(me.r, e), -dot(me.u, e), dot(me.f, e), 1];
+  me.uniform = (S, { theme = 0, time = 0, mix = 1, heat = false, org = [0, 0, 0], far = 80 }) => { // org: начало окна физики, шейдеры считают от него
+    const e = me.eye.map((v, i) => (v - org[i]) * S), n = .5 * S, f = far * S, t = 1 / tan, V = [me.r[0], me.u[0], -me.f[0], 0, me.r[1], me.u[1], -me.f[1], 0, me.r[2], me.u[2], -me.f[2], 0, -dot(me.r, e), -dot(me.u, e), dot(me.f, e), 1];
     const P = [t / me.aspect, 0, 0, 0, 0, t, 0, 0, 0, 0, f / (n - f), -1, 0, 0, n * f / (n - f), 0], M = new Float32Array(60);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += P[k * 4 + r] * V[c * 4 + k]; M[c * 4 + r] = s; }
     M.set([...e, 0, theme, [1, .62, .95][theme], 0, 0, time, 0, mix, heat ? 1 : 0, ...me.r, 0, ...me.u, 0, ...me.f, 0], 16); return M;

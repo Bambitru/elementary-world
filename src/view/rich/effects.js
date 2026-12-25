@@ -9,8 +9,8 @@ export function createEffects(bus) {
   bus.on('hit', e => { if (e.power > 2.6) dust(e, Math.min(9, Math.round(e.power * 1.1)), [.74, .66, .52], 1.7); }); bus.on('kick', e => dust({ ...e, y: e.y - .7 }, 8, [.80, .74, .60], 2.1)); bus.on('crack', e => dust(e, 12, [.70, .70, .74], 2.6));
   me.step = dt => { for (let i = list.length - 1; i >= 0; i--) { const o = list[i]; o.t += dt; if (o.t < 0) continue; if (o.t > o.life || o.p[1] < -14) { list[i] = list[list.length - 1]; list.pop(); continue; } const k = Math.exp(-o.drag * dt); for (let a = 0; a < 3; a++) { o.v[a] *= a === 1 && o.v[1] > 0 && o.flat < 1 ? 1 : k; o.p[a] += o.v[a] * dt; } o.v[1] -= o.g * dt; o.turn[0] += o.spin[0] * dt; o.turn[1] += o.spin[1] * dt; } };
   me.clear = () => { list.length = 0; };
-  me.write = (F, from, S, most) => { // 12 чисел на кубик: место и размер; цвет; повороты, свой свет, сплющен
-    let n = 0; for (const o of list) { if (n >= most) break; if (o.t < 0) continue; const left = Math.min(1, (o.life - o.t) / (o.life * .35)); F.set([o.p[0] * S, o.p[1] * S, o.p[2] * S, o.half * S * (o.flat === 1 ? left : 1), ...o.c, o.flat === 1 ? .85 : left, ...o.turn, o.self, o.flat], from + n++ * 12); } return n;
+  me.write = (F, from, S, most, org = [0, 0, 0]) => { // 12 чисел на кубик: место и размер; цвет; повороты, свой свет, сплющен
+    let n = 0; for (const o of list) { if (n >= most) break; if (o.t < 0) continue; const left = Math.min(1, (o.life - o.t) / (o.life * .35)); F.set([(o.p[0] - org[0]) * S, (o.p[1] - org[1]) * S, (o.p[2] - org[2]) * S, o.half * S * (o.flat === 1 ? left : 1), ...o.c, o.flat === 1 ? .85 : left, ...o.turn, o.self, o.flat], from + n++ * 12); } return n;
   };
   return me;
 }

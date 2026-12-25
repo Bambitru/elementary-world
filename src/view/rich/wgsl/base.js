@@ -1,7 +1,7 @@
 // Общее для шейдеров красивой графики: камера, свет, небо, тени. Длины в клетках сетки, цвета линейные
 import { common } from '../../../engine/wgsl/common.js';
 
-export const VIEW_FLOATS = 96;
+export const VIEW_FLOATS = 104;
 export const base = c => common(c) + `
 struct View {
   vp:mat4x4f, sh:mat4x4f,
@@ -14,7 +14,9 @@ struct View {
   ball:vec4f,  // шар: место, радиус
   lens:vec4f,  // ближняя и дальняя плоскость, точек экрана на единицу вблизи, сдвиг от собственной тени
   pad:vec4f,   // площадка в блоках: x0, x1, z0, z1
-  tone:vec4f   // оттенок кадра; w: идёт перемотка, 0..1
+  tone:vec4f,  // оттенок кадра; w: идёт перемотка, 0..1
+  org:vec4f,   // начало окна физики в блоках; w: ниже этой высоты низ острова тает в дымке
+  far:vec4f    // x: на каком расстоянии густеет воздух, в блоках, 0 не густеет; y: сила; z, w: запас
 }
 fn rayAt(uv:vec2f)->vec3f{ return V.f.xyz+V.r.xyz*((uv.x*2.0-1.0)*V.r.w)-V.u.xyz*((uv.y*2.0-1.0)*V.u.w); } // шаг луча на единицу глубины
 fn depthOf(z:f32)->f32{ return V.lens.y*(z-V.lens.x)/(z*(V.lens.y-V.lens.x)); }

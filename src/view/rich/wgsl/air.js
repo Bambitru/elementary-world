@@ -10,7 +10,7 @@ fn puff(p:vec3f,lo:f32,hi:f32)->f32{ // облака слоем между lo и
   let y=clamp((p.y-lo)/(hi-lo),0.0,1.0); let shape=smoothstep(0.0,0.22,y)*(1.0-smoothstep(0.35,1.0,y)); return smoothstep(V.hor.w,V.hor.w+0.12,n-(1.0-shape)*0.17)*shape;
 }
 @fragment fn fs(i:VO)->@location(0) vec4f{
-  let ray=rayAt(i.uv); let d=normalize(ray); let o=V.eye.xyz/S; if(d.y>-0.015){ return vec4f(sky(d),1.0); }
+  let ray=rayAt(i.uv); let d=normalize(ray); let o=V.eye.xyz/S+V.org.xyz; if(d.y>-0.015){ return vec4f(sky(d),1.0); }
   let ground=(-46.0-o.y)/d.y; let g=o+d*ground; let fog=1.0-exp(-max(ground-55.0,0.0)*0.0040); let ripple=noise4(g.xz*0.012+V.eye.w*0.0006).r; let glint=pow(noise4(g.xz*0.050+V.eye.w*vec2f(0.004,0.002)).r,6.0);
   var c=V.deep.rgb*(0.75+0.55*ripple)+V.sunC.rgb*glint*0.10*V.deep.rgb*4.0; if(V.cloud.w>0.0){ let r=noise4(g.xz*0.0060+V.eye.w*vec2f(0.0007,0.0004)); let q=noise4(g.xz*0.021-V.eye.w*vec2f(0.0005,0.0)); let m=pow(1.0-smoothstep(0.0,0.42,r.b+(q.r-0.45)*0.5),2.0); c+=vec3f(1.15,0.13,0.008)*m*V.cloud.w; } // лавовые реки далеко внизу
   c=mix(c,V.hor.rgb*0.86,fog);
@@ -49,7 +49,7 @@ struct VO { @builtin(position) p:vec4f, @location(0) u:vec2f, @location(1) @inte
 // Стекло: отражает небо, ловит косые блики. Пар и вода за ним видны
 export const GLASS = c => base(c) + skyFn + lightFn(c) + `
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f }
-@vertex fn vs(@location(0) p:vec3f,@location(1) k:u32)->VO{ var o:VO; var n=vec3f(0.0); n[k&3u]=select(1.0,-1.0,(k&4u)!=0u); o.w=p*S; o.n=n; o.p=V.vp*vec4f(o.w,1.0); if(dot(V.eye.xyz-o.w,n)<=0.0){ o.p=vec4f(0.0,0.0,2.0,1.0); } return o; }
+@vertex fn vs(@location(0) p:vec3f,@location(1) k:u32)->VO{ var o:VO; var n=vec3f(0.0); n[k&3u]=select(1.0,-1.0,(k&4u)!=0u); o.w=(p-V.org.xyz)*S; o.n=n; o.p=V.vp*vec4f(o.w,1.0); if(dot(V.eye.xyz-o.w,n)<=0.0){ o.p=vec4f(0.0,0.0,2.0,1.0); } return o; }
 @fragment fn fs(i:VO)->@location(0) vec4f{
   let p=vec2i(i.p.xy); let z=dot(i.w-V.eye.xyz,V.f.xyz); let near=textureLoad(ws,p,0).r; if(z>textureLoad(lin,p,0).r+0.03||(near>0.0&&near<z-0.1)){discard;}
   let q=i.w/S; let v=normalize(V.eye.xyz-i.w); let c=max(dot(v,i.n),0.0); let F=0.04+0.96*pow(1.0-c,5.0); let sh=shadowAt(i.w,i.n); let h=normalize(v+V.sun.xyz);

@@ -3,41 +3,42 @@ import { base, skyFn, lightFn } from './base.js';
 import { propsWGSL, looksWGSL } from '../../../materials.js';
 import { TILES } from '../tiles.js';
 import { bodyLooksWGSL } from '../../../objects.js';
+import { faceWGSL } from '../../faces.js';
 
 const at = shade => shade ? 'fn proj(w:vec3f)->vec4f{ return V.sh*vec4f(w,1.0); } fn toEye(c:vec3f)->vec3f{ return V.sun.xyz; }' : 'fn proj(w:vec3f)->vec4f{ return V.vp*vec4f(w,1.0); } fn toEye(c:vec3f)->vec3f{ return V.eye.xyz-c; }';
 const corner = `fn corner(vi:u32,to:vec3f,n:ptr<function,vec3f>,q:ptr<function,vec3f>,uv:ptr<function,vec2f>){ let ax=vi/4u; let c=vi%4u; let sg=select(vec3f(-1.0),vec3f(1.0),to>vec3f(0.0)); *uv=vec2f(f32(c&1u),f32(c>>1u))*2.0-1.0; var a=vec3f(0.0); a[ax]=sg[ax]; *n=a; a[(ax+1u)%3u]=(*uv).x; a[(ax+2u)%3u]=(*uv).y; *q=a; }`; // три видимые грани кубика
 
-export const LAND = (c, shade) => base(c) + at(shade) + (shade ? '' : skyFn + lightFn(c)) + `
-struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:vec2f, @location(2) @interpolate(flat) a:u32, @location(3) @interpolate(flat) b:u32 }
-@vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) p:vec3f,@location(1) a:u32,@location(2) b:u32)->VO{
-  var o:VO; o.w=p*S; o.p=proj(o.w); o.a=a; o.b=b; let k=vi%6u; o.uv=vec2f(f32(k==1u||k==4u||k==5u),f32(k==2u||k==3u||k==5u)); return o;
+export const LAND = (c, shade) => base(c) + at(shade) + faceWGSL + (shade ? '' : skyFn + lightFn(c)) + `
+struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:vec2f, @location(2) @interpolate(flat) a:u32, @location(3) @interpolate(flat) b:u32, @location(4) @interpolate(flat) f:u32 }
+@vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:u32,@location(1) b:u32,@location(2) kind:u32)->VO{
+  var o:VO; var uv:vec2f; var n:vec3f; o.w=(facePos(vi,a,&uv,&n)-V.org.xyz)*S; o.p=proj(o.w); o.a=b; o.b=kind; o.f=(a>>25u)&7u; o.uv=uv; return o;
 }` + (shade ? '' : `
 fn fat(t:vec2f,w:vec2f)->vec2f{ let s=floor(t+0.5); return (s+clamp((t-s)/w,vec2f(-0.5),vec2f(0.5)))/16.0; } // резкие, но гладкие края пикселей
 @fragment fn fs(i:VO)->@location(0) vec4f{
-  let t=i.uv*16.0; let fw=max(fwidth(t),vec2f(0.0001)); let lv=clamp(log2(max(fw.x,fw.y)),0.0,4.0); let uv=fat(t,fw); let layer=i.a&255u; let face=(i.a>>8u)&7u;
+  let t=i.uv*16.0; let fw=max(fwidth(t),vec2f(0.0001)); let lv=clamp(log2(max(fw.x,fw.y)),0.0,4.0); let uv=fat(t,fw); let layer=i.a&255u; let face=i.f;
   var n=vec3f(0.0); n[face>>1u]=select(1.0,-1.0,(face&1u)==1u); var X=vec3f(1.0,0.0,0.0); var Y=vec3f(0.0,1.0,0.0); if(face<2u){X=vec3f(0.0,0.0,1.0);} else if(face<4u){Y=vec3f(0.0,0.0,1.0);}
   let C=textureSampleLevel(tiles,smp,uv,layer,lv); let D=textureSampleLevel(tileN,smp,uv,layer,lv); let near=1.0-smoothstep(1.5,3.0,lv);
-  let e=vec4f(i.uv.x,1.0-i.uv.x,i.uv.y,1.0-i.uv.y); let on=vec4f(f32((i.a>>11u)&1u),f32((i.a>>12u)&1u),f32((i.a>>13u)&1u),f32((i.a>>14u)&1u)); let bev=on*(1.0-smoothstep(vec4f(0.02),vec4f(0.085),e)); // скруглённые рёбра
+  let e=vec4f(i.uv.x,1.0-i.uv.x,i.uv.y,1.0-i.uv.y); let on=vec4f(f32((i.a>>8u)&1u),f32((i.a>>9u)&1u),f32((i.a>>10u)&1u),f32((i.a>>11u)&1u)); let bev=on*(1.0-smoothstep(vec4f(0.02),vec4f(0.085),e)); // скруглённые рёбра
   let tn=D.xy*2.0-1.0; let N=normalize(n+(X*tn.x+Y*tn.y)*0.75*near+(X*(bev.y-bev.x)+Y*(bev.w-bev.z))*0.8);
-  let c4=vec4f(f32(i.b&3u),f32((i.b>>2u)&3u),f32((i.b>>4u)&3u),f32((i.b>>6u)&3u))/3.0; let k=mix(mix(c4.x,c4.y,i.uv.x),mix(c4.z,c4.w,i.uv.x),i.uv.y); let q=i.w/S;
+  let c4=vec4f(f32((i.a>>12u)&3u),f32((i.a>>14u)&3u),f32((i.a>>16u)&3u),f32((i.a>>18u)&3u))/3.0; let k=mix(mix(c4.x,c4.y,i.uv.x),mix(c4.z,c4.w,i.uv.x),i.uv.y); let q=i.w/S+V.org.xyz;
   let A=volAt(i.w+n*1.7); let L=volAt(i.w+n*0.9); let occ=(0.40+0.60*k)*(1.0-0.25*A.a)*mix(0.72,1.0,D.w); let sh=shadowAt(i.w,n);
-  let big=noise4(q.xz*0.031+vec2f(q.y*0.05)).r; var alb=C.rgb*(0.86+0.30*big)*(0.94+0.12*f32((i.b>>8u)&255u)/255.0); alb*=1.0+0.16*max(max(bev.x,bev.y),max(bev.z,bev.w));
+  let big=noise4(q.xz*0.031+vec2f(q.y*0.05)).r; var alb=C.rgb*(0.86+0.30*big)*(0.94+0.12*f32((i.a>>20u)&255u)/255.0); alb*=1.0+0.16*max(max(bev.x,bev.y),max(bev.z,bev.w));
   let wet=smoothstep(0.25,0.62,L.b)*max(n.y,0.35); alb*=1.0-0.28*wet; var o=light(alb,N,i.w,sh,L,occ,D.z*(1.0+wet),0.0);
   if(wet>0.01){ let s=q.xz+q.y*0.4; let t=V.eye.w; let a=noise4(s*0.083+t*vec2f(0.013,0.008)).b; let b=noise4(s*0.079-t*vec2f(0.010,0.014)+0.37).b; let ca=pow(1.0-min(a,b),6.0); o=vec4f(o.rgb+alb*V.sunC.rgb*ca*wet*sh*1.5*max(n.y,0.25),o.a); } // солнечная сетка на дне
   if(C.a>0.004){ var pulse=1.0; if(layer==${TILES.pad[0]}u){ pulse=0.62+0.38*sin(V.eye.w*2.4-length(q.xz-vec2f(V.pad.x+V.pad.y,V.pad.z+V.pad.w)*0.5)*1.6); } o=vec4f(o.rgb+C.rgb*C.a*pulse*1.25*V.zen.w,o.a*(1.0-C.a*0.8)); }
-  let low=smoothstep(2.6,-1.0,q.y); return vec4f(mix(o.rgb,V.deep.rgb*1.4+V.hor.rgb*0.10,low*0.55),o.a*(1.0-low*0.5)); // низ острова тает в дымке
+  let low=smoothstep(V.org.w,V.org.w-3.6,q.y); return vec4f(mix(o.rgb,V.deep.rgb*1.4+V.hor.rgb*0.10,low*0.55),o.a*(1.0-low*0.5)); // низ острова тает в дымке
 }`);
 
 export const ITEM = (c, shade) => base(c) + at(shade) + corner + (shade ? 'fn noise4(p:vec2f)->vec4f{ return textureSampleLevel(nz,rep,p,0.0); } fn volAt(w:vec3f)->vec4f{ return textureSampleLevel(vol,smp,(w+0.5)/vec3f(f32(NX),f32(NY),f32(NZ)),0.0); }' : skyFn + lightFn(c)) + `
 struct Item { root:vec4f, off:vec4f, half:vec4f, col:vec4f }
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) c:vec3f, @location(2) @interpolate(flat) n:vec3f, @location(3) @interpolate(flat) k:vec4f, @location(4) uv:vec2f }
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->VO{
-  var o:VO; let d=items[ii]; var root=d.root.xyz; let ph=d.root.w; let sway=d.half.w; let look=d.col.w; let t=V.eye.w; let blade=look<-0.5;
+  var o:VO; let d=items[ii]; var root=d.root.xyz-V.org.xyz; let ph=d.root.w; let sway=d.half.w; let look=d.col.w; let t=V.eye.w; let blade=look<-0.5;
   if(sway<0.0){ root+=vec3f(sin(t*0.23+ph*2.0)*0.4,sin(t*0.42+ph),0.0)*(-sway); }
   let cs=vec2f(cos(d.off.w),sin(d.off.w)); let to=toEye((root+d.off.xyz)*S); var n:vec3f; var q:vec3f; var uv:vec2f; corner(vi,vec3f(to.x*cs.x-to.z*cs.y,to.y,to.x*cs.y+to.z*cs.x),&n,&q,&uv);
   if(blade&&q.y>0.0){ q.x*=0.3; q.z*=0.3; } let a=q*d.half.xyz; var w=vec3f(a.x*cs.x+a.z*cs.y,a.y,a.z*cs.x-a.x*cs.y)+d.off.xyz; let N=vec3f(n.x*cs.x+n.z*cs.y,n.y,n.z*cs.x-n.x*cs.y); let h=max(d.off.y+select(0.0,a.y,blade||sway<0.9),0.0);
   if(sway>0.0){ // ветер
-    let g=noise4(root.xz*0.028+t*vec2f(0.030,0.017)).rg-vec2f(0.42,0.5); var b=(g*1.5+vec2f(sin(t*1.9+ph),cos(t*1.5+ph*1.7))*0.12)*sway*h*1.25; if(blade){ b+=vec2f(cos(ph*5.0),sin(ph*5.0))*h*h*1.5; }
+    let g=noise4(d.root.xz*0.028+t*vec2f(0.030,0.017)).rg-vec2f(0.42,0.5); var b=(g*1.5+vec2f(sin(t*1.9+ph),cos(t*1.5+ph*1.7))*0.12)*sway*h*1.25; if(blade){ b+=vec2f(cos(ph*5.0),sin(ph*5.0))*h*h*1.5; }
     if(sway>0.9){ // трава и цветы: расступаются перед шаром, прячутся под песком и лавой
       let v=root.xz-V.ball.xz/S; let R=V.ball.w/S*1.15; let l=length(v); if(l<R&&V.ball.y/S-root.y<1.3){ b+=v/max(l,0.05)*(R-l)*min(h*5.0,1.0); w.y*=0.35+0.65*l/R; }
       let cover=1.0-smoothstep(0.42,0.75,volAt((root+vec3f(0.0,0.42,0.0))*S).a); w*=cover; b*=cover;
@@ -63,7 +64,7 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:ve
   let h=(0.262+0.05*min(l,0.6)*hash(ii*3u+1u))*pow(numOf(P.w),0.3333); o.w=ctr+R*(q*h); o.p=proj(o.w); o.n=R*n; o.uv=uv; o.c=vec4f(lin3(tint(m,hv)),glossOf(m)); o.k=vec4f(vel[ii].w,flowOf(m),hv,glowOf(m)); return o;
 }` + (shade ? '' : `
 @fragment fn fs(i:VO)->@location(0) vec4f{
-  let L=volAt(i.w+i.n*0.8); let A=volAt(i.w+i.n*1.6); let e=max(abs(i.uv.x),abs(i.uv.y)); let T=i.k.x; let q=i.w/S; let t=V.eye.w;
+  let L=volAt(i.w+i.n*0.8); let A=volAt(i.w+i.n*1.6); let e=max(abs(i.uv.x),abs(i.uv.y)); let T=i.k.x; let q=i.w/S+V.org.xyz; let t=V.eye.w;
   let alb=i.c.rgb*(1.0+0.10*smoothstep(0.55,0.95,e)); var o=light(alb,i.n,i.w,shadowAt(i.w,i.n),L,(1.0-0.42*A.a)*(1.0-0.10*smoothstep(0.7,1.0,e)),i.c.a,0.0);
   if(i.k.y>0.5){ // лава: светлые реки между тёмными льдинами корки, всё медленно плывёт
     let s=q.xz+q.y*0.6; let d=noise4(s*0.045+t*vec2f(0.0030,-0.0022)).rg-0.5; let a=noise4(s*0.052+d*0.14+t*vec2f(0.0042,0.0028)); let b=noise4(s*0.145-t*vec2f(0.0060,0.0035)); let hot=clamp((T-860.0)/360.0,0.0,1.0);

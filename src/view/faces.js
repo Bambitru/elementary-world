@@ -1,0 +1,54 @@
+// Видимые грани блоков, по 12 байт на грань: место и сторона; плитка, выпуклые рёбра, тень в углах, оттенок; вид блока.
+// Сетка нарезана кусками 16×16, чтобы не рисовать то, чего не видно, и перестраивать только изменённое
+import { T } from '../stages/blocks.js';
+import { TILES } from './rich/tiles.js';
+
+export const CHUNK = 16;
+export const FACE_BUF = [{ arrayStride: 12, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'uint32' }, { shaderLocation: 1, offset: 4, format: 'uint32' }, { shaderLocation: 2, offset: 8, format: 'uint32' }] }];
+const dice = (x, y, z, f) => { let h = Math.imul(x * 73856093 ^ y * 19349663 ^ z * 83492791 ^ f * 7129, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); return (h ^ h >>> 16) >>> 0; };
+function tileName(kind, axis, y, covered) {
+  const top = axis === 1;
+  switch (kind) {
+    case T.GRASS: return top ? 'grassTop' : covered ? 'dirt' : 'grassSide'; case T.SNOW: return top ? 'snowTop' : covered ? 'dirt' : 'snowSide'; case T.DIRT: return 'dirt';
+    case T.STONE: return y > 3 ? top ? 'brickTop' : 'brick' : 'stone'; case T.SANDSTONE: return top ? 'sandstoneTop' : 'sandstone'; case T.FROST: return top ? 'frostTop' : 'frost'; case T.ASH: return 'ash'; case T.MAGMA: return 'magma';
+    case T.PAD: return top ? 'pad' : 'sandstone'; case T.TRUNK: return top ? 'rings' : 'bark'; case T.LEAF: return 'leaf'; case T.SPRUCE: return top ? 'snowTop' : 'spruce'; case T.METAL: return 'metal'; case T.DUNE: return 'dune'; case T.PLANK: return 'plank'; default: return TILES['paint' + kind] ? 'paint' + kind : 'stone';
+  }
+}
+const tileCache = new Map(), tileOf = (kind, axis, y, covered) => { const key = kind * 16 + (axis === 1 ? 8 : 0) + (y > 3 ? 4 : 0) + (covered ? 2 : 0); let t = tileCache.get(key); if (!t) tileCache.set(key, t = TILES[tileName(kind, axis, y, covered)]); return t; };
+
+// Стороны: +x −x +y −y +z −z; вдоль плитки идут оси: вправо и вверх
+const N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], A = [[0, 0, 1], [0, 0, 1], [1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 0, 0]], B = [[0, 1, 0], [0, 1, 0], [0, 0, 1], [0, 0, 1], [0, 1, 0], [0, 1, 0]];
+export function facesOf({ map, size: [W, H, D] }, [x0, x1, z0, z1] = [0, W, 0, D]) {
+  const clear = new Uint8Array(256); clear[0] = clear[T.GLASS] = 1; const X = W, Y = W * H, solid = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D && !clear[map[x + X * y + Y * z]]; let out = new Uint32Array(6000), n = 0, lo = H, hi = 0;
+  for (let z = z0; z < z1; z++) for (let y = 0; y < H; y++) for (let x = x0, i = x0 + X * y + Y * z; x < x1; x++, i++) {
+    const kind = map[i]; if (clear[kind]) continue;
+    for (let f = 0; f < 6; f++) {
+      const [a, b, c] = N[f], ux = x + a, uy = y + b, uz = z + c; if (solid(ux, uy, uz)) continue; const p = A[f], q = B[f], [first, many] = tileOf(kind, f >> 1, y, solid(x, y + 1, z)), h = dice(x, y, z, f);
+      const l = solid(ux - p[0], uy - p[1], uz - p[2]), r = solid(ux + p[0], uy + p[1], uz + p[2]), d = solid(ux - q[0], uy - q[1], uz - q[2]), u = solid(ux + q[0], uy + q[1], uz + q[2]); let word = first + h % many;
+      if (!l && !solid(x - p[0], y - p[1], z - p[2])) word |= 256; if (!r && !solid(x + p[0], y + p[1], z + p[2])) word |= 512; if (!d && !solid(x - q[0], y - q[1], z - q[2])) word |= 1024; if (!u && !solid(x + q[0], y + q[1], z + q[2])) word |= 2048;
+      const corner = (s, t, i, j) => s && t ? 0 : 3 - s - t - solid(ux + p[0] * i + q[0] * j, uy + p[1] * i + q[1] * j, uz + p[2] * i + q[2] * j); word |= corner(l, d, -1, -1) << 12 | corner(r, d, 1, -1) << 14 | corner(l, u, -1, 1) << 16 | corner(r, u, 1, 1) << 18;
+      if (n + 3 > out.length) { const big = new Uint32Array(out.length * 2); big.set(out); out = big; } out[n++] = (x | y << 9 | z << 16 | f << 25) >>> 0; out[n++] = (word | (h >>> 8 & 255) << 20) >>> 0; out[n++] = kind; if (y < lo) lo = y; if (y + 1 > hi) hi = y + 1;
+    }
+  }
+  return { data: out.subarray(0, n), count: n / 3, box: [x0, Math.min(lo, hi), z0, x1, hi, z1] };
+}
+
+export const faceWGSL = `fn facePos(vi:u32,a:u32,uv:ptr<function,vec2f>,n:ptr<function,vec3f>)->vec3f{ // угол грани в блоках
+  let k=vi%6u; let c=vec2f(f32(k==1u||k==4u||k==5u),f32(k==2u||k==3u||k==5u)); let f=(a>>25u)&7u; let ax=f>>1u; var p=vec3f(f32(a&511u),f32((a>>9u)&127u),f32((a>>16u)&511u)); *uv=c;
+  var m=vec3f(0.0); m[ax]=select(1.0,-1.0,(f&1u)==1u); *n=m; if((f&1u)==0u){ p[ax]+=1.0; } if(ax==0u){ p+=vec3f(0.0,c.y,c.x); } else if(ax==1u){ p+=vec3f(c.x,0.0,c.y); } else { p+=vec3f(c.x,c.y,0.0); } return p;
+}
+`;
+
+// Земля на видеокарте: куски со своими буферами. ask(кусок) говорит, виден ли он
+export function createFaces(dev, buffer) {
+  let chunks = [], land = null; const U = GPUBufferUsage, me = { get count() { return chunks.reduce((a, c) => a + c.count, 0); } };
+  const span = k => [k * CHUNK, Math.min((k + 1) * CHUNK, 1e9)], build = c => { const f = facesOf(land, c.area); c.count = f.count; c.box = f.box; if (!c.buf || c.buf.size < f.data.byteLength) { if (c.buf) c.buf.destroy(); c.buf = buffer(Math.max(48, Math.ceil(f.data.byteLength * (land.big ? 1.15 : 1))), U.VERTEX | U.COPY_DST); } if (f.count) dev.queue.writeBuffer(c.buf, 0, f.data); };
+  me.set = l => { for (const c of chunks) c.buf.destroy(); land = l; chunks = []; const [W, , D] = l.size; for (let z = 0; z < D; z += CHUNK) for (let x = 0; x < W; x += CHUNK) { const c = { area: [x, Math.min(W, x + CHUNK), z, Math.min(D, z + CHUNK)], buf: null, count: 0 }; build(c); chunks.push(c); } };
+  me.touch = (x, z) => { for (const c of chunks) if (x >= c.area[0] - 1 && x <= c.area[1] && z >= c.area[2] - 1 && z <= c.area[3]) c.stale = true; }; me.refresh = () => { for (const c of chunks) if (c.stale) { c.stale = false; build(c); } }; // после раскопок
+  me.draw = (r, ask) => { for (const c of chunks) if (c.count && (!ask || ask(c.box))) { r.setVertexBuffer(0, c.buf); r.draw(6, c.count); } };
+  return me;
+}
+// Виден ли ящик из блоков через матрицу вида (матрица в клетках окна, org начало окна в блоках)
+export function seer(M, S, org) {
+  return ([x0, y0, z0, x1, y1, z1]) => { let out = 63; for (let i = 0; i < 8 && out; i++) { const x = ((i & 1 ? x1 : x0) - org[0]) * S, y = ((i & 2 ? y1 : y0) - org[1]) * S, z = ((i & 4 ? z1 : z0) - org[2]) * S, X = M[0] * x + M[4] * y + M[8] * z + M[12], Y = M[1] * x + M[5] * y + M[9] * z + M[13], Z = M[2] * x + M[6] * y + M[10] * z + M[14], w = M[3] * x + M[7] * y + M[11] * z + M[15]; out &= (X < -w ? 1 : 0) | (X > w ? 2 : 0) | (Y < -w ? 4 : 0) | (Y > w ? 8 : 0) | (Z < 0 ? 16 : 0) | (Z > w ? 32 : 0); } return !out; };
+}

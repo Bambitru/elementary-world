@@ -69,7 +69,7 @@ export function createMatter(gpu, cfg) {
   const me = {
     buf, lightView, add, fill, budget: LIMIT, react: null, pick: null, touch: { burn: 0, grain: 0, wet: 0 }, zones: [], boom: null, time: { sim: 0, draw: 0 }, frame: 0, applied: 0, clock: 0, // applied: силы до этого шага процессор уже учёл
     alive: () => Math.max(0, seen.n - seen.free), pending: () => reqN + backlog.length,
-    setGround: map => write(buf.stat, groundNodes(cfg, map)),
+    setGround: land => write(buf.stat, groundNodes(cfg, land.map, land.at)),
     watch(boxes) { spots.fill(0); boxes.slice(0, 4).forEach((b, i) => { spots.set([b[0] * S, b[1] * S, b[2] * S, 1, b[3] * S, b[4] * S, b[5] * S, 0], i * 8); }); me.zones = []; }, // места в блоках, где считать вещества
     blast(e) { me.boom = e; }
   }; const spots = new Float32Array(32), ZERO = [0, 0, 0, 0];

@@ -4,6 +4,7 @@ import { emptySave, finish, isOpen, openTools, points, spentAll } from '../score
 import { M } from '../materials.js';
 import { jitter } from '../math.js';
 import { createMech } from './mech.js';
+import { landOf } from '../engine/land.js';
 
 const WIN_STEPS = 14, STUCK = 1.6; // сколько шагов шар должен лежать на площадке; через сколько секунд в ловушке подсказать
 
@@ -20,8 +21,8 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   }
   g.load = id => { const s = stageById(id); g.enter(s === SANDBOX && !openTools(g.save).length ? STAGES[0] : isOpen(g.save, s.id) ? s : STAGES[0]); };
   g.enter = s => {
-    g.stage = s; g.free = g.stage === SANDBOX; g.tools = g.free ? openTools(g.save) : g.stage.tools; g.map = groundOf(g.stage);
-    matter.setGround(g.map); draw.setGround(g.map, g.stage); camera.set(g.stage.cam); begin(); g.menu(); screen.hint((g.free ? '' : `Этап ${g.stage.n}. ${g.stage.name}. `) + g.stage.hint, 9000);
+    g.stage = s; g.free = g.stage === SANDBOX; g.tools = g.free ? openTools(g.save) : g.stage.tools; g.map = groundOf(g.stage); g.land = landOf(g.map, [cfg.BX, cfg.BY, cfg.BZ]);
+    matter.setGround(g.land); draw.setGround(g.land, g.stage); camera.set(g.stage.cam); begin(); g.menu(); screen.hint((g.free ? '' : `Этап ${g.stage.n}. ${g.stage.name}. `) + g.stage.hint, 9000);
   };
   g.menu = () => screen.stages(g.save, g.stage, id => { screen.panel(false); g.load(id); });
   g.restart = () => { begin(); screen.hint(g.stage.hint, 6000); };
