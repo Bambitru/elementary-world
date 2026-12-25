@@ -8,8 +8,9 @@ import { createBodies } from '../../src/engine/bodies.js';
 import { KINDS } from '../../src/objects.js';
 import { STAGES, T, groundOf } from '../../src/stages.js';
 import { M } from '../../src/materials.js';
+import { landOf } from '../../src/engine/land.js';
 
-const map = groundOf(STAGES[0]), count = o => o.vox.reduce((a, v) => a + v, 0), at = o => o.rb.translation();
+const map = landOf(groundOf(STAGES[0]), [16, 11, 16]), count = o => o.vox.reduce((a, v) => a + v, 0), at = o => o.rb.translation();
 before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; });
 function world(S = 3, ground = map) {
   const crumbs = [], heard = [], bus = createBus(), cfg = makeConfig(S); bus.on('*', e => heard.push(e));
@@ -49,7 +50,7 @@ test('куда бы ни щёлкнули по костяшке, она пада
 test('пропуск в ряду останавливает падение', () => { const { b } = world(), row = []; for (let i = 0; i < 9; i++) if (i !== 4 && i !== 5) row.push(b.make('domino', 3 + i * .7, 4.5, 12)); run(b, 20); const p = at(row[0]); b.strike({ x: p.x - .17, y: p.y + .3, z: p.z }, .62, .6); run(b, 360); assert.ok(row.slice(0, 4).every(o => Math.abs(o.rb.rotation().z) > .3), 'первые не упали'); assert.ok(row.slice(4).every(o => Math.abs(o.rb.rotation().z) < .1), 'перепрыгнуло через пропуск'); });
 
 test('ящик от короткого огня сгорает весь, и соседний ящик тоже, а далёкий цел', () => {
-  for (const S of [3, 4]) { const { b, crumbs } = world(S), a = b.make('crate', 6, 4.5, 12, { pinned: true }), c = b.make('crate', 6, 5.5, 12, { pinned: true }), far = b.make('crate', 9, 4.5, 12); let n = 0; for (; n < 900 && b.list.filter(o => o && o.kind === 'crate').length > 1; n++) { if (n < 15) b.heat(a, { x: 6.3, y: 4.8, z: 12.5 }, 1 / 60, 'fire'); b.step(1 / 60); } assert.ok(n > 90 && n < 800, `S ${S}: сгорели за ${n} шагов`); assert.equal(count(far), (2 * S) ** 3); assert.ok(crumbs.every(q => q[3] === M.smoke || q[3] === M.chips)); assert.ok(b.list[c.slot] !== c); }
+  for (const S of [3, 4]) { const { b, crumbs } = world(S), a = b.make('crate', 6, 4.5, 12, { pinned: true }), c = b.make('crate', 6, 5.5, 12, { pinned: true }), far = b.make('crate', 12, 4.5, 12); let n = 0; for (; n < 900 && b.list.filter(o => o && o.kind === 'crate').length > 1; n++) { if (n < 15) b.heat(a, { x: 6.3, y: 4.8, z: 12.5 }, 1 / 60, 'fire'); b.step(1 / 60); } assert.ok(n > 90 && n < 800, `S ${S}: сгорели за ${n} шагов`); assert.equal(count(far), (2 * S) ** 3); assert.ok(crumbs.every(q => q[3] === M.smoke || q[3] === M.chips)); assert.ok(b.list[c.slot] !== c); }
 });
 test('бочка от огня взрывается не сразу, крошит камни рядом и толкает остальное', () => {
   const { b, heard, crumbs } = world(), k = b.make('barrel', 6, 4.5, 12), near = b.make('stone', 7.1, 4.5, 12), far = b.make('stone', 12, 4.5, 12), iron = b.make('iron', 4.9, 4.5, 12); let n = 0;
@@ -67,6 +68,6 @@ test('снимок помнит ворота и приколотый лёд', ()
   run(b, 40); assert.ok(Math.abs(at(b.list[s[0]]).y - 4.5) < 1e-4, 'ворота не вернулись'); assert.ok(b.list[s[1]].pinned && Math.abs(at(b.list[s[1]]).y - 6.5) < 1e-4, 'лёд не вернулся');
 });
 test('луч проходит сквозь стекло, а шар нет', () => {
-  const g = groundOf({ ground(k) { k.base(T.GRASS, T.DIRT); k.set(6, 6, 4, 6, 6, 9, T.GLASS); } }), { b } = world(3, g), r = b.ray([4.2, 5, 7], [1, 0, 0], b.ball); assert.ok(!r || r.t > 5, 'луч упёрся в стекло'); b.ball.rb.setLinvel({ x: 9, y: 0, z: 0 }, true); run(b, 60); assert.ok(at(b.ball).x < 5.4, 'шар прошёл сквозь стекло');
+  const g = landOf(groundOf({ ground(k) { k.base(T.GRASS, T.DIRT); k.set(6, 6, 4, 6, 6, 9, T.GLASS); } }), [16, 11, 16]), { b } = world(3, g), r = b.ray([4.2, 5, 7], [1, 0, 0], b.ball); assert.ok(!r || r.t > 5, 'луч упёрся в стекло'); b.ball.rb.setLinvel({ x: 9, y: 0, z: 0 }, true); run(b, 60); assert.ok(at(b.ball).x < 5.4, 'шар прошёл сквозь стекло');
 });
 test('у каждого предмета есть имя, раскраска и крошка', () => { for (const [k, K] of Object.entries(KINDS)) { assert.ok(K.name, k); const c = K.paint(1, 1, 1, 6, .5, false); assert.ok(c.length === 3 && c.every(v => v >= 0 && v <= 300), k + c); assert.ok(K.crumb !== undefined, k); } });

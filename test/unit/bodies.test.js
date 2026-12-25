@@ -6,8 +6,9 @@ import { createBus } from '../../src/bus.js';
 import { createBodies } from '../../src/engine/bodies.js';
 import { STAGES, groundOf } from '../../src/stages.js';
 import { M } from '../../src/materials.js';
+import { landOf } from '../../src/engine/land.js';
 
-const cfg = makeConfig(3), map = groundOf(STAGES[0]), count = o => o.vox.reduce((a, v) => a + v, 0);
+const cfg = makeConfig(3), map = landOf(groundOf(STAGES[0]), [16, 11, 16]), count = o => o.vox.reduce((a, v) => a + v, 0);
 before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; });
 function world() {
   const crumbs = [], heard = [], bus = createBus(); bus.on('*', e => heard.push(e));
@@ -78,7 +79,7 @@ test('число кубиков для рисования не больше ме
 
 test('шар катают через край ямы во все стороны, и физика не падает', () => { // Rapier 0.21 падал на паре «шар и земля из вокселей»
   for (const st of STAGES) for (let k = 0; k < 6; k++) {
-    const b = createBodies({ RAPIER, cfg, bus: createBus(), spit() { } }); b.reset(groundOf(st)); b.make('ball', ...st.ball); for (const o of st.bodies) b.make(...o);
+    const b = createBodies({ RAPIER, cfg, bus: createBus(), spit() { } }); b.reset(landOf(groundOf(st), [16, 11, 16])); b.make('ball', ...st.ball); for (const o of st.bodies) b.make(...o);
     for (let i = 0; i < 240; i++) { if (i % 60 === 10) { const a = k + i, v = 4 + k; b.ball.rb.setLinvel({ x: Math.cos(a) * v, y: k, z: Math.sin(a) * v * .4 }, true); } b.step(1 / 60); }
   }
 });

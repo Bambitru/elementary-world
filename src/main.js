@@ -28,7 +28,7 @@ async function start() {
   gpu.progress = screen.loading; let matter, draw; const smooth = query.has('smooth') ? query.get('smooth') === '1' : undefined, rich = query.has('rich') ? query.get('rich') !== '0' : hw.rich !== false;
   try { matter = await gpu.attempt(() => createMatter(gpu, cfg)); draw = await createDraw(gpu, cfg, matter, canvas, { offscreen: !LIVE, smooth, rich, bus }); }
   catch (e) { return screen.fail('Видеокарта не приняла программу игры. Обновите браузер, а если не поможет, пришлите мне этот текст: ' + e.message.slice(0, 300)); }
-  const bodies = createBodies({ RAPIER, cfg, spit: matter.add, bus }), input = createInput(canvas, camera);
+  const bodies = createBodies({ RAPIER, cfg, spit: matter.add, bus }); bodies.origin = matter.origin; const input = createInput(canvas, camera);
   const game = createGame({ cfg, matter, bodies, draw, camera, screen, bus, save: LIVE ? readSave(store.get(SAVE)) : undefined, onSave: s => { if (LIVE) store.set(SAVE, JSON.stringify(s)); } });
   const tools = createTools({ cfg, matter, bodies, camera, input, game, screen, bus }), pace = createPace(), rewind = createRewind({ matter, bodies, snap: cfg.snap, meta: { get: game.meta, set: game.setMeta } });
   matter.budget = Math.max(FLOOR, Math.min(LIMIT, +query.get('budget') || hw.budget || LIMIT));
@@ -56,10 +56,14 @@ async function start() {
   bus.on('blast', matter.blast); const marks = now => { const out = rewind.active ? [] : tools.marks(now); game.mech.marks((x, y, z, k, c) => out.push([x, y, z, k, c])); return out; };
   function frame(now, seconds, opt) {
     draw.resize(); camera.update(draw.aspect, LIVE ? seconds : undefined); bodies.flush((slot, data) => matter.write(matter.buf.vox, data, slot * cfg.VSLOT * 8));
-    draw.frame({ uniform: camera.uniform(S, { theme: game.stage.theme, time: matter.clock, mix, heat: view.heat }), cam: camera, time: now / 1000, seconds, mix, heat: view.heat, back: rewind.active, bodies: bodies.pack(mix), eye: camera.eye, dir: input.over ? camera.ray(input.x, input.y) : [0, 1, 0], blend: 1 - Math.exp(-seconds / .09), marks: marks(now) }, opt);
+    draw.frame({ org: matter.origin, uniform: camera.uniform(S, { theme: game.stage.theme, time: matter.clock, mix, heat: view.heat, org: matter.origin }), cam: camera, time: now / 1000, seconds, mix, heat: view.heat, back: rewind.active, bodies: bodies.pack(mix), eye: camera.eye, dir: input.over ? camera.ray(input.x, input.y) : [0, 1, 0], blend: 1 - Math.exp(-seconds / .09), marks: marks(now) }, opt);
   }
   function goBack(seconds) { const p = rewind.back(seconds); if (!p) return false; tools.reset(); input.release(); mix = p.mix; screen.rewind(p.left); return true; }
   function stopBack() { if (rewind.active) { rewind.release(); tools.reset(); mix = 1; } screen.rewind(null); }
+
+  // ---------- полёт над страной ----------
+  const held = new Set(), KEY = { KeyW: [0, 1, 0], ArrowUp: [0, 1, 0], KeyS: [0, -1, 0], ArrowDown: [0, -1, 0], KeyA: [-1, 0, 0], ArrowLeft: [-1, 0, 0], KeyD: [1, 0, 0], ArrowRight: [1, 0, 0], KeyE: [0, 0, 1], PageUp: [0, 0, 1], KeyQ: [0, 0, -1], PageDown: [0, 0, -1] };
+  function fly(seconds) { if (!held.size || !game.travel.on) return; const v = [0, 0, 0]; for (const k of held) KEY[k].forEach((a, i) => { v[i] += a; }); const fast = held.fast ? 2.4 : 1; if (camera.fly(...v.map(a => Math.sign(a)), seconds * fast)) game.travel.free(); }
 
   let last = 0, acc = 0, fpsAt = 0, frames = 0, begun = 0, drawn = false;
   function loop(now) {
@@ -68,7 +72,7 @@ async function start() {
     try {
       if (holdBack && !screen.isWon() && goBack(seconds)) acc = 0; else {
         if (rewind.active) stopBack(); if (view.pause) { acc = 0; input.used(); } else { acc += seconds; let n = 0; while (acc >= DT - .0008 && n < 2) { step(now, view.slow ? .2 : 1); acc -= DT; n++; } if (n === 2) acc = Math.min(acc, DT); }
-        mix = view.pause ? 1 : Math.min(1, Math.max(0, acc / DT));
+        mix = view.pause ? 1 : Math.min(1, Math.max(0, acc / DT)); fly(seconds);
       }
       frame(now, seconds); if (!drawn) { drawn = true; gpu.dev.queue.onSubmittedWorkDone().then(screen.ready); } // заставка уходит, когда остров уже виден
     } catch (e) { return rescue(String(e && e.message || e), false); }
@@ -92,12 +96,13 @@ async function start() {
   const back = screen.el('back'), hold = on => { holdBack = on; }; back.addEventListener('pointerdown', e => { back.setPointerCapture(e.pointerId); hold(true); }); for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) back.addEventListener(e, () => hold(false));
   back.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); hold(true); } }); back.addEventListener('keyup', () => hold(false)); back.addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('keydown', e => {
+    held.fast = e.shiftKey; if (KEY[e.code] && game.travel.on && !e.ctrlKey && !e.metaKey && !e.altKey) { held.add(e.code); e.preventDefault(); return; }
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const d = /^(?:Digit|Numpad)([1-9])$/.exec(e.code); if (d && game.tools[d[1] - 1]) return tools.choose(game.tools[d[1] - 1]);
     if (e.code === 'KeyZ') hold(true); if (screen.isWon()) return; // пока открыт итог, буквы не трогают этап
     if (e.code === 'KeyR') game.restart(); if (e.code === 'KeyB') game.returnBall(); if (e.code === 'KeyF') toggle('slow'); if (e.code === 'KeyT') toggle('heat'); if (e.code === 'KeyG' && !screen.el('rich').disabled) beauty(); if (e.code === 'Space' && e.target === document.body) { e.preventDefault(); toggle('pause'); } if (e.code === 'Escape') screen.panel(false);
   });
   addEventListener('click', e => { if (e.detail) document.activeElement?.blur(); }); // после щелчка мышью пробел снова ставит паузу, а не жмёт ту же кнопку
-  addEventListener('keyup', e => { if (e.code === 'KeyZ') hold(false); }); addEventListener('blur', () => { hold(false); input.release(); });
+  addEventListener('keyup', e => { held.fast = e.shiftKey; held.delete(e.code); if (e.code === 'KeyZ') hold(false); }); addEventListener('blur', () => { held.clear(); hold(false); input.release(); });
 
   game.load(query.get('stage') || hw.stage || game.first()); if (hw.stage) remember({ stage: undefined }); camera.update(1.6, LIVE ? 0 : undefined); screen.pressed('rich', draw.rich); if (draw.refused) refused(); if (hw.sorry) { remember({ sorry: undefined }); screen.hint('Видеокарта не выдержала красивую графику, пока рисую просто. Включить её снова можно в меню «Ещё»', 12000); } if (!LIVE) screen.ready();
   if (TEST) expose({ cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, bus, step, frame, goBack, stopBack, view, setMix: v => { mix = v; } }); if (LIVE) requestAnimationFrame(loop);

@@ -56,5 +56,7 @@ fn posAt(uv:vec2f,z:f32)->vec3f{ return V.eye.xyz+rayAt(uv)*z; }
     let edge=pow(1.0-max(dot(nB,v),0.0),2.5); c+=(amb+V.sunC.rgb*sh*0.35)*mix(vec3f(0.35,0.62,0.72),vec3f(0.90,0.62,0.22),oil)*edge*(0.03+0.24*lone); // светлый ободок шарика
     let foam=clamp(nb.w*1.25,0.0,0.88); c=mix(c,vec3f(0.86,0.95,1.0)*(amb*0.75+V.sunC.rgb*sh*0.30*(0.55+0.45*max(dot(nB,V.sun.xyz),0.0))),foam); col=c;
   }
+  if(V.far.x>0.0){ let zb=textureLoad(lin,p,0).r; let zf=select(zb,z,z>0.0); if(zf<V.lens.y*0.97){ // даль тает в воздухе
+    let ray=rayAt(uv); let l=length(ray); let D=zf*l/S/V.far.x; let d=ray/l; let s=max(dot(d,V.sun.xyz),0.0); col=mix(col,mix(V.hor.rgb,V.zen.rgb,0.14)*0.92+V.sunC.rgb*pow(s,6.0)*0.10,(1.0-exp(-D*D*1.15))*V.far.y); } }
   let H=textureSampleLevel(haze,smp,uv,0.0); return vec4f(col*(1.0-H.a)+H.rgb,1.0);
 }`;

@@ -10,11 +10,11 @@ export const AO = c => base(c) + full + `
 fn zAt(p:vec2i)->f32{ return textureLoad(lin,clamp(p,vec2i(0),vec2i(V.size.xy)-1),0).r; }
 fn posAt(p:vec2i,z:f32)->vec3f{ return rayAt((vec2f(p)+0.5)*V.size.zw)*z; }
 @fragment fn fs(i:VO)->@location(0) vec4f{
-  let p=vec2i(i.p.xy)*2; let z=zAt(p); if(z>V.lens.y*0.6){ return vec4f(1.0); } let P=posAt(p,z); let l=zAt(p-vec2i(1,0)); let r=zAt(p+vec2i(1,0)); let u=zAt(p-vec2i(0,1)); let d=zAt(p+vec2i(0,1));
+  let p=vec2i(i.p.xy)*2; let z=zAt(p); if(z>min(V.lens.y*0.6,95.0*S)){ return vec4f(1.0); } let P=posAt(p,z); let l=zAt(p-vec2i(1,0)); let r=zAt(p+vec2i(1,0)); let u=zAt(p-vec2i(0,1)); let d=zAt(p+vec2i(0,1));
   var X=posAt(p+vec2i(1,0),r)-P; if(abs(l-z)<abs(r-z)){ X=P-posAt(p-vec2i(1,0),l); } var Y=posAt(p+vec2i(0,1),d)-P; if(abs(u-z)<abs(d-z)){ Y=P-posAt(p-vec2i(0,1),u); } var N=normalize(cross(X,Y)); if(dot(N,P)>0.0){ N=-N; }
   let R=0.62*S; let px=clamp(R*V.lens.z/z,5.0,90.0); let turn=dots(i.p.xy)*6.2831853; var s=0.0; let n=10;
   for(var k=0;k<n;k++){ let f=(f32(k)+0.5)/f32(n); let a=turn+f32(k)*2.399963; let q=p+vec2i(vec2f(cos(a),sin(a))*px*f); let v=posAt(q,zAt(q))-P; let vv=dot(v,v); s+=max(dot(v,N)-0.035-0.0035*z,0.0)/(vv+0.10)*max(1.0-vv/(R*R),0.0)*step(vv,R*R); }
-  return vec4f(clamp(1.0-s*S*0.40/f32(n)*1.9,0.0,1.0));
+  return vec4f(clamp(1.0-s*S*0.40/f32(n)*1.9*(1.0-smoothstep(55.0,95.0,z/S)),0.0,1.0));
 }`;
 export const AOBLUR = c => base(c) + full + `
 @fragment fn fs(i:VO)->@location(0) vec4f{

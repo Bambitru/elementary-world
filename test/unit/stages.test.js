@@ -42,4 +42,4 @@ test('каждый способ каждого этапа проходит ро�
 test('с дорожки и площадки нельзя скатиться с острова', () => {
   for (const s of STAGES) { const g = groundOf(s), y = s.top ?? 4, seen = new Set(), q = [[11, 8]]; while (q.length) { const [x, z] = q.pop(), k = x + ',' + z; if (seen.has(k) || at(g, x, y, z)) continue; seen.add(k); assert.ok([1, 2, 3, 4, 5].some(d => at(g, x, y - d, z)), `${s.name}: обрыв у ${k}`); q.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]); } assert.ok(seen.size > 5 && seen.size < 60, `${s.name}: дорожка из ${seen.size} клеток`); }
 });
-test('в песочнице нет ни площадки, ни цен', () => { assert.equal(SANDBOX.pad, null); assert.deepEqual(SANDBOX.price, {}); assert.ok(SANDBOX.bodies.length > 5); });
+test('в песочнице нет ни площадки, ни цен', () => { assert.equal(SANDBOX.pad, null); assert.deepEqual(SANDBOX.price, {}); assert.equal(SANDBOX.world, 'russia'); });

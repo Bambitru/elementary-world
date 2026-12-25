@@ -2,15 +2,18 @@
 import { createSimple } from './simple.js';
 import { createRich } from './rich/index.js';
 import { createEffects } from './rich/effects.js';
+import { createFaces } from './faces.js';
+import { lightOf } from './rich/lights.js';
 
 const BEST = { rich: 1, simple: 1, richWeak: .75, simpleWeak: .8 }, MOST = { rich: 3.4e6, simple: 8e6, richWeak: 1.3e6, simpleWeak: 2.2e6 }; // чёткость для начала и предел точек на экране
 export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, smooth = !gpu.weak, rich = true, bus } = {}) {
-  const { dev } = gpu, fmt = navigator.gpu.getPreferredCanvasFormat(), ctx = canvas.getContext('webgpu'), made = {}, effects = createEffects(bus); ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque' });
+  const { dev } = gpu, fmt = navigator.gpu.getPreferredCanvasFormat(), ctx = canvas.getContext('webgpu'), made = {}, effects = createEffects(bus), faces = createFaces(dev, gpu.buffer); ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque' });
   let map = null, stage = null, off = null, w = 0, h = 0, sharp = 1, tuned = 0; const mode = () => (me.rich ? 'rich' : 'simple') + (gpu.weak ? 'Weak' : ''), best = () => BEST[mode()];
   const me = { rich: false, refused: '', get aspect() { return w / h || 1; }, get size() { return [w, h]; }, get sharp() { return sharp; } };
   const hiring = {}; // художник собирается один раз, даже если на кнопку нажали дважды
-  const hire = name => hiring[name] ||= gpu.attempt(() => (name === 'rich' ? createRich : createSimple)(gpu, cfg, matter, { fmt, smooth, effects })).then(p => { if (map) p.setGround(map, stage); if (w) p.resize(w, h); made[name] = p; });
-  me.setGround = (m, s) => { map = m; stage = s; effects.clear(); for (const p of Object.values(made)) p.setGround(map, stage); };
+  const hire = name => hiring[name] ||= gpu.attempt(() => (name === 'rich' ? createRich : createSimple)(gpu, cfg, matter, { fmt, smooth, effects, faces })).then(p => { if (map) p.setGround(map, stage); if (w) p.resize(w, h); made[name] = p; });
+  me.setGround = (m, s) => { map = m; stage = s; effects.clear(); faces.set(m, lightOf(s).sun); for (const p of Object.values(made)) p.setGround(map, stage); };
+  me.dug = list => { for (const [x, , z] of list) faces.touch(x, z); faces.refresh(); for (const p of Object.values(made)) if (p.dug) p.dug(list); }; // блоки земли изменились
   me.choose = async on => { if (on) try { await hire('rich'); } catch (e) { me.refused = e.message; gpu.error = ''; return; } me.rich = on; sharp = best(); }; // не подошла видеокарте: остаёмся с простой
   me.resize = () => {
     const k = Math.min(Math.max(.5, Math.min(devicePixelRatio || 1, 1.5) * (offscreen ? 1 : sharp)), Math.sqrt(MOST[mode()] / Math.max(1, canvas.clientWidth * canvas.clientHeight))), a = Math.max(2, Math.round(canvas.clientWidth * k)), c = Math.max(2, Math.round(canvas.clientHeight * k)); if (a === w && c === h) return; w = a; h = c; canvas.width = w; canvas.height = h; if (off) off.destroy();

@@ -12,7 +12,7 @@ export const QCOUNT = c => common(c) + qOf + `
 @group(0) @binding(1) var<storage,read_write> blk:array<atomic<u32>>;
 @group(0) @binding(2) var<storage,read> cnt:array<u32>;
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){
-  if(g.x>=cnt[0]){return;} let P=pos[g.x]; if(u32(P.w+0.5)>=DEAD){return;} atomicAdd(&blk[qOf(P.xyz)],1u);
+  if(g.x>=cnt[0]){return;} let P=pos[g.x]; if(u32(P.w+0.5)>=DEAD||!inside(P.xyz,0.0)){return;} atomicAdd(&blk[qOf(P.xyz)],1u);
 }`;
 
 export const QSUM = c => common(c) + `
@@ -29,7 +29,7 @@ export const QPUT = c => common(c) + qOf + `
 @group(0) @binding(2) var<storage,read> cnt:array<u32>;
 @group(0) @binding(3) var<storage,read_write> idx:array<u32>;
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){
-  if(g.x>=cnt[0]){return;} let P=pos[g.x]; if(u32(P.w+0.5)>=DEAD){return;} let b=qOf(P.xyz);
+  if(g.x>=cnt[0]){return;} let P=pos[g.x]; if(u32(P.w+0.5)>=DEAD||!inside(P.xyz,0.0)){return;} let b=qOf(P.xyz);
   let k=atomicSub(&blk[b],1u)-1u; idx[atomicLoad(&blk[QS+b])+k]=g.x;
 }`;
 

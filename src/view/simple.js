@@ -2,13 +2,14 @@
 import * as W from './wgsl.js';
 import { glassOf } from '../engine/ground.js';
 import { PANE_BUF, paneMesh } from './glass.js';
-import { FACE_BUF, createFaces, seer } from './faces.js';
+import { FACE_BUF, seer } from './faces.js';
+import { T } from '../stages/blocks.js';
 
 export const MARKS = 160; // стрелка, курсор и провод механизма
 const CUBE = [0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7, 8, 9, 10, 10, 9, 11], DISC = [0, 4, 8, 0, 2, 4, 4, 6, 8, 8, 10, 0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 0]; // три видимые грани и круглая капля
 export const INDEX = new Uint16Array([...CUBE, ...DISC]);
 
-export function createSimple(gpu, cfg, matter, { fmt, smooth }) {
+export function createSimple(gpu, cfg, matter, { fmt, smooth, faces }) {
   const { dev } = gpu, { S, VSLOT } = cfg, B = gpu.buffer, U = GPUBufferUsage, DF = 'depth24plus', MS = smooth ? 4 : 1;
   const cam = B(288, U.UNIFORM | U.COPY_DST), marks = B(MARKS * 32, U.STORAGE | U.COPY_DST), idx = B(96, U.INDEX | U.COPY_DST), samp = dev.createSampler({ magFilter: 'linear', minFilter: 'linear' }); dev.queue.writeBuffer(idx, 0, INDEX);
   const over = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } };
@@ -25,8 +26,8 @@ export function createSimple(gpu, cfg, matter, { fmt, smooth }) {
     dropZ: pipe(W.DROP, 'капли: глубина', cubes, { fs: 'fz', mask: 0 }), drop: pipe(W.DROP, 'капли', [...cubes, ...lit], { write: false, test: 'equal', blend: over }),
     glass: pipe(W.GLASS, 'стекло', [[0, cam]], { buffers: PANE_BUF, write: false, blend: over }), mark: pipe(W.GIZ, 'значки', [[0, cam], [1, marks]], { write: false, blend: over })
   };
-  const faces = createFaces(dev, B); let color = null, depth = null, bars = null, barN = 0, panes = null, paneN = 0; const me = {};
-  me.setGround = land => { faces.set(land); const q = new Float32Array(glassOf(land.map, land.size).bars.flat()); if (bars) bars.destroy(); bars = B(Math.max(48, q.byteLength), U.VERTEX | U.COPY_DST); if (q.length) dev.queue.writeBuffer(bars, 0, q); barN = q.length / 6; const g = paneMesh(land.map, land.size); if (panes) panes.destroy(); panes = B(Math.max(16, g.data.byteLength), U.VERTEX | U.COPY_DST); if (g.count) dev.queue.writeBuffer(panes, 0, g.data); paneN = g.count; };
+  let color = null, depth = null, bars = null, barN = 0, panes = null, paneN = 0; const me = {};
+  me.setGround = land => { const has = land.map.includes(T.GLASS), q = new Float32Array(has ? glassOf(land.map, land.size).bars.flat() : []); if (bars) bars.destroy(); bars = B(Math.max(48, q.byteLength), U.VERTEX | U.COPY_DST); if (q.length) dev.queue.writeBuffer(bars, 0, q); barN = q.length / 6; const g = has ? paneMesh(land.map, land.size) : { data: new Float32Array(4), count: 0 }; if (panes) panes.destroy(); panes = B(Math.max(16, g.data.byteLength), U.VERTEX | U.COPY_DST); if (g.count) dev.queue.writeBuffer(panes, 0, g.data); paneN = g.count; };
   me.resize = (w, h) => {
     for (const t of [color, depth]) if (t) t.destroy(); const usage = GPUTextureUsage.RENDER_ATTACHMENT;
     color = MS > 1 ? dev.createTexture({ size: [w, h], sampleCount: MS, format: fmt, usage }) : null; depth = dev.createTexture({ size: [w, h], sampleCount: MS, format: DF, usage });

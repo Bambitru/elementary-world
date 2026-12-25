@@ -5,7 +5,7 @@ import { createRewind } from '../../src/engine/rewind.js';
 // Мир из одного числа: по нему видно, какой момент восстановлен. Видеокарта заменена записью номеров мест
 function toy(count = 5) {
   const w = { t: 0, score: 0, fits: true, shown: null };
-  const matter = { snaps: new Map(), canSnap: () => w.fits, snap(slot) { this.snaps.set(slot, w.t); }, restore(a, b) { w.shown = [this.snaps.get(a), this.snaps.get(b)]; } };
+  const matter = { origin: [0, 0, 0], snaps: new Map(), canSnap: () => w.fits, snap(slot) { this.snaps.set(slot, w.t); }, restore(a, b) { w.shown = [this.snaps.get(a), this.snaps.get(b)]; } };
   const bodies = { save: () => ({ t: w.t }), load(s, next) { w.t = s.t; w.next = next ? next.t : null; } }, meta = { get: () => ({ score: w.score }), set: m => { w.score = m.score; } };
   const r = createRewind({ matter, bodies, meta, snap: { every: 10, count } }); const live = n => { for (let i = 0; i < n; i++) { w.t++; w.score = -w.t; r.tick(); } };
   return { w, r, live };

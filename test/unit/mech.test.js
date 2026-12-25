@@ -6,12 +6,13 @@ import { makeConfig, MAXB } from '../../src/config.js';
 import { createBus } from '../../src/bus.js';
 import { createBodies } from '../../src/engine/bodies.js';
 import { createMech } from '../../src/play/mech.js';
+import { landOf } from '../../src/engine/land.js';
 import { STAGES, groundOf } from '../../src/stages.js';
 
 before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; });
 const GATE = { kind: 'gate', at: [[8.5, 4.5, 7.5], [8.5, 5.5, 7.5]], by: [0, -2.06, 0], sec: .8 };
 function world(mech, ball = [4.2, 4.76, 8]) {
-  const cfg = makeConfig(3), bus = createBus(), heard = [], matter = { zones: [], spots: null, n: 0, watch(b) { this.spots = b; }, add() { this.n++; } }; bus.on('*', e => heard.push(e.type)); const bodies = createBodies({ RAPIER, cfg, bus, spit() { } }); bodies.reset(groundOf(STAGES[0])); bodies.make('ball', ...ball);
+  const cfg = makeConfig(3), bus = createBus(), heard = [], matter = { zones: [], spots: null, n: 0, watch(b) { this.spots = b; }, add() { this.n++; } }; bus.on('*', e => heard.push(e.type)); const bodies = createBodies({ RAPIER, cfg, bus, spit() { } }); bodies.reset(landOf(groundOf(STAGES[0]), [16, 11, 16])); bodies.make('ball', ...ball);
   const m = createMech({ cfg, matter, bodies, bus }), stage = { ball, mech }; m.reset(stage); const run = n => { for (let i = 0; i < n; i++) { m.step(1 / 60); bodies.step(1 / 60); } }, y = k => bodies.list[m.parts.moves[k].slot].rb.translation().y; return { m, bodies, matter, heard, run, y, stage };
 }
 const steam = { press: { by: 'steam', zone: [5, 7, 2, 8, 8, 4], need: .5, latch: true, at: [6.5, 7.5, 3], face: 'down' }, moves: GATE, wire: [[6.5, 8, 3], [8.5, 8, 3], [8.5, 6, 6]] };

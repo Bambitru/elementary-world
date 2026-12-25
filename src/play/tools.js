@@ -36,7 +36,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
         const deep = ball.wet > 1.2, grain = game.poured.sand > game.poured.water || matter.touch.grain > 6, { max, up } = game.stage.kick, m = ball.rb.mass(), w = ball.rb.linvel();
         const v = max * (.3 + .7 * Math.min(1, kick.pull / PULL)) * (grain ? 1.15 : deep ? 1.1 : 1), lift = Math.max(up, grain ? (deep ? .75 : .38) : deep ? .5 : 0); // из песка и воды шар подпрыгивает
         ball.rb.setLinvel({ x: w.x * .3, y: Math.min(w.y, 0) * .3, z: w.z * .3 }, true); ball.rb.applyImpulse({ x: kick.dir[0] * v * m, y: lift * v * m, z: kick.dir[1] * v * m }, true);
-        game.kicks++; game.stuck = 0; bus.emit('kick', { ...b, power: v }); if (!game.free) screen.pop('-10%', camera.project(b));
+        game.kicks++; game.stuck = 0; bus.emit('kick', { ...b, power: v }); game.travel.kicked(); if (!game.free) screen.pop('-10%', camera.project(b));
       } else screen.hint('Потяните шар в сторону, куда он должен покатиться, и отпустите', 4000);
       kick = null;
     } else if (!input.down) kick = null;
@@ -50,7 +50,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     if (input.start) { const b = bodies.ball.rb.translation(), r = [b.x - o[0], b.y - o[1], b.z - o[2]], t = dot(r, d), miss = Math.hypot(r[0] - d[0] * t, r[1] - d[1] * t, r[2] - d[2] * t); kick = miss < (input.touch ? 1.15 : .85) && t < near + 1.6 ? { dir: [0, 0], pull: 0 } : null; }
     game.aiming = !!kick; if (kick) { aimKick(o, d, at); input.used(); return; }
 
-    const id = me.id, hp = hit ? at(ht) : null;
+    const id = me.id, hp = hit ? at(ht) : null; if (input.down && cursor && (POUR[id] || id === 'fire' || id === 'cold' || id === 'hammer' || id === 'hand' && !hold)) game.travel.act(cursor); // окно физики едет к месту работы
     if (id === 'hand') {
       if (input.start && body && !body.fixed) { if (!body.isBall) game.pay('hand', 1); bodies.free(body); hold = { o: body, h: body.K.stand ? .5 : 1.1, y: hp.y + 1, at: null, p: hp, since: now }; bodies.held = body; body.rb.setAngularDamping(6); }
       if (input.down && !hold && !body) { // рука гребёт вещество
@@ -74,7 +74,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     const P = game.stage.pour; if (input.start) pourY = P ? P.y : hp ? hp.y : cursor ? cursor.y : 4; if (!input.down) return;
     if (matter.alive() > matter.budget * 1.3) { if (!screen.hinting()) screen.hint('Кубиков слишком много, кран закрыт. Сейчас они склеятся', 2500); return; }
     if (d[1] >= -.02 && !cursor) return; const q = d[1] < -.02 ? at(Math.min(60, (pourY - o[1]) / d[1])) : { ...cursor }, [m, temp, wide, fast] = POUR[id], r = (P && P.r || wide) * S, sp = fast * S;
-    if (P) { q.x = Math.max(P.x[0], Math.min(P.x[1], q.x)); q.z = Math.max(P.z[0], Math.min(P.z[1], q.z)); } const y = Math.min(P && P.top ? P.top * S : (pourY + 2.5) * S, NY - 4); let n = 0;
+    if (P) { q.x = Math.max(P.x[0], Math.min(P.x[1], q.x)); q.z = Math.max(P.z[0], Math.min(P.z[1], q.z)); } const y = Math.min(P && P.top ? P.top * S : (pourY + 2.5) * S, matter.origin[1] * S + NY - (game.free ? 5.5 : 4)); let n = 0;
     drip += sp * dt; if (drip < .5) return; drip = Math.min(drip - .5, .5);
     for (let a = -r; a <= r; a += .5) for (let c = -r; c <= r; c += .5) if (a * a + c * c <= r * r) { matter.add(q.x * S + a + jitter(.08), y + jitter(.08), q.z * S + c + jitter(.08), m, 0, -sp, 0, temp); n++; }
     if (id in game.poured) game.poured[id] += n; game.pay(id, n / (8 * S ** 3));

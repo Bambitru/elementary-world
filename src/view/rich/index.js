@@ -9,20 +9,26 @@ import { INDEX, MARKS } from '../simple.js';
 import { PANE_BUF, paneMesh } from '../glass.js';
 import { LAYERS, TILE, paintTiles } from './tiles.js';
 import { NOISE, paintNoise } from './noise.js';
-import { FACE_BUF, createFaces, seer } from '../faces.js';
+import { FACE_BUF, seer } from '../faces.js';
 import { decorOf } from './decor.js';
+import { createMeadow } from './meadow.js';
+import { T as LAND } from '../../stages/blocks.js';
 import { lightOf } from './lights.js';
 import { cross, dot, norm3 } from '../../math.js';
 
 const HDR = 'rgba16float', BITS = MARKS + 420, STEPS = 6, OVER = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } }, ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
 
-export function sunMatrix(sun, { NX, NY, NZ, S }) { // весь остров глазами солнца
-  const z = norm3(sun), x = norm3(cross([0, 1, 0], z)), y = cross(z, x), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-  for (let i = 0; i < 8; i++) { const p = [i & 1 ? NX : 0, i & 2 ? NY : -S, i & 4 ? NZ : 0]; [x, y, z].forEach((a, k) => { const v = dot(a, p); lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); }); }
-  const k = [2 / (hi[0] - lo[0]), 2 / (hi[1] - lo[1]), 1 / (hi[2] - lo[2])]; return [x[0] * k[0], y[0] * k[1], -z[0] * k[2], 0, x[1] * k[0], y[1] * k[1], -z[1] * k[2], 0, x[2] * k[0], y[2] * k[1], -z[2] * k[2], 0, -(lo[0] + hi[0]) / 2 * k[0], -(lo[1] + hi[1]) / 2 * k[1], hi[2] * k[2], 1];
+// Глаза солнца. Без around видит весь остров, иначе круг R вокруг места; O: начало окна физики. Всё в клетках
+export function sunMatrix(sun, { NX, NY, NZ, S }, around = null) {
+  const z = norm3(sun), x = norm3(cross([0, 1, 0], z)), y = cross(z, x), axes = [x, y, z], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], O = around ? around.org.map(v => v * S) : [0, 0, 0];
+  const span = around ? [[around.x - around.R - around.H, around.x + around.R + around.H], [-2, around.H], [around.z - around.R - around.H, around.z + around.R + around.H]].map(p => p.map(v => v * S)) : [[0, NX], [-S, NY], [0, NZ]];
+  for (let i = 0; i < 8; i++) { const p = [0, 1, 2].map(a => span[a][i >> a & 1]); axes.forEach((a, k) => { const v = dot(a, p); lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); }); }
+  if (around) { const R = around.R * S, step = 2 * R / around.dots, c = [around.x * S, around.y * S, around.z * S]; [x, y].forEach((a, k) => { const m = Math.round(dot(a, c) / step) * step; lo[k] = m - R; hi[k] = m + R; }); } // тень едет целыми точками и не рябит
+  const k = [2 / (hi[0] - lo[0]), 2 / (hi[1] - lo[1]), 1 / (hi[2] - lo[2])], d = axes.map(a => dot(a, O)); return [x[0] * k[0], y[0] * k[1], -z[0] * k[2], 0, x[1] * k[0], y[1] * k[1], -z[1] * k[2], 0, x[2] * k[0], y[2] * k[1], -z[2] * k[2], 0, (d[0] - (lo[0] + hi[0]) / 2) * k[0], (d[1] - (lo[1] + hi[1]) / 2) * k[1], (hi[2] - d[2]) * k[2], 1];
 }
+export const shadeReach = dist => [34, 52, 80, 125].find(r => r > dist * .8 + 8) || 125; // чем дальше камера, тем шире круг чётких теней
 
-export function createRich(gpu, cfg0, matter, { fmt, smooth, effects }) {
+export function createRich(gpu, cfg0, matter, { fmt, smooth, effects, faces }) {
   const { dev, weak } = gpu, cfg = { ...cfg0, shadow: weak ? 1536 : 2048, motes: weak ? 70 : 150 }, { S, VSLOT } = cfg, B = gpu.buffer, U = GPUBufferUsage, TU = GPUTextureUsage, MS = smooth ? 4 : 1, b = matter.buf;
   const uni = B(VIEW_FLOATS * 4, U.UNIFORM | U.COPY_DST), bits = B(BITS * 48, U.STORAGE | U.COPY_DST), idx = B(96, U.INDEX | U.COPY_DST); dev.queue.writeBuffer(idx, 0, INDEX);
   const linear = { magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' }, smp = dev.createSampler(linear), rep = dev.createSampler({ ...linear, addressModeU: 'repeat', addressModeV: 'repeat' }), cmp = dev.createSampler({ ...linear, compare: 'less-equal' });
@@ -33,7 +39,7 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects }) {
   const tiles = sheet('rgba8unorm-srgb', 'color'), tileN = sheet('rgba8unorm', 'detail'), shm = dev.createTexture({ size: [cfg.shadow, cfg.shadow], format: 'depth32float', usage: TU.TEXTURE_BINDING | TU.RENDER_ATTACHMENT }).createView();
 
   // ---------- что умеют подключать проходы ----------
-  const T = {}, F2 = 'texture_2d<f32>', soft = { texture: { sampleType: 'float' } }, sharp = { texture: { sampleType: 'unfilterable-float' } }, read = { buffer: { type: 'read-only-storage' } }, BUF = (n, type, get) => [`var<storage,read> ${n}:array<${type}>;`, read, () => ({ buffer: get() })]; const faces = createFaces(dev, B); let items = null, panes = null, paneN = 0, still = 0, blades = 0;
+  const T = {}, F2 = 'texture_2d<f32>', soft = { texture: { sampleType: 'float' } }, sharp = { texture: { sampleType: 'unfilterable-float' } }, read = { buffer: { type: 'read-only-storage' } }, BUF = (n, type, get) => [`var<storage,read> ${n}:array<${type}>;`, read, () => ({ buffer: get() })]; let items = null, panes = null, paneN = 0, plants = [], meadow = null, big = false, tall = 0;
   const RES = {
     V: ['var<uniform> V:View;', { buffer: {} }, () => ({ buffer: uni })], dsp: BUF('dsp', 'vec4f', () => b.dsp), vel: BUF('vel', 'vec4f', () => b.vel), B: BUF('B', 'Body', () => b.body), vox: BUF('vox', 'vec2u', () => b.vox), items: BUF('items', 'Item', () => items), bits: BUF('bits', 'Bit', () => bits),
     nz: [`var nz:${F2};`, soft, () => nz.createView()], tiles: ['var tiles:texture_2d_array<f32>;', { texture: { sampleType: 'float', viewDimension: '2d-array' } }, () => tiles], tileN: ['var tileN:texture_2d_array<f32>;', { texture: { sampleType: 'float', viewDimension: '2d-array' } }, () => tileN], vol: ['var vol:texture_3d<f32>;', { texture: { sampleType: 'float', viewDimension: '3d' } }, () => matter.lightView],
@@ -71,19 +77,23 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects }) {
     for (const [k, [format, scale]] of Object.entries(TARGETS)) T[k] = make(format, scale); T.depth = make(DEPTH, 1, { sampleCount: MS }); T.wd = make(DEPTH, 1); if (MS > 1) T.color = make(HDR, 1, { sampleCount: MS, usage: TU.RENDER_ATTACHMENT }); else delete T.color; T.glow = make(HDR, .5, { mipLevelCount: STEPS });
   };
   me.setGround = (land, stage) => {
-    faces.set(land); const q = paneMesh(land.map, land.size); if (panes) panes.destroy(); panes = B(Math.max(16, q.data.byteLength), U.VERTEX | U.COPY_DST); if (q.count) dev.queue.writeBuffer(panes, 0, q.data); paneN = q.count; const d = decorOf(stage, land.map, cfg, weak ? .55 : 1); if (items) items.destroy(); items = B(Math.max(64, d.data.byteLength), U.STORAGE | U.COPY_DST); dev.queue.writeBuffer(items, 0, d.data); still = d.still; blades = d.blades;
+    big = !!land.big; tall = land.size[1]; const q = land.map.includes(LAND.GLASS) ? paneMesh(land.map, land.size) : { data: new Float32Array(4), count: 0 }; if (panes) panes.destroy(); panes = B(Math.max(16, q.data.byteLength), U.VERTEX | U.COPY_DST); if (q.count) dev.queue.writeBuffer(panes, 0, q.data); paneN = q.count; if (items) items.destroy(); const make = n => B(n, U.STORAGE | U.COPY_DST);
+    if (big) { meadow = createMeadow({ stage, land, rich: weak ? .35 : .8, make, write: (b, a, off) => dev.queue.writeBuffer(b, off, a) }); items = meadow.buffer; plants = meadow.groups; }
+    else { meadow = null; const d = decorOf(stage, land, weak ? .55 : 1); items = make(Math.max(64, d.data.byteLength)); dev.queue.writeBuffer(items, 0, d.data); plants = [{ first: 0, still: d.still, blades: d.blades }]; }
     light = lightOf(stage); pad = stage.pad || [0, 0, 0, 0]; top = stage.top ?? 4; V.set(sunMatrix(light.sun, cfg), 16); age++;
   };
+  me.dug = list => { if (meadow) for (const [x, , z] of list) meadow.touch(x, z); };
 
   // ---------- кадр ----------
   me.paint = (en, out, view, stamp) => {
-    const { cam, time, mix, bodies, org = [0, 0, 0] } = view, L = light, near = .5 * S, far = 80 * S, t = time % 4096; tape += ((view.back ? 1 : 0) - tape) * (1 - Math.exp(-(view.seconds || 0) / .1));
-    V.set(view.uniform.subarray(0, 16), 0); V.set([...cam.eye.map((v, i) => (v - org[i]) * S), t, ...cam.r, cam.tan * cam.aspect, ...cam.u, cam.tan, ...cam.f, mix, ...L.sun, L.motes, ...L.sunC, L.expose || .80, ...L.zen, L.glow, ...L.hor, L.cover, ...L.gnd, L.haze, ...L.deep, top, ...L.cloud, L.lava || 0, w, h, 1 / w, 1 / h, bodies.data[0], bodies.data[1], bodies.data[2], bodies.data[16], near, far, h / 2 / cam.tan, .16 * S / 4, ...pad, ...L.tone, tape, ...org, 2.6, 0, 0, 0, 0], 32); dev.queue.writeBuffer(uni, 0, V);
+    const { cam, time, mix, bodies, org = [0, 0, 0] } = view, L = light, { near, far } = cam, t = time % 4096, at = cam.target; let soft = .16 * S / 4; tape += ((view.back ? 1 : 0) - tape) * (1 - Math.exp(-(view.seconds || 0) / .1));
+    if (big) { meadow.around(at.tx, at.tz, plants.some(Boolean) ? 1 : 9); const R = shadeReach(at.dist); V.set(sunMatrix(L.sun, cfg, { x: at.tx, y: at.ty, z: at.tz, R, H: tall, org, dots: cfg.shadow }), 16); soft = Math.max(soft, 2.6 * R * S / cfg.shadow); }
+    V.set(view.uniform.subarray(0, 16), 0); V.set([...cam.eye.map((v, i) => (v - org[i]) * S), t, ...cam.r, cam.tan * cam.aspect, ...cam.u, cam.tan, ...cam.f, mix, ...L.sun, L.motes, ...L.sunC, L.expose || .80, ...L.zen, L.glow, ...L.hor, L.cover, ...L.gnd, big ? 0 : L.haze, ...L.deep, top, ...L.cloud, L.lava || 0, w, h, 1 / w, 1 / h, bodies.data[0], bodies.data[1], bodies.data[2], bodies.data[16], near, far, h / 2 / cam.tan, soft, ...pad, ...L.tone, tape, ...org, big ? 4.5 : 2.6, big ? 290 : 0, .94, at.tx, at.tz], 32); dev.queue.writeBuffer(uni, 0, V);
     const list = (view.marks || []).slice(0, MARKS); list.forEach(([x, y, z, k, c], i) => bitF.set([(x - org[0]) * S, (y - org[1]) * S, (z - org[2]) * S, k * S, c[0] ** 2.2, c[1] ** 2.2, c[2] ** 2.2, c[3], 0, 0, 1.9, 1], i * 12)); const nBits = list.length + effects.write(bitF, list.length * 12, S, BITS - list.length, org); if (nBits) dev.queue.writeBuffer(bits, 0, bitF, 0, nBits * 12);
 
     const draw = (label, colors, depth, fn, extra = {}) => { const r = en.beginRenderPass({ label, colorAttachments: colors.map(([v, clear, resolve]) => ({ view: v.createView ? v.createView() : v, loadOp: clear ? 'clear' : 'load', clearValue: clear || undefined, storeOp: resolve ? 'discard' : 'store', resolveTarget: resolve ? resolve.createView() : undefined })), depthStencilAttachment: depth || undefined, ...extra }), use = q => { r.setPipeline(q.p); r.setBindGroup(0, q.group()); }; r.setIndexBuffer(idx, 'uint16'); fn(r, use); r.end(); };
     const fill = (label, target, q, clear = [0, 0, 0, 0], extra) => draw(label, [[target, clear]], null, (r, use) => { use(q); r.draw(3); }, extra), zed = (v, store) => ({ view: v.createView ? v.createView() : v, depthLoadOp: 'clear', depthStoreOp: store ? 'store' : 'discard', depthClearValue: 1 });
-    const solids = (r, use, [a, i, c, o], grass, sees) => { use(a); faces.draw(r, sees); if (still + blades) { use(i); r.drawIndexed(18, still + (grass ? blades : 0)); } use(o); r.drawIndexed(18, bodies.nb * VSLOT); use(c); r.drawIndexedIndirect(b.args, 16); };
+    const solids = (r, use, [a, i, c, o], grass, sees) => { use(a); faces.draw(r, sees); use(i); for (const g of plants) if (g && (!g.box || sees(g.box))) { const n = g.still + (grass ? g.blades : 0); if (n) r.drawIndexed(18, n, 0, 0, g.first); } use(o); r.drawIndexed(18, bodies.nb * VSLOT); use(c); r.drawIndexedIndirect(b.args, 16); };
 
     draw('карта теней', [], zed(shm, true), (r, use) => solids(r, use, [P.landS, P.itemS, P.cubeS, P.bodyS], false, seer(V.subarray(16, 32), S, org))); fill('облака', T.back, P.sky);
     draw('сцена', [MS > 1 ? [T.color, [0, 0, 0, 0], T.hdr] : [T.hdr, [0, 0, 0, 0]]], zed(T.depth, true), (r, use) => { solids(r, use, [P.land, P.item, P.cube, P.body], true, seer(V, S, org)); use(P.back); r.draw(3); });

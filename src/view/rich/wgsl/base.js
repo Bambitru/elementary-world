@@ -16,7 +16,7 @@ struct View {
   pad:vec4f,   // площадка в блоках: x0, x1, z0, z1
   tone:vec4f,  // оттенок кадра; w: идёт перемотка, 0..1
   org:vec4f,   // начало окна физики в блоках; w: ниже этой высоты низ острова тает в дымке
-  far:vec4f    // x: на каком расстоянии густеет воздух, в блоках, 0 не густеет; y: сила; z, w: запас
+  far:vec4f    // большая страна: на каком расстоянии густеет воздух, в блоках (0: это остров); y: сила; z, w: куда смотрит камера
 }
 fn rayAt(uv:vec2f)->vec3f{ return V.f.xyz+V.r.xyz*((uv.x*2.0-1.0)*V.r.w)-V.u.xyz*((uv.y*2.0-1.0)*V.u.w); } // шаг луча на единицу глубины
 fn depthOf(z:f32)->f32{ return V.lens.y*(z-V.lens.x)/(z*(V.lens.y-V.lens.x)); }
@@ -39,9 +39,12 @@ fn sky(d:vec3f)->vec3f{ // небо с лёгкими облаками над г
 `;
 
 // Свет на поверхности. Возвращает цвет и долю рассеянного света: её потом гасит тень в щелях
+// r: видно ли солнце сквозь вещество, g: свечение, b: вещество, a: занято. За окном физики вещества нет: там sun, далёкая тень
+export const volFn = `fn volOr(w:vec3f,sun:f32)->vec4f{ let D=vec3f(f32(NX),f32(NY),f32(NZ)); let v=textureSampleLevel(vol,smp,(w+0.5)/D,0.0); if(V.far.x<=0.0){return v;} let a=min(w,D-w); return mix(vec4f(sun,0.0,0.0,0.0),v,clamp((min(a.x,min(a.y,a.z))-0.6)/(1.6*S),0.0,1.0)); }`;
 export const lightFn = c => `
 const SHN=${c.shadow}.0;
-fn volAt(w:vec3f)->vec4f{ return textureSampleLevel(vol,smp,(w+0.5)/vec3f(f32(NX),f32(NY),f32(NZ)),0.0); } // r: видно ли солнце сквозь вещество, g: свечение, b: вещество, a: занято
+${volFn}
+fn volAt(w:vec3f)->vec4f{ return volOr(w,1.0); }
 fn shadowAt(w:vec3f,n:vec3f)->f32{
   let p=V.sh*vec4f(w+n*V.lens.w,1.0); let uv=p.xy*vec2f(0.5,-0.5)+0.5; if(any(uv<vec2f(0.003))||any(uv>vec2f(0.997))||p.z>1.0){return 1.0;}
   var s=0.0; for(var j=-1;j<=1;j++){ for(var i=-1;i<=1;i++){ s+=textureSampleCompareLevel(shm,cmp,uv+vec2f(f32(i),f32(j))*(1.35/SHN),p.z-0.0008); } } return s/9.0;

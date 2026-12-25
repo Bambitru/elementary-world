@@ -1,10 +1,10 @@
 // Движение веществ, метод MLS-MPM: кубики отдают массу и импульс сетке, сетка считает силы, кубики забирают скорость обратно
-import { common, bodyFns } from './common.js';
+import { common, bodyFns, liveFn } from './common.js';
 import { propsWGSL } from '../../materials.js';
 
 // Группа берёт один блок и копит вклад в местной памяти 9x9x9 узлов, а в общую сетку пишет один раз на узел.
 // Улетевшие дальше окна кубики пишут напрямую
-export const P2G = c => common(c) + propsWGSL() + `
+export const P2G = c => common(c) + liveFn + propsWGSL() + `
 @group(0) @binding(0) var<uniform> U:Par;
 @group(0) @binding(1) var<storage,read> pos:array<vec4f>;
 @group(0) @binding(2) var<storage,read> vel:array<vec4f>;
@@ -20,11 +20,11 @@ var<workgroup> L:array<atomic<i32>,3645>;
   for(var j=li;j<ct;j+=64u){
     let i=idx[st+j]; let P=pos[i]; if(u32(P.w+0.5)>=DEAD){continue;} let m=matOf(P.w); let VP=V0*numOf(P.w);
     let x=P.xyz; var v=vel[i].xyz;
-    let c0=aff[i*3u]; let c1=aff[i*3u+1u]; let c2=aff[i*3u+2u];
-    var s0=str[i*2u]; var s1=str[i*2u+1u];
+    var c0=aff[i*3u]; var c1=aff[i*3u+1u]; var c2=aff[i*3u+2u];
+    var s0=str[i*2u]; var s1=str[i*2u+1u]; if(!live(x)){ v=vec3f(0.0); c0=vec4f(0.0,0.0,0.0,c0.w); c1=vec4f(0.0,0.0,0.0,c1.w); c2=vec4f(0.0); } // замершая кромка
     let rho=rhoOf(m); let mass=rho*VP;
     let vi=viscOf(m); if(vi>0.0){ let nu=S*S*vi*mix(1.0,0.143,smoothstep(0.5,3.0,length(v)/S)); s0=vec4f(2.0*nu*vec3f(c0.x,c1.y,c2.z),0.0); s1=vec4f(nu*vec3f(c0.y+c1.x,c0.z+c2.x,c1.z+c2.y),0.0); }
-    v.y-=U.g*gravOf(m)*U.dt;
+    if(live(x)){ v.y-=U.g*gravOf(m)*U.dt; }
     let phi=c0.w;
     // давление: только сжатие, а у сцепленных материалов ещё и небольшое растяжение
     let ten=cohOf(m)*c1.w*0.5;
@@ -162,7 +162,7 @@ export const GRID = c => common(c) + `
 }`;
 
 // Сетка -> кубики: скорость, напряжение, трение, шаг со столкновениями
-export const G2P = c => common(c) + propsWGSL() + `
+export const G2P = c => common(c) + liveFn + propsWGSL() + `
 @group(0) @binding(0) var<uniform> U:Par;
 @group(0) @binding(1) var<storage,read_write> pos:array<vec4f>;
 @group(0) @binding(2) var<storage,read_write> vel:array<vec4f>;
@@ -173,10 +173,11 @@ export const G2P = c => common(c) + propsWGSL() + `
 @group(0) @binding(7) var<storage,read> B:array<Body>;
 @group(0) @binding(8) var<storage,read_write> cnt:array<atomic<u32>>;
 ` + bodyFns + `
+fn gone(i:u32){ pos[i]=vec4f(0.0,-50.0,0.0,f32(DEAD)); vel[i]=vec4f(0.0); let k=atomicAdd(&cnt[1],1u); if(k<MAXP){ atomicStore(&cnt[16u+k],i); } }
 fn solid(p:vec3f)->bool{ let b=vec3i(floor(p/S)); if(any(b<vec3i(0))||b.x>=BX||b.y>=BY||b.z>=BZ){return false;} return stat[NN+b.x+BX*(b.y+BY*b.z)]!=0u; }
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u){
   let i=gid.x; if(i>=atomicLoad(&cnt[0])){return;}
-  let P=pos[i]; if(u32(P.w+0.5)>=DEAD){return;} let m=matOf(P.w); let big=pow(numOf(P.w),0.3333);
+  let P=pos[i]; if(u32(P.w+0.5)>=DEAD){return;} if(!live(P.xyz)){ if(U.org.w<0.5){ gone(i); } return; } let m=matOf(P.w); let big=pow(numOf(P.w),0.3333);
   let x=P.xyz; let T=vel[i].w; let old0=aff[i*3u]; let bond0=aff[i*3u+1u].w; let extra=aff[i*3u+2u].w;
   let b=vec3i(floor(x-0.5)); let fx=x-vec3f(b);
   let w0=0.5*(1.5-fx)*(1.5-fx); let w1=0.75-(fx-1.0)*(fx-1.0); let w2=0.5*(fx-0.5)*(fx-0.5);
@@ -240,11 +241,8 @@ fn solid(p:vec3f)->bool{ let b=vec3i(floor(p/S)); if(any(b<vec3i(0))||b.x>=BX||b
     else { let l=qrot(qinv(B[k].q),d); if(!occ(k,l)){continue;} let q=bexit(k,l); nrm=qrot(B[k].q,q.xyz); pen=q.w+0.02; }
     p+=nrm*min(pen,0.3); let vb=B[k].v.xyz+cross(B[k].w.xyz,d); let vn=dot(v-vb,nrm); if(vn<0.0){ v-=vn*nrm; }
   }
-  if(p.y<1.6||p.x<1.6||p.z<1.6||p.x>f32(NX)-2.6||p.z>f32(NZ)-2.6||!(p.y<1e5)){
-    pos[i]=vec4f(0.0,-50.0,0.0,f32(DEAD)); vel[i]=vec4f(0.0);
-    let k=atomicAdd(&cnt[1],1u); if(k<MAXP){ atomicStore(&cnt[16u+k],i); } return;
-  }
-  if(p.y>f32(NY)-2.7){ p.y=f32(NY)-2.7; v.y=min(v.y,0.0); }
+  if(U.org.w<0.5&&p.y>f32(NY)-2.7){ p.y=f32(NY)-2.7; v.y=min(v.y,0.0); }
+  if(!live(p)||!(p.y<1e5)){ gone(i); return; } // улетело с острова или утекло за край окна
   pos[i]=vec4f(p,P.w); vel[i]=vec4f(v,T);
   aff[i*3u]=vec4f(r0,phi); aff[i*3u+1u]=vec4f(r1,bond); aff[i*3u+2u]=vec4f(r2,extra);
   str[i*2u]=s0; str[i*2u+1u]=s1;

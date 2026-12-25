@@ -21,17 +21,24 @@ struct Par {
   ro:vec4f, rd:vec4f, // глаз и луч под курсором
   late:vec4u,         // x: сколько прошлых шагов процессор ещё не учёл; y: радиус взрыва
   blast:vec4f,        // взрыв на этом шаге: место и сила
-  zone:array<vec4f,8> // до четырёх мест, где считают вещества: угол (w: место занято) и противоположный угол
+  zone:array<vec4f,6>, // до трёх мест, где считают вещества: угол (w: место занято) и противоположный угол
+  org:vec4f,          // начало окна в клетках мира; w: 1, если мир больше окна: ушедшие за край замирают, а не пропадают
+  spare:vec4f
 }
 struct Body { p:vec4f, q:vec4f, v:vec4f, w:vec4f, e:vec4f, bits:array<vec4u,4>, gv:vec4f, gw:vec4f } // gv, gw: скорость и вращение, добавленные наугад за шаги, про которые процессор ещё не знает
 fn matOf(w:f32)->u32{ return u32(w+0.5)&15u; }
 fn numOf(w:f32)->f32{ return f32((u32(w+0.5)>>4u)+1u); }
+fn inside(p:vec3f,e:f32)->bool{ return all(p>=vec3f(1.6+e))&&all(p<=vec3f(f32(NX),f32(NY),f32(NZ))-2.6-e); } // помещается ли в сетку
 fn nid(x:i32,y:i32,z:i32)->i32{ return x+NX*(y+NY*z); }
 fn qrot(q:vec4f,v:vec3f)->vec3f{ return v+2.0*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
 fn qinv(q:vec4f)->vec4f{ return vec4f(-q.xyz,q.w); }
 fn hash(n:u32)->f32{ var x=n*747796405u+2891336453u; x=((x>>((x>>28u)+4u))^x)*277803737u; x=(x>>22u)^x; return f32(x&0xffffffu)/16777215.0; }
 `;
 }
+
+// Кто движется. В большом мире у края окна есть кромка: замершие там кубики стоят стенкой и держат воду, которую край окна разрезал пополам
+export const liveFn = `fn live(p:vec3f)->bool{ return inside(p,2.4*U.org.w); }
+`;
 
 // Занятость предмета мелкими кубиками: бит на каждый кубик 8x8x8
 export const bodyFns = `

@@ -1,5 +1,5 @@
 // Тепло: кубики -> сетка, растекание, обмен с воздухом и предметами, сетка -> кубики и превращения веществ
-import { common, bodyFns } from './common.js';
+import { common, bodyFns, liveFn } from './common.js';
 import { propsWGSL, changesWGSL } from '../../materials.js';
 import { feelWGSL } from '../../objects.js';
 
@@ -73,7 +73,7 @@ export const HDIFF = c => common(c) + `
   tg[NN+n]=T;
 }`;
 
-export const REACT = c => common(c) + propsWGSL() + changesWGSL() + `
+export const REACT = c => common(c) + liveFn + propsWGSL() + changesWGSL() + `
 @group(0) @binding(0) var<uniform> U:Par;
 @group(0) @binding(1) var<storage,read_write> pos:array<vec4f>;
 @group(0) @binding(2) var<storage,read_write> vel:array<vec4f>;
@@ -84,7 +84,7 @@ export const REACT = c => common(c) + propsWGSL() + changesWGSL() + `
 @group(0) @binding(7) var<storage,read_write> cnt:array<atomic<u32>>;
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u){
   let i=gid.x; if(i>=atomicLoad(&cnt[0])){return;}
-  let P=pos[i]; if(u32(P.w+0.5)>=DEAD){return;} var m=matOf(P.w); let extra=u32(P.w+0.5)-m;
+  let P=pos[i]; if(u32(P.w+0.5)>=DEAD||!live(P.xyz)){return;} var m=matOf(P.w); let extra=u32(P.w+0.5)-m;
   let x=P.xyz; var T=vel[i].w; var bond=aff[i*3u+1u].w; var e=aff[i*3u+2u].w; var phi=aff[i*3u].w;
   let b=vec3i(floor(x-0.5)); let fx=x-vec3f(b);
   var W=array<vec3f,3>(0.5*(1.5-fx)*(1.5-fx),0.75-(fx-1.0)*(fx-1.0),0.5*(fx-0.5)*(fx-0.5));

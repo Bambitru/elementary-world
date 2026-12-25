@@ -1,13 +1,14 @@
 // Ручки для робота: доступны только со страницы, открытой с ?test. Время идёт по команде, а не само
 import { MATERIALS } from './materials.js';
 import { T } from './stages.js';
+import { PLACES } from './world/places.js';
 
 export function expose(k) {
   const { cfg, gpu, matter, bodies, camera, input, game, tools } = k, { S } = cfg; let clock = 0; const heard = {}; k.bus.on('*', e => { heard[e.type] = (heard[e.type] || 0) + 1; });
   const idle = async () => { while (matter.busy()) await new Promise(r => setTimeout(r)); };
   const read = async (b, bytes) => { const U = GPUBufferUsage, d = gpu.dev.createBuffer({ size: bytes, usage: U.COPY_DST | U.MAP_READ }), en = gpu.dev.createCommandEncoder(); en.copyBufferToBuffer(b, 0, d, 0, bytes); gpu.dev.queue.submit([en.finish()]); await d.mapAsync(1); const a = d.getMappedRange().slice(0); d.destroy(); return a; };
   const KIT = {
-    ...k, ready: true, heard, T, play: text => k.game.enter({ id: 'try', n: 0, name: 'Проба', theme: 0, tools: [], price: {}, gives: [], hint: '', pad: null, trap: null, kick: { max: 7.8, up: .1 }, help: () => '', bodies: [], fills: [], ball: [4.2, 4.76, 8], cam: { yaw: -.36, pitch: .78, dist: 18.5, tx: 7.9, ty: 3.2, tz: 8.2 }, ...(0, eval)(text) }), error: () => gpu.error,
+    ...k, ready: true, heard, T, PLACES, play: text => k.game.enter({ id: 'try', n: 0, name: 'Проба', theme: 0, tools: [], price: {}, gives: [], hint: '', pad: null, trap: null, kick: { max: 7.8, up: .1 }, help: () => '', bodies: [], fills: [], ball: [4.2, 4.76, 8], cam: { yaw: -.36, pitch: .78, dist: 18.5, tx: 7.9, ty: 3.2, tz: 8.2 }, ...(0, eval)(text) }), error: () => gpu.error,
     async run(n, speed = 1) { for (let i = 0; i < n; i++) { clock += 1000 / 60; k.step(clock, speed); k.frame(clock, 1 / 60, { lite: true }); await gpu.dev.queue.onSubmittedWorkDone(); await idle(); } },
     async back1() { // один кадр с зажатой перемоткой: что показано на экране
       const ok = k.goBack(1 / 60); k.frame(clock, 1 / 60, { lite: true }); await gpu.dev.queue.onSubmittedWorkDone(); await idle(); return ok ? document.getElementById('rewindTime').textContent : null;
@@ -18,7 +19,7 @@ export function expose(k) {
     ball: () => { const t = bodies.ball.rb.translation(), v = bodies.ball.rb.linvel(); return { x: t.x, y: t.y, z: t.z, v: Math.hypot(v.x, v.y, v.z) }; },
     async cubes() { // все кубики: вещество, размер, место на экране, температура
       const n = new Uint32Array(await read(matter.buf.cnt, 16))[0]; if (!n) return []; const P = new Float32Array(await read(matter.buf.pos, n * 16)), V = new Float32Array(await read(matter.buf.vel, n * 16)), D = new Float32Array(await read(matter.buf.dsp, n * 32)), out = [];
-      for (let i = 0; i < n; i++) { const c = Math.round(P[i * 4 + 3]); if (c >= 9000) continue; out.push({ i, m: MATERIALS[c & 15].key, n: (c >> 4) + 1, p: [P[i * 4] / S, P[i * 4 + 1] / S, P[i * 4 + 2] / S], d: [D[i * 8 + 4] / S, D[i * 8 + 5] / S, D[i * 8 + 6] / S], T: V[i * 4 + 3] }); } return out;
+      for (let i = 0; i < n; i++) { const c = Math.round(P[i * 4 + 3]); if (c >= 9000) continue; out.push({ i, m: MATERIALS[c & 15].key, n: (c >> 4) + 1, p: [0, 1, 2].map(a => P[i * 4 + a] / S + matter.origin[a]), d: [0, 1, 2].map(a => D[i * 8 + 4 + a] / S + matter.origin[a]), T: V[i * 4 + 3] }); } return out;
     },
     async rest(frames) { // покой на экране, в размерах кубика за секунду: сколько ползёт (mean), самые беспокойные (worst) и сколько из этого дрожь туда-сюда (shake)
       const far = (a, b) => Math.hypot(...a.map((v, j) => v - b[j])) * S * 2, path = new Map(); let first = null, was = null;

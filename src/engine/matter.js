@@ -6,11 +6,12 @@ import * as FLOW from './wgsl/flow.js';
 import * as HEAT from './wgsl/heat.js';
 import * as LIFE from './wgsl/life.js';
 import * as TAPE from './wgsl/rewind.js';
+import * as WINDOW from './wgsl/window.js';
 import * as VIEW from '../view/wgsl.js';
 import { groundNodes } from './ground.js';
 
 export const TOOL = { NONE: 0, SWEEP: 1, HAMMER: 2, FIRE: 3, COLD: 4 };
-const PAR = 256, SLOT_FIELDS = 12, SLOT_TAPE = 13, SLOT_GROUP = 14, SLOT_VIEW = 15, REQ = 65536; // параметры: 0..SUB дробные шаги, потом перемотка, склейка, свет с курсором
+const PAR = 256, SLOT_MOVE = 11, SLOT_FIELDS = 12, SLOT_TAPE = 13, SLOT_GROUP = 14, SLOT_VIEW = 15, REQ = 65536; // параметры: 0..SUB дробные шаги, потом перемотка, склейка, свет с курсором
 
 export function createMatter(gpu, cfg) {
   const { dev } = gpu, { S, SUB, NX, NY, NZ, NN, NQ, KK, MAXP, MAXB, VSLOT } = cfg, U = GPUBufferUsage, ST = U.STORAGE | U.COPY_DST, OUT = U.COPY_SRC, B = gpu.buffer;
@@ -47,21 +48,30 @@ export function createMatter(gpu, cfg) {
     show: pass(LIFE.SHOW, 'показ', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.cnt], [5, buf.dsp], [6, buf.body], [7, buf.react]], true),
     snap: pass(TAPE.SNAP, 'снимок', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.cnt], [6, buf.tape]], true),
     restore: pass(TAPE.RESTORE, 'возврат', [[1, buf.tape], [2, buf.many], [3, buf.pos], [4, buf.vel], [5, buf.aff], [6, buf.str], [7, buf.dsp], [8, buf.cnt]], true),
+    move: pass(WINDOW.MOVE, 'окно: кубики', [[1, buf.pos], [2, buf.vel], [3, buf.dsp], [4, buf.cnt]], true), take: pass(WINDOW.TAKE, 'окно: свет', [[1, buf.glow], [2, buf.lum], [3, buf.hg], [4, buf.gv]], true), give: pass(WINDOW.GIVE, 'окно: свет на место', [[0, buf.glow], [1, buf.lum], [2, buf.hg], [3, buf.gv]]),
     light: pass(VIEW.LIGHT, 'свет', [[1, buf.grid], [2, buf.stat], [3, buf.body], [4, buf.tg], [5, buf.glow], [6, lightView], [7, buf.lum]], true),
     pick: pass(VIEW.PICK, 'курсор', [[1, lightView], [2, buf.pick]], true)
   };
   const NODES = Math.ceil(NN / 64), runner = p => (c, slot, n) => { p.setPipeline(c.p); p.setBindGroup(0, c.group(slot)); if (n === 'cubes') p.dispatchWorkgroupsIndirect(buf.args, 0); else if (n === 'blocks') p.dispatchWorkgroupsIndirect(buf.qargs, 0); else p.dispatchWorkgroups(n); };
   const write = (b, a, off = 0) => dev.queue.writeBuffer(b, off, a);
 
+  // ---------- окно ----------
+  const org = [0, 0, 0]; let open = false, land = null; // начало окна в блоках мира
+  const nodes = () => write(buf.stat, groundNodes(cfg, null, (x, y, z) => land.at(x + org[0], y + org[1], z + org[2])));
+
   // ---------- очередь на появление ----------
   const reqF = new Float32Array(REQ * 8), backlog = []; let reqN = 0;
-  function add(x, y, z, m, vx, vy, vz, temp) {
+  function add(x, y, z, m, vx, vy, vz, temp) { // место в клетках мира
+    x -= org[0] * S; y -= org[1] * S; z -= org[2] * S; if (open && !(x > 4.2 && y > 4.2 && z > 4.2 && x < NX - 5.2 && y < NY - 5.2 && z < NZ - 5.2)) return; // за окном ничего не рождается
+    put(x, y, z, m, vx, vy, vz, temp);
+  }
+  function put(x, y, z, m, vx, vy, vz, temp) {
     if (reqN >= REQ) { backlog.push([x, y, z, m, vx, vy, vz, temp]); return; }
     const k = reqN++ * 8; reqF[k] = x; reqF[k + 1] = y; reqF[k + 2] = z; reqF[k + 3] = m; reqF[k + 4] = vx; reqF[k + 5] = vy; reqF[k + 6] = vz; reqF[k + 7] = temp;
   }
-  function fill([x0, y0, z0, x1, y1, z1], m, temp) { // область в блоках, плотно, с лёгким беспорядком
-    let n = 0; const j = () => (Math.random() - .5) * .12;
-    for (let y = y0 * S + .25; y < y1 * S; y += .5) for (let z = z0 * S + .25; z < z1 * S; z += .5) for (let x = x0 * S + .25; x < x1 * S; x += .5) { add(x + j(), y + j(), z + j(), m, 0, 0, 0, temp); n++; }
+  function fill([x0, y0, z0, x1, y1, z1], m, temp, big = false) { // область в блоках мира, плотно, с лёгким беспорядком. big: сразу склеенными кубиками, их в восемь раз меньше. Вдали от окна вещество ждёт, пока оно приедет
+    let n = 0; const j = () => (Math.random() - .5) * .12, d = big ? 1 : .5;
+    for (let y = y0 * S + d / 2; y < y1 * S; y += d) for (let z = z0 * S + d / 2; z < z1 * S; z += d) for (let x = x0 * S + d / 2; x < x1 * S; x += d) { if (open && land.at(Math.floor(x / S), Math.floor(y / S), Math.floor(z / S))) continue; put(x + j() - org[0] * S, y + j() - org[1] * S, z + j() - org[2] * S, m + (big ? 112 : 0), 0, 0, 0, temp); n++; }
     return n;
   }
 
@@ -69,10 +79,14 @@ export function createMatter(gpu, cfg) {
   const me = {
     buf, lightView, add, fill, budget: LIMIT, react: null, pick: null, touch: { burn: 0, grain: 0, wet: 0 }, zones: [], boom: null, time: { sim: 0, draw: 0 }, frame: 0, applied: 0, clock: 0, // applied: силы до этого шага процессор уже учёл
     alive: () => Math.max(0, seen.n - seen.free), pending: () => reqN + backlog.length,
-    setGround: land => write(buf.stat, groundNodes(cfg, land.map, land.at)),
-    watch(boxes) { spots.fill(0); boxes.slice(0, 4).forEach((b, i) => { spots.set([b[0] * S, b[1] * S, b[2] * S, 1, b[3] * S, b[4] * S, b[5] * S, 0], i * 8); }); me.zones = []; }, // места в блоках, где считать вещества
+    origin: org, setGround(l, at = [0, 0, 0]) { land = l; open = l.big; org.splice(0, 3, ...at); nodes(); }, redraw: nodes,
+    moveTo(at, forget = 0) { // окно едет за игроком; forget: дальше скольких блоков забытые кубики исчезают
+      const d = at.map((v, i) => v - org[i]); if (!d.some(Boolean)) return false; org.splice(0, 3, ...at); for (let k = 0; k < reqN * 8; k += 8) for (let i = 0; i < 3; i++) reqF[k + i] -= d[i] * S; for (const a of backlog) for (let i = 0; i < 3; i++) a[i] -= d[i] * S;
+      const f = new Float32Array(PAR / 4); f[10] = forget * S; f.set(d.map(v => v * S), 12); write(buf.par, f, SLOT_MOVE * PAR); quiet(); nodes(); const en = dev.createCommandEncoder(), p = en.beginComputePass(), run = runner(p); run(P.move, SLOT_MOVE, 'cubes'); run(P.take, SLOT_MOVE, NODES); run(P.give, 0, NODES); layout(run); fields(run); p.end(); dev.queue.submit([en.finish()]); me.pick = null; return true;
+    },
+    watch(boxes) { spots.fill(0); boxes.slice(0, 3).forEach((b, i) => { const o = org.map(v => v * S); spots.set([b[0] * S - o[0], b[1] * S - o[1], b[2] * S - o[2], 1, b[3] * S - o[0], b[4] * S - o[1], b[5] * S - o[2], 0], i * 8); }); me.zones = []; }, // места в блоках, где считать вещества
     blast(e) { me.boom = e; }
-  }; const spots = new Float32Array(32), ZERO = [0, 0, 0, 0];
+  }; const spots = new Float32Array(24), ZERO = [0, 0, 0, 0];
   const seen = { n: 0, free: 0 }; let epoch = 0, steps = 0, fresh = 3;
   me.reset = () => {
     epoch++; steps = 0; me.applied = me.frame; me.react = null; me.pick = null; me.zones = []; me.boom = null; me.touch = { burn: 0, grain: 0, wet: 0 }; seen.n = seen.free = 0; reqN = 0; backlog.length = 0; crowd.over = 0; crowd.level = -1; fresh = 3;
@@ -92,9 +106,9 @@ export function createMatter(gpu, cfg) {
   const parF = new Float32Array(PAR / 4 * 16), parU = new Uint32Array(parF.buffer);
   const layout = run => { run(P.qclr, 0, Math.ceil(NQ / 64)); run(P.qcount, 0, 'cubes'); run(P.qsum, 0, 1); run(P.qput, 0, 'cubes'); };
   me.step = ({ dt, bodies, nb, act }) => { // act: { tool, power, radius, dir } у точки под курсором
-    if (reqN < REQ - 5000 && backlog.length) for (const a of backlog.splice(0, REQ - 5000 - reqN)) add(...a);
+    if (reqN < REQ - 5000 && backlog.length) for (const a of backlog.splice(0, REQ - 5000 - reqN)) put(...a);
     write(buf.body, bodies); const e = me.boom;
-    for (let i = 0; i <= SUB; i++) { const k = i * PAR / 4; parF.set([dt / SUB, i * dt / SUB, G * S, KK, me.clock], k); parU.set([nb, reqN, me.frame, act.tool], k + 5); parF.set([act.power, act.radius], k + 9); parU[k + 11] = i === 0 ? 1 : 0; parU[k + 24] = Math.min(14, me.frame - me.applied); parU[k + 25] = e ? Math.round(e.R * 1.6 * S) : 0; parF.set([...act.dir, 0], k + 12); parF.set(e ? [e.x * S, e.y * S, e.z * S, e.power * 1.5 * S] : ZERO, k + 28); parF.set(spots, k + 32); } me.boom = null;
+    for (let i = 0; i <= SUB; i++) { const k = i * PAR / 4; parF.set([dt / SUB, i * dt / SUB, G * S, KK, me.clock], k); parU.set([nb, reqN, me.frame, act.tool], k + 5); parF.set([act.power, act.radius], k + 9); parU[k + 11] = i === 0 ? 1 : 0; parU[k + 24] = Math.min(14, me.frame - me.applied); parU[k + 25] = e ? Math.round(e.R * 1.6 * S) : 0; parF.set([...act.dir, 0], k + 12); parF.set(e ? [(e.x - org[0]) * S, (e.y - org[1]) * S, (e.z - org[2]) * S, e.power * 1.5 * S] : ZERO, k + 28); parF.set(spots, k + 32); parF.set([org[0] * S, org[1] * S, org[2] * S, open ? 1 : 0], k + 56); } me.boom = null;
     dev.queue.writeBuffer(buf.par, 0, parF, 0, PAR / 4 * (SUB + 1)); const glue = group(dt);
     if (reqN) dev.queue.writeBuffer(buf.req, 0, reqF, 0, reqN * 8);
     const en = dev.createCommandEncoder(), p = en.beginComputePass(stamp(0, 1)), run = runner(p);
@@ -104,26 +118,30 @@ export function createMatter(gpu, cfg) {
     run(P.show, 0, 'cubes'); p.end(); dev.queue.submit([en.finish()]);
     reqN = 0; me.frame++; me.clock += dt; steps++;
   };
+  // Плотность и тепло на сетке без движения: после переезда окна и перемотки по ним рисуется свет и ставится курсор
+  const quiet = () => { const f = new Float32Array(PAR / 4); f.set([1e-4, 0, 0, KK, me.clock]); f.set([org[0] * S, org[1] * S, org[2] * S, open ? 1 : 0], 56); write(buf.par, f, SLOT_FIELDS * PAR); };
+  const fields = run => { run(P.clear, 0, Math.ceil(NN * 5 / 4 / 64)); run(P.p2g, SLOT_FIELDS, 'blocks'); run(P.hclear, 0, Math.ceil(NN * 2 / 4 / 64)); run(P.hp2g, 0, 'blocks'); run(P.hgrid, 0, NODES); run(P.hdiff, SLOT_FIELDS, NODES); };
   me.forget = slot => write(buf.ring, new Uint32Array(128), slot * 512); // на этом месте новый предмет
   // Свет и курсор перед рисованием кадра
   me.light = (en, { nb, blend, eye, dir }) => {
-    const f = new Float32Array(PAR / 4), u = new Uint32Array(f.buffer); u[5] = nb; f[9] = fresh > 0 ? 1 : blend; if (fresh > 0) fresh--; f.set([...eye, 0, ...dir, 0], 16); write(buf.par, f, SLOT_VIEW * PAR);
+    const f = new Float32Array(PAR / 4), u = new Uint32Array(f.buffer); u[5] = nb; f[9] = fresh > 0 ? 1 : blend; if (fresh > 0) fresh--; f.set([...eye.map((v, i) => v - org[i] * S), 0, ...dir, 0], 16); write(buf.par, f, SLOT_VIEW * PAR);
     const p = en.beginComputePass(stamp(2, null)); p.setPipeline(P.light.p); p.setBindGroup(0, P.light.group(SLOT_VIEW)); p.dispatchWorkgroups(Math.ceil((NX + (NY >> 1)) / 8), Math.ceil((NZ + (NY >> 2)) / 8));
     p.setPipeline(P.pick.p); p.setBindGroup(0, P.pick.group(SLOT_VIEW)); p.dispatchWorkgroups(1); p.end();
   };
 
   // ---------- перемотка ----------
+  const RANGE = () => open ? [2880, 1440] : [64, 0]; // какой размах мест помещается в 16 бит
   me.canSnap = () => seen.n + reqN <= cfg.snap.cap;
   me.snap = slot => {
-    write(buf.par, new Uint32Array([slot, 0]), SLOT_TAPE * PAR + 20); const en = dev.createCommandEncoder(), p = en.beginComputePass(); runner(p)(P.snap, SLOT_TAPE, 'cubes'); p.end();
+    write(buf.par, new Float32Array(RANGE()), SLOT_TAPE * PAR); write(buf.par, new Uint32Array([slot, 0]), SLOT_TAPE * PAR + 20); const en = dev.createCommandEncoder(), p = en.beginComputePass(); runner(p)(P.snap, SLOT_TAPE, 'cubes'); p.end();
     en.copyBufferToBuffer(buf.cnt, 0, buf.many, slot * 16, 16); dev.queue.submit([en.finish()]);
   };
-  me.restore = (a, b) => { // мир становится снимком a, кубики на экране между a и b; сетку пересчитываем для света и курсора
+  me.restore = (a, b, orgA = org, orgB = orgA) => { // мир становится снимком a, кубики на экране между a и b; сетку пересчитываем для света и курсора. org: где стояло окно
+    if (orgA.some((v, i) => v !== org[i])) { org.splice(0, 3, ...orgA); nodes(); fresh = 2; } write(buf.par, new Float32Array([...orgB.map((v, i) => (v - orgA[i]) * S), 0]), SLOT_TAPE * PAR + 112); write(buf.par, new Float32Array(RANGE()), SLOT_TAPE * PAR);
     epoch++; steps = 0; me.applied = me.frame; me.react = null; me.touch = { burn: 0, grain: 0, wet: 0 }; reqN = 0; backlog.length = 0;
-    write(buf.par, new Uint32Array([a, b]), SLOT_TAPE * PAR + 20); write(buf.par, new Float32Array([1e-4, 0, 0, KK, me.clock]), SLOT_FIELDS * PAR); write(buf.par, new Uint32Array(8), SLOT_FIELDS * PAR + 20);
+    write(buf.par, new Uint32Array([a, b]), SLOT_TAPE * PAR + 20); quiet();
     write(buf.cnt, new Uint32Array(4)); write(buf.react, new Uint32Array(MAXB * 16)); write(buf.ring, new Uint32Array(MAXB * 128)); const en = dev.createCommandEncoder(); en.copyBufferToBuffer(buf.many, a * 16, buf.cnt, 0, 4);
-    const p = en.beginComputePass(), run = runner(p); run(P.restore, SLOT_TAPE, Math.ceil(cfg.snap.cap / 64)); run(P.commit, SLOT_FIELDS, 1); layout(run);
-    run(P.clear, 0, Math.ceil(NN * 5 / 4 / 64)); run(P.p2g, SLOT_FIELDS, 'blocks'); run(P.hclear, 0, Math.ceil(NN * 2 / 4 / 64)); run(P.hp2g, 0, 'blocks'); run(P.hgrid, 0, NODES); run(P.hdiff, SLOT_FIELDS, NODES); p.end(); dev.queue.submit([en.finish()]);
+    const p = en.beginComputePass(), run = runner(p); run(P.restore, SLOT_TAPE, Math.ceil(cfg.snap.cap / 64)); run(P.commit, SLOT_FIELDS, 1); layout(run); fields(run); p.end(); dev.queue.submit([en.finish()]);
   };
 
   // ---------- ответ процессору ----------
@@ -135,17 +153,18 @@ export function createMatter(gpu, cfg) {
     const r = ring.find(x => !x.busy); if (!r) return null;
     en.copyBufferToBuffer(buf.react, 0, r.b, 0, RB); en.copyBufferToBuffer(buf.pick, 0, r.b, RB, 16); en.copyBufferToBuffer(buf.cnt, 0, r.b, RB + 16, 16);
     if (qs) { en.resolveQuerySet(qs, 0, 4, qres, 0); en.copyBufferToBuffer(qres, 0, r.b, RB + 32, 32); }
-    en.clearBuffer(buf.react); r.busy = true; r.steps = steps; r.last = me.frame; r.epoch = epoch; steps = 0; return r;
+    en.clearBuffer(buf.react); r.busy = true; r.steps = steps; r.last = me.frame; r.epoch = epoch; r.org = org.map(v => v * S); steps = 0; return r;
   };
   me.collect = async r => {
     try { await r.b.mapAsync(GPUMapMode.READ); } catch { r.busy = false; return; }
     const a = r.b.getMappedRange().slice(0); r.b.unmap(); r.busy = false; if (r.epoch !== epoch) return; // ответ от прошлого этапа никого не толкает
     const i = new Int32Array(a, 0, RB / 4), f = new Float32Array(a, RB, 4), n = new Uint32Array(a, RB + 16, 4);
     if (me.react) for (let k = 0; k < i.length; k++) i[k] += me.react.i[k]; me.react = { i, steps: r.steps + (me.react ? me.react.steps : 0), last: r.last };
-    me.pick = f[3] > .5 ? [f[0], f[1], f[2]] : null; seen.n = n[0]; seen.free = Math.min(n[1], MAXP);
+    me.pick = f[3] > .5 ? [f[0] + r.org[0], f[1] + r.org[1], f[2] + r.org[2]] : null; // в клетках мира
+    seen.n = n[0]; seen.free = Math.min(n[1], MAXP);
     if (qs) { const t = new BigUint64Array(a, RB + 32, 4), d = (x, y) => { const v = Number(t[y] - t[x]) / 1e6; return v > 0 && v < 5000 ? v : 0; }; me.time.sim += (d(0, 1) - me.time.sim) * .1; me.time.draw += (d(2, 3) - me.time.draw) * .1; }
   };
-me.takeReact = () => { const r = me.react; if (!r || !r.steps) return null; me.react = null; me.touch = { burn: r.i[12] / r.steps, grain: r.i[13] / r.steps, wet: r.i[14] / r.steps }; me.zones = [0, 1, 2, 3].map(k => { const a = k * 16 + 28, n = r.steps * 8 * S ** 3; return { steam: r.i[a] / n, weight: r.i[a + 1] / 100 / n, liquid: r.i[a + 2] / n, hot: r.i[a + 3] / n }; }); return r; }; // в отмеченных местах: пар, вес в блоках воды, жидкость, раскалённое; // last: после какого шага посчитано
+me.takeReact = () => { const r = me.react; if (!r || !r.steps) return null; me.react = null; me.touch = { burn: r.i[12] / r.steps, grain: r.i[13] / r.steps, wet: r.i[14] / r.steps }; me.zones = [0, 1, 2].map(k => { const a = k * 16 + 28, n = r.steps * 8 * S ** 3; return { steam: r.i[a] / n, weight: r.i[a + 1] / 100 / n, liquid: r.i[a + 2] / n, hot: r.i[a + 3] / n }; }); return r; }; // в отмеченных местах: пар, вес в блоках воды, жидкость, раскалённое; // last: после какого шага посчитано
 
   me.write = write; me.seen = seen;
   return me;

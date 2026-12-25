@@ -1,4 +1,4 @@
-// Видимые грани блоков, по 12 байт на грань: место и сторона; плитка, выпуклые рёбра, тень в углах, оттенок; вид блока.
+// Видимые грани блоков, по 12 байт на грань: место, сторона и далёкая тень; плитка, выпуклые рёбра, тень в углах, оттенок; вид блока.
 // Сетка нарезана кусками 16×16, чтобы не рисовать то, чего не видно, и перестраивать только изменённое
 import { T } from '../stages/blocks.js';
 import { TILES } from './rich/tiles.js';
@@ -18,7 +18,15 @@ const tileCache = new Map(), tileOf = (kind, axis, y, covered) => { const key = 
 
 // Стороны: +x −x +y −y +z −z; вдоль плитки идут оси: вправо и вверх
 const N = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], A = [[0, 0, 1], [0, 0, 1], [1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 0, 0]], B = [[0, 1, 0], [0, 1, 0], [0, 0, 1], [0, 0, 1], [0, 1, 0], [0, 1, 0]];
-export function facesOf({ map, size: [W, H, D] }, [x0, x1, z0, z1] = [0, W, 0, D]) {
+// Тень от солнца для всей страны разом: для каждого столбца высота, выше которой светло. Идём от солнца, тень спускается по лучу
+export function sunHeights({ map, size: [W, H, D] }, sun) {
+  const high = new Float32Array(W * D), out = new Float32Array(W * D); for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { let y = H - 1; while (y >= 0 && !map[x + W * (y + H * z)]) y--; high[x + W * z] = y + 1; }
+  const [a, y, c] = sun, alongX = Math.abs(a) >= Math.abs(c), main = alongX ? a : c, side = alongX ? c / Math.abs(a) : a / Math.abs(c), dir = main > 0 ? 1 : -1, drop = y / Math.abs(main), M = alongX ? W : D, N = alongX ? D : W, id = (m, n) => alongX ? m + W * n : n + W * m;
+  for (let i = 1; i < M; i++) { const m = dir > 0 ? M - 1 - i : i, q = m + dir; for (let n = 0; n < N; n++) { const p = n + side, k = Math.floor(p), f = p - k, v = j => { if (j < 0 || j >= N) return 0; const e = id(q, j); return Math.max(high[e], out[e]); }; out[id(m, n)] = v(k) * (1 - f) + v(k + 1) * f - drop; } }
+  return { high, low: out };
+}
+export function facesOf({ map, size: [W, H, D] }, [x0, x1, z0, z1] = [0, W, 0, D], shade = null) {
+  const lit = (x, y, z, f) => { if (!shade) return 15; if (f === 3) return 0; const u = x + N[f][0], v = z + N[f][2]; if (u < 0 || v < 0 || u >= W || v >= D) return 15; const e = u + W * v; if (shade.high[e] > y + 1.01) return 0; return Math.round(15 * Math.max(0, Math.min(1, (y + (f === 2 ? 1 : .5) - shade.low[e]) / 1.4 + .5))); };
   const clear = new Uint8Array(256); clear[0] = clear[T.GLASS] = 1; const X = W, Y = W * H, solid = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D && !clear[map[x + X * y + Y * z]]; let out = new Uint32Array(6000), n = 0, lo = H, hi = 0;
   for (let z = z0; z < z1; z++) for (let y = 0; y < H; y++) for (let x = x0, i = x0 + X * y + Y * z; x < x1; x++, i++) {
     const kind = map[i]; if (clear[kind]) continue;
@@ -27,7 +35,7 @@ export function facesOf({ map, size: [W, H, D] }, [x0, x1, z0, z1] = [0, W, 0, D
       const l = solid(ux - p[0], uy - p[1], uz - p[2]), r = solid(ux + p[0], uy + p[1], uz + p[2]), d = solid(ux - q[0], uy - q[1], uz - q[2]), u = solid(ux + q[0], uy + q[1], uz + q[2]); let word = first + h % many;
       if (!l && !solid(x - p[0], y - p[1], z - p[2])) word |= 256; if (!r && !solid(x + p[0], y + p[1], z + p[2])) word |= 512; if (!d && !solid(x - q[0], y - q[1], z - q[2])) word |= 1024; if (!u && !solid(x + q[0], y + q[1], z + q[2])) word |= 2048;
       const corner = (s, t, i, j) => s && t ? 0 : 3 - s - t - solid(ux + p[0] * i + q[0] * j, uy + p[1] * i + q[1] * j, uz + p[2] * i + q[2] * j); word |= corner(l, d, -1, -1) << 12 | corner(r, d, 1, -1) << 14 | corner(l, u, -1, 1) << 16 | corner(r, u, 1, 1) << 18;
-      if (n + 3 > out.length) { const big = new Uint32Array(out.length * 2); big.set(out); out = big; } out[n++] = (x | y << 9 | z << 16 | f << 25) >>> 0; out[n++] = (word | (h >>> 8 & 255) << 20) >>> 0; out[n++] = kind; if (y < lo) lo = y; if (y + 1 > hi) hi = y + 1;
+      if (n + 3 > out.length) { const big = new Uint32Array(out.length * 2); big.set(out); out = big; } out[n++] = (x | y << 9 | z << 16 | f << 25 | lit(x, y, z, f) << 28) >>> 0; out[n++] = (word | (h >>> 8 & 255) << 20) >>> 0; out[n++] = kind; if (y < lo) lo = y; if (y + 1 > hi) hi = y + 1;
     }
   }
   return { data: out.subarray(0, n), count: n / 3, box: [x0, Math.min(lo, hi), z0, x1, hi, z1] };
@@ -41,10 +49,10 @@ export const faceWGSL = `fn facePos(vi:u32,a:u32,uv:ptr<function,vec2f>,n:ptr<fu
 
 // Земля на видеокарте: куски со своими буферами. ask(кусок) говорит, виден ли он
 export function createFaces(dev, buffer) {
-  let chunks = [], land = null; const U = GPUBufferUsage, me = { get count() { return chunks.reduce((a, c) => a + c.count, 0); } };
-  const span = k => [k * CHUNK, Math.min((k + 1) * CHUNK, 1e9)], build = c => { const f = facesOf(land, c.area); c.count = f.count; c.box = f.box; if (!c.buf || c.buf.size < f.data.byteLength) { if (c.buf) c.buf.destroy(); c.buf = buffer(Math.max(48, Math.ceil(f.data.byteLength * (land.big ? 1.15 : 1))), U.VERTEX | U.COPY_DST); } if (f.count) dev.queue.writeBuffer(c.buf, 0, f.data); };
-  me.set = l => { for (const c of chunks) c.buf.destroy(); land = l; chunks = []; const [W, , D] = l.size; for (let z = 0; z < D; z += CHUNK) for (let x = 0; x < W; x += CHUNK) { const c = { area: [x, Math.min(W, x + CHUNK), z, Math.min(D, z + CHUNK)], buf: null, count: 0 }; build(c); chunks.push(c); } };
-  me.touch = (x, z) => { for (const c of chunks) if (x >= c.area[0] - 1 && x <= c.area[1] && z >= c.area[2] - 1 && z <= c.area[3]) c.stale = true; }; me.refresh = () => { for (const c of chunks) if (c.stale) { c.stale = false; build(c); } }; // после раскопок
+  let chunks = [], land = null, sun = null, shade = null; const U = GPUBufferUsage, me = { get count() { return chunks.reduce((a, c) => a + c.count, 0); } };
+  const span = k => [k * CHUNK, Math.min((k + 1) * CHUNK, 1e9)], build = c => { const f = facesOf(land, c.area, shade); c.count = f.count; c.box = f.box; if (!c.buf || c.buf.size < f.data.byteLength) { if (c.buf) c.buf.destroy(); c.buf = buffer(Math.max(48, Math.ceil(f.data.byteLength * (land.big ? 1.15 : 1))), U.VERTEX | U.COPY_DST); } if (f.count) dev.queue.writeBuffer(c.buf, 0, f.data); };
+  me.set = (l, to) => { if (l === land && me.count) return; for (const c of chunks) c.buf.destroy(); land = l; sun = to; shade = land.big && sun ? sunHeights(land, sun) : null; chunks = []; const [W, , D] = l.size; for (let z = 0; z < D; z += CHUNK) for (let x = 0; x < W; x += CHUNK) { const c = { area: [x, Math.min(W, x + CHUNK), z, Math.min(D, z + CHUNK)], buf: null, count: 0 }; build(c); chunks.push(c); } };
+  me.touch = (x, z) => { for (const c of chunks) if (x >= c.area[0] - 1 && x <= c.area[1] && z >= c.area[2] - 1 && z <= c.area[3]) c.stale = true; }; me.refresh = () => { if (chunks.some(c => c.stale) && land.big && sun) shade = sunHeights(land, sun); for (const c of chunks) if (c.stale) { c.stale = false; build(c); } }; // после раскопок
   me.draw = (r, ask) => { for (const c of chunks) if (c.count && (!ask || ask(c.box))) { r.setVertexBuffer(0, c.buf); r.draw(6, c.count); } };
   return me;
 }

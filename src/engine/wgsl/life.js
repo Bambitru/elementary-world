@@ -1,5 +1,5 @@
 // Список кубиков: появление, число, показ на экране и склейка лишних
-import { common } from './common.js';
+import { common, liveFn } from './common.js';
 import { propsWGSL } from '../../materials.js';
 
 // Сначала занимаем освободившиеся места, потом конец списка
@@ -36,7 +36,7 @@ export const COMMIT = c => common(c) + `
 }`;
 
 // Положение на экране: дрожь меньше волоса не показываем
-export const SHOW = c => common(c) + propsWGSL() + `
+export const SHOW = c => common(c) + liveFn + propsWGSL() + `
 @group(0) @binding(0) var<uniform> U:Par;
 @group(0) @binding(1) var<storage,read> pos:array<vec4f>;
 @group(0) @binding(2) var<storage,read> vel:array<vec4f>;
@@ -47,13 +47,14 @@ export const SHOW = c => common(c) + propsWGSL() + `
 @group(0) @binding(7) var<storage,read_write> react:array<atomic<i32>>;
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){
   let i=g.x; if(i>=cnt[0]){return;} let P=pos[i]; let m=matOf(P.w);
+  if(u32(P.w+0.5)<DEAD&&!live(P.xyz)){ dsp[i*2u]=vec4f(P.xyz,dsp[i*2u].w); dsp[i*2u+1u]=P; return; } // за краем окна всё замерло
   // чего касается шар (он всегда предмет номер 0): лава, сыпучее, вода
   if(u32(P.w+0.5)<DEAD&&B[0].p.w>0.0&&gasOf(m)<0.5){
     let burn=burnsOf(m)>0.5; let wet=shearOf(m)<=0.0;
     if(length(P.xyz-B[0].p.xyz)<B[0].e.x+select(2.0,0.6,burn||wet)){ let k=i32(numOf(P.w)); if(burn){ atomicAdd(&react[12],k); } else if(wet){ atomicAdd(&react[14],k); } else { atomicAdd(&react[13],k); } }
   }
   // сколько вещества собралось в отмеченных местах: пар под колпаком, груз на плите. Место k пишет в предмет k+1
-  if(u32(P.w+0.5)<DEAD){ for(var z=0u;z<4u;z++){ let a=U.zone[z*2u]; if(a.w<0.5||any(P.xyz<a.xyz)||any(P.xyz>U.zone[z*2u+1u].xyz)){continue;}
+  if(u32(P.w+0.5)<DEAD){ for(var z=0u;z<3u;z++){ let a=U.zone[z*2u]; if(a.w<0.5||any(P.xyz<a.xyz)||any(P.xyz>U.zone[z*2u+1u].xyz)){continue;}
     let r=z*16u+28u; if(m==STEAM){ atomicAdd(&react[r],i32(numOf(P.w))); } else if(gasOf(m)<0.5){ atomicAdd(&react[r+1u],i32(rhoOf(m)*numOf(P.w)*100.0)); if(shearOf(m)<=0.0){ atomicAdd(&react[r+2u],i32(numOf(P.w))); } } if(vel[i].w>230.0){ atomicAdd(&react[r+3u],i32(numOf(P.w))); }
   } }
   let was=dsp[i*2u+1u]; if(u32(P.w+0.5)>=DEAD){ dsp[i*2u]=vec4f(P.xyz,0.0); dsp[i*2u+1u]=P; return; }
