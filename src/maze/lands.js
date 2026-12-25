@@ -21,7 +21,7 @@ export const THINGS = {
   speed: { kind: 'skill', name: 'Быстрее', about: 'Шар катится заметно быстрее', color: [1, .85, .3, 1] },
   jump: { kind: 'skill', name: 'Прыжок', about: 'Пробел: шар прыгает на блок вверх и через ямы', color: [.5, 1, .45, 1] },
   spikes: { kind: 'skill', name: 'Шипы', about: 'Шар больше не скользит по льду', color: [.8, .9, 1, 1] },
-  dash: { kind: 'skill', name: 'Рывок', about: 'Shift: шар выстреливает вперёд, в прыжке тоже, и пробивает треснувшие стены', color: [1, .45, .3, 1] },
+  dash: { kind: 'skill', name: 'Рывок', about: 'Коротко нажмите Shift, и шар выстрелит вперёд. В прыжке тоже: так перелетают широкие провалы', color: [1, .45, .3, 1] },
   hover: { kind: 'skill', name: 'Струя пара', about: 'Держите пробел в воздухе, и шар полетит', color: [.9, .95, 1, 1] },
   bronze: { kind: 'key', name: 'Бронзовый ключ', color: [.85, .52, .26, 1] }, gold: { kind: 'key', name: 'Золотой ключ', color: [1, .8, .2, 1] }, emerald: { kind: 'key', name: 'Изумрудный ключ', color: [.15, .85, .5, 1] },
   sapphire: { kind: 'key', name: 'Сапфировый ключ', color: [.25, .55, 1, 1] }, ruby: { kind: 'key', name: 'Рубиновый ключ', color: [1, .2, .38, 1] },

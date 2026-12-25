@@ -18,12 +18,13 @@ const starsText = n => n === 2 ? 'трёх' : 'двух';
 
 const row = (a, b, look = '') => { const d = document.createElement('div'), x = document.createElement('span'), y = document.createElement('b'); x.textContent = a; y.textContent = b; d.append(x, y); d.className = look; return d; }; // строка итога
 export function createScreen(root) { // root: страница или теневое дерево второго игрока
-  const me = {}, $ = id => root.getElementById(id); let shown = '', hintUntil = 0;
+  const me = {}, $ = id => root.getElementById(id); let shown = '', hintUntil = 0, bagShown = null;
   drawIcon($('back').firstChild, 'back'); drawIcon($('rewind').firstElementChild, 'back');
 
   me.score = (points, kicks) => { const k = points + '/' + kicks; if (k === shown) return; shown = k; $('points').textContent = num(points); $('kicks').textContent = kicks; };
-  me.touch = false; me.hint = (text, ms = 5200) => { $('hint').textContent = words(text, me.touch); hintUntil = performance.now() + ms; $('hint').classList.toggle('on', !!text); };
-  const helpFly = $('mapHelp').textContent; me.fingers = on => { me.touch = on; $('mapHelp').textContent = words(helpFly, on); if (hintUntil) $('hint').textContent = words($('hint').textContent, on); };
+  let said = ''; me.touch = false; me.who = undefined; me.hint = (text, ms = 5200) => { said = text; $('hint').textContent = words(text, me.touch, me.who); hintUntil = performance.now() + ms; $('hint').classList.toggle('on', !!text); };
+  const help = ['how', 'howFly', 'howRoll', 'mapHelp'].map(id => [id, $(id).innerHTML]), retell = () => { for (const [id, text] of help) $(id).innerHTML = words(text, me.touch, me.who); bagShown = null; if (hintUntil) $('hint').textContent = words(said, me.touch, me.who); }; // чем играют, тем и подсказываем
+  me.fingers = on => { me.touch = on; retell(); }; me.seat = who => { if (me.who === who) return; me.who = who; retell(); };
   me.tick = now => { if (hintUntil && now > hintUntil) { $('hint').classList.remove('on'); hintUntil = 0; } };
   me.hinting = () => hintUntil > 0;
   me.pulse = on => $('return').classList.toggle('pulse', on);
@@ -64,14 +65,15 @@ export function createScreen(root) { // root: страница или тенев
   me.closeWon = () => { $('won').hidden = true; }; me.isWon = () => !$('won').hidden;
   me.world = (on, maze = false) => { $('places').hidden = !on; $('howFly').hidden = !on; $('how').hidden = on || maze; $('howRoll').hidden = !maze; $('time').hidden = !on; $('return').textContent = on ? 'Шар сюда' : 'Вернуть шар'; $('return').hidden = maze; $('quest').hidden = !maze; $('news').hidden = true; $('oops').hidden = true; $('won').classList.remove('maze'); $('game').classList.toggle('maze', maze); };
   // ---------- лабиринт ----------
-  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let bagShown = null, newsUntil = 0;
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let newsUntil = 0;
   me.land = name => { $('landName').textContent = name; };
   me.quest = q => { // дорога, сумка, запас элементов
     $('roadBar').firstChild.style.width = Math.round(q.part / (q.parts - 1) * 100) + '%'; $('roadText').textContent = `${clock(q.time)}, откатов ${q.backs}, кристаллов ${q.gems} из ${q.all}`; $('landName').textContent = q.land;
-    const skills = Object.entries(q.skills).filter(([, n]) => n > 0), key = q.keys.join() + skills.join(); if (key !== bagShown) { bagShown = key; const box = $('bag'); box.textContent = ''; for (const k of KEYS) box.append(icon(k, q.keys.includes(k) ? '' : 'none')); for (const [k, n] of skills) { const c = icon(k), w = document.createElement('span'); w.append(c); if (n > 1) { const b = document.createElement('i'); b.textContent = n; w.append(b); } box.append(w); } $('howMore').innerHTML = (q.skills.jump ? 'Пробел: прыжок' + (q.skills.hover ? ', держать: лететь' : '') + '<br>' : '') + (q.skills.dash ? 'Shift: рывок<br>' : ''); }
+    const skills = Object.entries(q.skills).filter(([, n]) => n > 0), key = q.keys.join() + skills.join(); if (key !== bagShown) { bagShown = key; const box = $('bag'); box.textContent = ''; for (const k of KEYS) box.append(icon(k, q.keys.includes(k) ? '' : 'none')); for (const [k, n] of skills) { const c = icon(k), w = document.createElement('span'); w.append(c); if (n > 1) { const b = document.createElement('i'); b.textContent = n; w.append(b); } box.append(w); } $('howMore').innerHTML = words('Shift: держать, чтобы разогнаться<br>' + (q.skills.dash ? 'Shift коротко: рывок<br>' : '') + (q.skills.jump ? 'Пробел: прыжок' + (q.skills.hover ? ', держать: лететь' : '') + '<br>' : ''), me.touch, me.who); }
+    $('boost').hidden = !(q.boost > .004); if (q.boost > .004) { $('boost').firstChild.textContent = `Скорость ${100 + Math.round(q.boost * 100)}%`; $('boost').lastChild.firstChild.style.width = Math.round(q.boost * 100) + '%'; }
     for (const b of $('bar').children) { const v = q.charge[b.dataset.tool]; if (v !== undefined) b.style.setProperty('--left', Math.round(v * 100) + '%'); } if (newsUntil && performance.now() > newsUntil) { newsUntil = 0; $('news').hidden = true; }
   };
-  me.news = (id, { name, kind }, about) => { drawIcon($('news').firstElementChild, id); $('newsName').textContent = (kind === 'element' ? 'Новый элемент: ' : kind === 'skill' ? 'Новое умение: ' : '') + name; $('newsText').textContent = words(about, me.touch); $('news').hidden = false; newsUntil = performance.now() + 6500; };
+  me.news = (id, { name, kind }, about) => { drawIcon($('news').firstElementChild, id); $('newsName').textContent = (kind === 'element' ? 'Новый элемент: ' : kind === 'skill' ? 'Новое умение: ' : '') + name; $('newsText').textContent = words(about, me.touch, me.who); $('news').hidden = false; newsUntil = performance.now() + 6500; };
   me.oops = why => { $('oops').hidden = !why; $('oopsText').textContent = why; };
   me.mazeWon = (r, was, save) => {
     const n = stars(r.points); [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i < n ? 'got' : ''; });

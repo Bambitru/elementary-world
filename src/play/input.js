@@ -1,13 +1,13 @@
 // Мышь, пальцы и клавиши. Левая кнопка и один палец это рука, правая кнопка и два пальца вращают остров
 export function createInput(canvas, camera) {
-  const me = { x: 0, y: 0, down: false, up: false, start: false, over: false, touch: false, flip: false, onWheel: null, turn: (dx, dy) => camera.turn(dx, dy), zoom: k => camera.zoom(k) }, fingers = new Map(); let pinch = null, orbit = null;
+  const me = { x: 0, y: 0, down: false, up: false, start: false, over: false, touch: false, flip: false, shiftTurns: true, onWheel: null, turn: (dx, dy) => camera.turn(dx, dy), zoom: k => camera.zoom(k) }, fingers = new Map(); let pinch = null, orbit = null;
   const place = e => { const r = canvas.getBoundingClientRect(); const s = me.flip ? -1 : 1; me.x = ((e.clientX - r.left) / r.width * 2 - 1) * s; me.y = (1 - (e.clientY - r.top) / r.height * 2) * s; me.over = true; }, side = () => me.flip ? -1 : 1;
   me.used = () => { me.start = false; me.up = false; }; me.release = () => { me.down = false; me.start = false; me.up = false; };
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
     canvas.setPointerCapture(e.pointerId); me.touch = e.pointerType === 'touch';
     if (me.touch) { fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size > 1) { me.release(); pinch = null; return; } }
-    if (e.button === 1 || e.button === 2 || (e.button === 0 && e.shiftKey)) { orbit = [e.clientX, e.clientY]; return; }
+    if (e.button === 1 || e.button === 2 || (e.button === 0 && e.shiftKey && me.shiftTurns)) { orbit = [e.clientX, e.clientY]; return; }
     place(e); me.down = true; me.start = true;
   });
   canvas.addEventListener('pointermove', e => {
@@ -19,6 +19,6 @@ export function createInput(canvas, camera) {
   });
   const end = e => { const many = fingers.size > 1; fingers.delete(e.pointerId); if (many) { pinch = null; return; } if (orbit) { orbit = null; return; } if (me.down) { me.down = false; me.up = true; } if (e.pointerType === 'touch') me.over = false; };
   canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end); canvas.addEventListener('pointerleave', () => { if (!me.down) me.over = false; });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); if (!(me.onWheel && me.onWheel(e.deltaY))) me.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); const d = e.deltaY || e.deltaX; if (!(me.onWheel && me.onWheel(d))) me.zoom(Math.exp(d * .001)); }, { passive: false }); // с Shift колесо крутит вбок
   return me;
 }

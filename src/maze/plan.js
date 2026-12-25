@@ -50,7 +50,7 @@ function bigMaze(g, L, [, w, d, a, c, seed], last) {
   if (L.id === 'volcano') pick(4, (x, z, along) => { const [x0, x1, z0, z1] = cellOf(x, z); if (along) g.set(x0, x1, 3, 3, z0 + 1, z0 + 1, T.MAGMA); else g.set(x0 + 1, x0 + 1, 3, 3, z0, z1, T.MAGMA); });
   if (L.id !== 'garden' || w > 1) { take.push([L.key, spot(...m.key)]); g.set(m.key[0] * 4 + 4, m.key[0] * 4 + 4, 3, 3, m.key[1] * 4 + 4, m.key[1] * 4 + 4, L.trim); } for (const p of m.gems) take.push(['gem', spot(...p)]); if (w === 1) take.length = 0;
   const dx = X - 2, dz = row(c), door = w > 1 ? { key: L.key, box: [dx, dx, 4, 5, dz, dz + 2] } : null; if (door) { g.set(dx, dx, 4, 5, dz, dz + 2, L.lock); g.set(dx, dx, 6, 6, dz - 1, dz + 3, L.lock); }
-  return { size: [w, d], enter: row(a) + 1.5, leave: row(c) + 1.5, take, door, maze: { ...m, seed }, path: m.route.map(([x, z]) => at(x, z)), hint: w > 1 ? 'Большой лабиринт. Где-то в нём лежит ключ от двери' : 'Катите шар клавишами WASD. Правая кнопка мыши поворачивает взгляд' };
+  return { size: [w, d], enter: row(a) + 1.5, leave: row(c) + 1.5, take, door, maze: { ...m, seed }, path: m.route.map(([x, z]) => at(x, z)), hint: w > 1 ? 'Большой лабиринт. Где-то в нём лежит ключ от двери' : 'Катите шар клавишами WASD, а с зажатым Shift он разгоняется. Правая кнопка мыши поворачивает взгляд' };
 }
 function port(g, L, prize) { // площадка перелёта
   g.base(0, 13, 2, 14); lane(g, L, 0, 2); for (let x = 5; x <= 12; x++) for (let z = 4; z <= 12; z++) { const r = Math.hypot(x - 8.5, z - 8); if (r < 4.4) g.set(x, x, 3, 3, z, z, r > 3.3 ? L.trim : r < 1.7 ? P.PORT : L.stone); } g.set(13, 13, 4, 5, 2, 14, L.wall); g.set(3, 13, 4, 5, 2, 2, L.wall); g.set(3, 13, 4, 5, 14, 14, L.wall); g.set(2, 2, 4, 5, 3, 6, L.wall); g.set(2, 2, 4, 5, 10, 13, L.wall);

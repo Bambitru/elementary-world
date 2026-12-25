@@ -11,6 +11,8 @@ import { labyrinth } from '../../src/maze/plan.js';
 import { KEYS } from '../../src/maze/lands.js';
 import { emptySave, mergeSaves, readSave } from '../../src/score.js';
 import { facesOf } from '../../src/view/faces.js';
+import { createTools } from '../../src/play/tools.js';
+import { createInput } from '../../src/play/input.js';
 import { runAt, walker } from './walker.js';
 
 let W; before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; W = labyrinth(); });
@@ -75,4 +77,35 @@ test('стена между глазом и шаром тает, и курсор
   const w = start(4), p = W.parts[4], [ex, ey, ez] = p.entry; w.bodies.ball.rb.setTranslation({ x: ex + 2.6, y: ey, z: ez + 4 }, true); w.camera.update(1.6); const t = w.bodies.ball.rb.translation(); w.camera.eye = [t.x, t.y + 4, t.z - 8]; // глаз с севера: между ним и шаром стена
   const wall = [Math.floor(t.x), p.floor + 1, Math.floor(ez) + 2], side = [wall[0] + 3, wall[1], wall[2]]; w.game.dig.edit([[...wall, 1], [...side, 1]]); assert.ok(w.q.faded(...wall), 'стена перед шаром'); assert.ok(!w.q.faded(...side), 'стена в стороне'); assert.ok(!w.q.faded(wall[0], p.floor - 1, wall[2]), 'пол не тает');
   w.step(1); w.camera.eye = [t.x, t.y + 4, t.z - 8]; const eye = w.camera.eye, d = [t.x - eye[0], t.y + .5 - eye[1], t.z - eye[2]], l = Math.hypot(...d), dir = d.map(v => v / l), hit = w.bodies.ray(eye, dir, null, w.q.faded); assert.ok(hit.body === w.bodies.ball, 'луч упёрся в невидимую стену'); assert.ok(!w.bodies.ray(eye, dir).body);
+});
+test('шар стоит между глазом и целью: курсор его не замечает, и мороз ложится на воду за ним', () => {
+  const w = start(19), p = W.parts[19], input = { x: 0, y: 0, down: true, start: true, up: false, over: true, used() { this.start = this.up = false; } }, seen = [], none = () => new Proxy({}, { get: () => () => { } }), tools = createTools({ cfg: makeConfig(3), matter: { pick: null, touch: {}, add() { }, alive: () => 0, origin: w.bodies.origin }, bodies: w.bodies, camera: w.camera, input, game: w.game, screen: none(), bus: createBus() });
+  w.go(p.org[0] + 3.6, p.org[2] + 8.5); w.q.view(1); w.camera.update(1.6); const may = w.q.may; w.q.may = (id, at, dt, use) => { seen.push(at); return may(id, at, dt, use); }; const b = w.bodies.ball.rb.translation(), heat = []; w.bodies.heat = o => heat.push(o.kind); // целимся точно в шар: за ним яма
+  const s = w.camera.project({ x: b.x, y: b.y + .1, z: b.z }); Object.assign(input, { x: s.x, y: s.y }); tools.choose('cold', true); tools.step(0, DT); const a = seen[0]; assert.ok(a, 'курсор пропал'); assert.ok(a.x - b.x > .9, `курсор остался на шаре: ${(a.x - b.x).toFixed(2)}`); assert.deepEqual(heat, [], 'мороз достался шару');
+});
+
+// ---------- разгон ----------
+const flat = (w, k) => { const p = W.parts[k], y = p.floor - 1, list = []; for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) { for (let h = y + 1; h < y + 5; h++) list.push([p.org[0] + x, h, p.org[2] + z, 0]); list.push([p.org[0] + x, y, p.org[2] + z, 1]); } w.game.dig.edit(list); w.bodies.ball.rb.setTranslation({ x: p.org[0] + 8, y: p.floor + .76, z: p.org[2] + 8 }, true); w.bodies.ball.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); w.step(5); return p; };
+const circle = (w, sec) => { const p = W.parts[w.q.part], n = Math.round(sec * 60); let top = 0; for (let i = 0; i < n; i++) { const t = w.bodies.ball.rb.translation(), a = Math.atan2(t.z - p.org[2] - 8, t.x - p.org[0] - 8) + .9, x = p.org[0] + 8 + Math.cos(a) * 4 - t.x, z = p.org[2] + 8 + Math.sin(a) * 4 - t.z, l = Math.hypot(x, z) || 1; w.q.want = [z / l, x / l]; w.step(1); const v = w.bodies.ball.rb.linvel(); top = Math.max(top, Math.hypot(v.x, v.z)); } return top; }; // катаемся по кругу на ровном месте
+test('держим Shift: каждую секунду плюс пять процентов, до двухсот. Отпустили: снова обычная скорость', () => {
+  const w = start(1); flat(w, 1); const usual = circle(w, 3); assert.equal(w.q.info().boost, 0); assert.ok(usual < 2.85, `обычная ${usual.toFixed(2)}`);
+  w.q.haste(true); circle(w, 4); assert.ok(Math.abs(w.q.info().boost - .2) < .011, `через 4 с ${w.q.info().boost}`); const now = circle(w, 1); assert.ok(now > usual * 1.15 && now < usual * 1.35, `скорость ${now.toFixed(2)} против ${usual.toFixed(2)}`); circle(w, 17); assert.equal(w.q.info().boost, 1); const top = circle(w, 2); assert.ok(top > usual * 1.8 && top < usual * 2.15, `на пределе ${top.toFixed(2)}`);
+  w.q.haste(false); circle(w, 1.5); assert.equal(w.q.info().boost, 0); assert.ok(circle(w, 1) < usual * 1.1);
+});
+test('стоим и держим Shift: разгон не копится, без Shift тоже', () => { const w = start(1); flat(w, 1); w.q.want = [0, 0]; w.q.haste(true); w.step(120); assert.equal(w.q.info().boost, 0); w.q.haste(false); circle(w, 2); assert.equal(w.q.info().boost, 0); });
+test('рывок остался на коротком нажатии: на земле держим и разгоняемся, в прыжке рывок сразу', () => {
+  const w = start(27), p = flat(w, 27), v = () => { const a = w.bodies.ball.rb.linvel(); return Math.hypot(a.x, a.z); }; assert.ok(w.q.skills.dash); circle(w, 1); w.q.haste(true); let top = circle(w, 1); assert.ok(top < 7.5, `удержание не должно дёргать: ${top.toFixed(1)}`); w.q.haste(false); top = circle(w, .3); assert.ok(top < 7.5, 'после долгого удержания рывка нет');
+  circle(w, 1); w.q.haste(true); circle(w, .1); w.q.haste(false); top = circle(w, .1); assert.ok(top > 12, `короткое нажатие: ${top.toFixed(1)}`); circle(w, 1.5); w.q.leap(true); circle(w, .12); w.q.leap(false); w.q.haste(true); top = circle(w, .06); assert.ok(top > 12, `в прыжке сразу: ${top.toFixed(1)}`); w.q.haste(null); circle(w, 1.5); w.q.haste(true); circle(w, .05); w.q.haste(null); assert.ok(circle(w, .2) < 7.5, 'окно потеряло клавиатуру: рывка нет'); assert.ok(p);
+});
+test('разгон не теряется в дверях, а после ошибки начинается заново', () => {
+  const w = start(0); w.q.haste(true); assert.ok(w.part(0), w.stuck); assert.equal(w.q.part, 1); assert.ok(w.q.info().boost > .2, `разгон ${w.q.info().boost}`); w.bodies.ball.rb.setTranslation({ x: W.parts[1].org[0] + 2, y: -20, z: W.parts[1].org[2] + 8.5 }, true); w.step(3); assert.ok(w.q.back); w.q.returned(true); assert.equal(w.q.info().boost, 0);
+});
+test('с разгоном большой лабиринт проходится заметно быстрее и без ошибок', () => {
+  const time = fast => { const w = start(16); if (fast) w.q.haste(true); assert.ok(w.part(16), w.stuck); return w.q.time; }, a = time(false), b = time(true); assert.ok(b < a * .72, `${a.toFixed(0)} с и ${b.toFixed(0)} с`);
+});
+test('проскочил мимо элемента: он всё равно достаётся шару, иначе дальше не пройти', () => {
+  const w = start(18), q = W.parts[19]; w.bodies.ball.rb.setTranslation({ x: q.entry[0] + .6, y: q.entry[1], z: q.entry[2] }, true); w.step(6); assert.equal(w.q.part, 19); assert.equal(w.q.skills.spikes, 1); assert.equal(w.q.gems.length, 0, 'кристаллы только сам');
+});
+test('Shift с левой кнопкой вращает остров, а в лабиринте льёт: там Shift занят разгоном', () => {
+  const on = {}, canvas = { addEventListener: (t, f) => { on[t] = f; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }), setPointerCapture() { } }, input = createInput(canvas, { turn() { }, zoom() { } }), press = () => { on.pointerdown({ pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, clientX: 50, clientY: 50 }); const d = input.down; on.pointerup({ pointerId: 1, pointerType: 'mouse' }); return d; }; assert.equal(press(), false); input.shiftTurns = false; assert.equal(press(), true); input.shiftTurns = true; assert.equal(press(), false);
 });

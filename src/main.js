@@ -36,14 +36,14 @@ async function start() {
   async function sit(n) { const seat = n ? table.open() : document, own = n ? createScreen(seat) : screen, lent = gpu.lend(), p = await createPlayer({ n, seat, screen: own, gpu: lent, rapier: RAPIER, room }); p.gpu = lent; players[n] = p; own.on('two', () => two(players.length < 2)); own.on('turn', () => { table.flip(); remember({ facing: table.flipped }); p.flip(table.flipped); own.pressed('turn', table.flipped); }); if (document.fullscreenEnabled) { own.el('full').hidden = false; own.on('full', wide); } return p; }
   const wide = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { }); }; document.addEventListener('fullscreenchange', () => { for (const p of players) p.screen.pressed('full', !!document.fullscreenElement); });
   async function two(on) { // второй игрок садится или уходит. Первый в это время играет дальше
-    if (busy || dead || on === players.length > 1) return; busy = true; const say = () => { for (const p of players) { p.screen.pressed('two', players.length > 1); p.screen.el('turn').hidden = players.length < 2 || !p.n; } };
+    if (busy || dead || on === players.length > 1) return; busy = true; const say = () => { for (const p of players) { p.screen.seat(players.length > 1 ? p.n : undefined); p.screen.pressed('two', players.length > 1); p.screen.el('turn').hidden = players.length < 2 || !p.n; } };
     try { if (on) { if (hardware().facing) table.flip(true); const p = await sit(1); p.flip(table.flipped); p.screen.pressed('turn', table.flipped); } else { const p = players.pop(); p.letGo(); p.gpu.free(); table.close(); } remember({ two: on || undefined }); }
     catch (e) { console.error(e); if (players.length > 1) players.pop(); table.close(); players[0].screen.hint('Видеокарта не потянула вторую игру', 7000); gpu.error = ''; } finally { busy = false; say(); }
   }
 
   // ---------- клавиши ----------
   const key = (e, down) => { // одному все клавиши, двоим поровну
-    if (e.ctrlKey || e.metaKey || e.altKey) return; const { who, code } = keysOf(e.code, players.length > 1), p = players[who]; if (!p) return; const at = table.active();
+    if (down && (e.ctrlKey || e.metaKey || e.altKey)) return; const { who, code } = keysOf(e.code, players.length > 1), p = players[who]; if (!p) return; const at = table.active();
     p[down ? 'keydown' : 'keyup']({ code, shift: who ? code.startsWith('Shift') && down : e.shiftKey, repeat: e.repeat, free: !at || at === document.body, stop: () => e.preventDefault() });
   };
   addEventListener('keydown', e => key(e, true)); addEventListener('keyup', e => key(e, false)); addEventListener('blur', () => { for (const p of players) p.letGo(); });
