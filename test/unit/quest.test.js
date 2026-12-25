@@ -109,3 +109,8 @@ test('проскочил мимо элемента: он всё равно до�
 test('Shift с левой кнопкой вращает остров, а в лабиринте льёт: там Shift занят разгоном', () => {
   const on = {}, canvas = { addEventListener: (t, f) => { on[t] = f; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }), setPointerCapture() { } }, input = createInput(canvas, { turn() { }, zoom() { } }), press = () => { on.pointerdown({ pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, clientX: 50, clientY: 50 }); const d = input.down; on.pointerup({ pointerId: 1, pointerType: 'mouse' }); return d; }; assert.equal(press(), false); input.shiftTurns = false; assert.equal(press(), true); input.shiftTurns = true; assert.equal(press(), false);
 });
+test('и на полном разгоне через стены большого лабиринта не перелететь', () => {
+  for (const k of [16, 22, 27]) { const w = start(k), p = W.parts[k], [ex, , ez] = p.entry, b = w.bodies.ball.rb; w.q.haste(true); w.q.want = [1, 0]; w.step(21 * 60); assert.equal(w.q.info().boost, 1); let far = 0; // разбег вдоль дорожки, прыжок, удар в стену сбоку и спереди
+    for (const [right, ahead] of [[1, 0], [-1, 0], [.7, .7], [-.7, .7], [.35, .94], [-.35, .94]]) { b.setTranslation({ x: ex + .4, y: p.floor + .76, z: ez }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); for (let j = 0; j < 4; j++) { w.q.want = [right, ahead]; w.step(9); w.q.leap(true); if (w.q.skills.dash) w.q.rush(); w.step(3); w.q.leap(false); w.step(40); const t = b.translation(); if (t.y > p.floor + 2.4) far = Math.max(far, t.y - p.floor); } }
+    assert.ok(far < 3.2, `${p.land}: шар оказался на ${far.toFixed(1)} выше пола`); assert.equal(w.q.part, k); }
+});
