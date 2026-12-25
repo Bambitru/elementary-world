@@ -4,8 +4,9 @@ import { M } from '../materials.js';
 import { TOOL } from '../engine/matter.js';
 import { dot, jitter } from '../math.js';
 
-const POUR = { water: [M.water, 20], sand: [M.sand, 20], lava: [M.lava, 1250] }, PLACE = { stone: 'stone', crate: 'crate', ice: 'ice', iron: 'iron' };
-const RING = { hand: [1, 1, 1, .8], hammer: [1, 1, 1, .9], fire: [1, .55, .1, .95], cold: [.55, .9, 1, .95], water: [.4, .75, 1, .9], sand: [1, .88, .55, .9], lava: [1, .5, .15, .9] }, PALE = [.85, .85, .9, .9];
+// что льётся: вещество, температура, радиус струи и скорость в блоках
+const POUR = { water: [M.water, 20, .8, 3.4], sand: [M.sand, 20, .8, 3.4], lava: [M.lava, 1250, .8, 3.4], oil: [M.oil, 20, .5, 3], powder: [M.powder, 20, .3, 2.4], steam: [M.steam, 135, .5, 2.4] }, PLACE = { stone: 'stone', crate: 'crate', ice: 'ice', iron: 'iron', domino: 'domino', barrel: 'barrel' };
+const RING = { hand: [1, 1, 1, .8], hammer: [1, 1, 1, .9], fire: [1, .55, .1, .95], cold: [.55, .9, 1, .95], water: [.4, .75, 1, .9], sand: [1, .88, .55, .9], lava: [1, .5, .15, .9], oil: [1, .75, .2, .9], powder: [.55, .55, .62, .9], steam: [.95, .97, 1, .9] }, PALE = [.85, .85, .9, .9];
 const PULL = 3.4, MIN_PULL = .45; // на сколько блоков тянут для полного толчка и меньше чего толчок не считается
 
 export function createTools({ cfg, matter, bodies, camera, input, game, screen, bus }) {
@@ -46,17 +47,17 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
 
     const id = me.id, hp = hit ? at(ht) : null;
     if (id === 'hand') {
-      if (input.start && body) { if (!body.isBall) game.pay('hand', 1); hold = { o: body, h: 1.1, y: hp.y + 1, at: null }; bodies.held = body; body.rb.setAngularDamping(6); }
+      if (input.start && body && !body.fixed) { if (!body.isBall) game.pay('hand', 1); bodies.free(body); hold = { o: body, h: 1.1, y: hp.y + 1, at: null }; bodies.held = body; body.rb.setAngularDamping(6); }
       if (input.down && !hold && !body) { // рука гребёт вещество
         act.tool = TOOL.SWEEP; act.radius = 1.1 * S; if (pick && sweep) { let v = pick.map((p, i) => (p - sweep[i]) / Math.max(dt, .004)); const l = Math.hypot(...v), top = 14 * S; if (l > top) v = v.map(q => q * top / l); act.dir = v; } sweep = pick && [...pick];
       } else sweep = null;
     }
     if (id === 'hammer' && input.down && now - lastHit > 260) {
-      lastHit = now; if (body && body.K.breaks > 1e8) screen.hint(body.isBall ? 'Шар молотом не разбить' : 'Железо крепче молота', 2500);
+      lastHit = now; if (body && (body.isBall || body.fixed || body.kind === 'iron')) screen.hint(body.isBall ? 'Шар молотом не разбить' : body.fixed ? 'Молот здесь не поможет, нужна кнопка' : 'Железо крепче молота', 2500);
       else if (cursor) { const got = bodies.strike(body ? hp : cursor, game.free ? .42 : .62, .6); if (pick) { act.tool = TOOL.HAMMER; act.power = 7 * S; act.radius = .9 * S; } if (got || pick) game.pay('hammer', 1); }
     }
     if ((id === 'fire' || id === 'cold') && input.down) {
-      if (body || pick) game.pay(id, dt); if (body) bodies.heat(body, hp, dt, id);
+      if (body && !body.fixed || pick) game.pay(id, dt); if (body) bodies.heat(body, hp, dt, id);
       if (pick && (!body || pt < ht + .6)) { act.tool = id === 'fire' ? TOOL.FIRE : TOOL.COLD; act.power = id === 'fire' ? 26 : .10; act.radius = 1.15 * S; }
       if (id === 'fire' && cursor) for (let i = 0; i < 2; i++) matter.add((cursor.x + jitter(.5)) * S, (cursor.y + .2 + jitter(.2)) * S, (cursor.z + jitter(.5)) * S, M.smoke, 0, 3 * S, 0, 1050);
     }
@@ -67,8 +68,8 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
   function pour(id, o, d, at, hp, dt) { // широкая спокойная струя с высоты 2,5 блока
     const P = game.stage.pour; if (input.start) pourY = P ? P.y : hp ? hp.y : cursor ? cursor.y : 4; if (!input.down) return;
     if (matter.alive() > matter.budget * 1.3) { if (!screen.hinting()) screen.hint('Кубиков слишком много, кран закрыт. Сейчас они склеятся', 2500); return; }
-    if (d[1] >= -.02 && !cursor) return; const q = d[1] < -.02 ? at(Math.min(60, (pourY - o[1]) / d[1])) : { ...cursor }, [m, temp] = POUR[id], r = .8 * S, sp = 3.4 * S;
-    if (P) { q.x = Math.max(P.x[0], Math.min(P.x[1], q.x)); q.z = Math.max(P.z[0], Math.min(P.z[1], q.z)); } const y = Math.min((pourY + 2.5) * S, NY - 4); let n = 0;
+    if (d[1] >= -.02 && !cursor) return; const q = d[1] < -.02 ? at(Math.min(60, (pourY - o[1]) / d[1])) : { ...cursor }, [m, temp, wide, fast] = POUR[id], r = (P && P.r || wide) * S, sp = fast * S;
+    if (P) { q.x = Math.max(P.x[0], Math.min(P.x[1], q.x)); q.z = Math.max(P.z[0], Math.min(P.z[1], q.z)); } const y = Math.min(P && P.top ? P.top * S : (pourY + 2.5) * S, NY - 4); let n = 0;
     drip += sp * dt; if (drip < .5) return; drip = Math.min(drip - .5, .5);
     for (let a = -r; a <= r; a += .5) for (let c = -r; c <= r; c += .5) if (a * a + c * c <= r * r) { matter.add(q.x * S + a + jitter(.08), y + jitter(.08), q.z * S + c + jitter(.08), m, 0, -sp, 0, temp); n++; }
     if (id in game.poured) game.poured[id] += n; game.pay(id, n / (8 * S ** 3));

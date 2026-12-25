@@ -18,8 +18,8 @@ export const MATERIALS = [
     look: { a: [.33, .32, .36], b: [.50, .49, .53], glow: 1, loose: .9, gloss: .2 }, turns: [{ over: 1120, to: 'lava', bond: 1 }] },
   { key: 'ice', name: 'Ледяная крошка', rho: .92, shear: .45, mu: .45, coh: .30, bond: 1, grav: 1, cond: .08,
     look: { a: [.62, .85, .97], b: [.86, .96, 1], loose: .8, gloss: .85 }, turns: [{ over: 0, latent: 60, to: 'water', T: 2, phi: 1 }] },
-  { key: 'steam', name: 'Пар', rho: .10, grav: -.35, cond: .12, rest: .6, gas: 1, cool: .32,
-    look: { a: [.83, .865, .892], b: [.918, .959, .989], shape: 'puff' }, turns: [{ under: 48, spread: 45, to: 'water', T: 38 }] },
+  { key: 'steam', name: 'Пар', rho: .10, grav: -.35, cond: .12, rest: .6, gas: 1, cool: .14,
+    look: { a: [.83, .865, .892], b: [.918, .959, .989], shape: 'puff' }, turns: [{ under: 44, spread: 36, to: 'water', T: 36 }] },
   { key: 'smoke', name: 'Дым', rho: .08, grav: -.45, cond: .02, rest: .6, gas: 1, cool: 5, life: 150, look: { a: [.192, .184, .192], b: [.288, .276, .288], shape: 'fade', glow: 1 } },
   { key: 'chips', name: 'Щепки', rho: .55, shear: .35, mu: .80, grav: 1, cond: .05,
     look: { a: [.55, .38, .20], b: [.74, .55, .33], glow: 1, loose: 1.4 }, fuel: { over: 300, heat: 9, steps: 70, to: 'smoke', T: 900 } },
@@ -44,7 +44,7 @@ export const propsWGSL = (list = MATERIALS) => Object.entries(PROPS).map(([name,
 export function changesWGSL(list = MATERIALS) {
   const become = t => `m=${ID(t.to)}; e=0.0;` + (t.T !== undefined ? ` T=${f(t.T)};` : '') + (t.bond !== undefined ? ` bond=${f(t.bond)};` : '') + (t.phi !== undefined ? ` phi=${f(t.phi)};` : '');
   const body = m => {
-    const s = []; if (m.cool) s.push(`T-=${f(m.cool)};` + (m.life ? '' : ' if(x.y>f32(NY)-5.0){ T-=1.2; }')); if (m.life) s.push(`e+=1.0; if(e>${f(m.life)}){ m=DEAD; }`);
+    const s = []; if (m.cool) s.push(`T=max(T-${f(m.cool)},min(T,20.0));` + (m.life ? '' : ' if(x.y>f32(NY)-5.0){ T-=1.2; }')); if (m.life) s.push(`e+=1.0; if(e>${f(m.life)}){ m=DEAD; }`);
     if (m.fuel) s.push(`if(T>${f(m.fuel.over)}){ T=max(T,min(T+${f(m.fuel.heat)},${f(m.fuel.top || 1700)})); e+=1.0; if(e>${f(m.fuel.steps)}){ ${become(m.fuel)} } } else { e=0.0; }`);
     const slow = (m.turns || []).filter(t => t.latent), fast = (m.turns || []).filter(t => !t.latent);
     if (slow.length) s.push(slow.map(t => { const up = t.over !== undefined, L = f(up ? t.over : t.under); return `if(T${up ? '>' : '<'}${L}){ e+=(T-${L})/${f(t.latent)}; T=${L}; if(e${up ? '>=1.0' : '<=-1.0'}){ ${become(t)} } }`; }).join(' else ') + (slow.length > 1 ? ' else { e*=0.995; }' : ' else { e*=0.99; }'));

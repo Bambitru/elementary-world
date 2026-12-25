@@ -157,6 +157,7 @@ export const GRID = c => common(c) + `
   }
   if(room>0.1){ vol/=room; } else { vol=-1.0; }
   let vm=0.55/U.dt; v=clamp(v,vec3f(-vm),vec3f(vm));
+  if(vol>=0.0&&m/max(f32(grid[g+4])/SM,0.00001)>0.35){ vol+=HEAVY; } // узел, где есть что-то тяжелее газа
   gv[n]=vec4f(v,vol);
 }`;
 
@@ -180,11 +181,11 @@ fn solid(p:vec3f)->bool{ let b=vec3i(floor(p/S)); if(any(b<vec3i(0))||b.x>=BX||b
   let b=vec3i(floor(x-0.5)); let fx=x-vec3f(b);
   let w0=0.5*(1.5-fx)*(1.5-fx); let w1=0.75-(fx-1.0)*(fx-1.0); let w2=0.5*(fx-0.5)*(fx-0.5);
   var W=array<vec3f,3>(w0,w1,w2);
-  var v=vec3f(0.0); var r0=vec3f(0.0); var r1=vec3f(0.0); var r2=vec3f(0.0); var den=0.0; var free=0.0;
+  var v=vec3f(0.0); var r0=vec3f(0.0); var r1=vec3f(0.0); var r2=vec3f(0.0); var den=0.0; var free=0.0; var thick=0.0;
   for(var kz=0;kz<3;kz++){ for(var ky=0;ky<3;ky++){ let wyz=W[ky].y*W[kz].z; for(var kx=0;kx<3;kx++){
     let w=W[kx].x*wyz; let d=vec3f(f32(kx),f32(ky),f32(kz))-fx;
     let g=gv[nid(b.x+kx,b.y+ky,b.z+kz)]; let q=g.xyz*w; v+=q; r0+=q.x*d; r1+=q.y*d; r2+=q.z*d;
-    if(g.w>=0.0){ den+=g.w*w; free+=w; }
+    if(g.w>=HEAVY){ den+=(g.w-HEAVY)*w; free+=w; thick+=w; } else if(g.w>=0.0){ den+=g.w*w; free+=w; }
   }}}
   r0*=4.0; r1*=4.0; r2*=4.0; den/=max(free,0.2);
   let dt=U.dt; let tr=r0.x+r1.y+r2.z; let rho=rhoOf(m);
@@ -216,7 +217,7 @@ fn solid(p:vec3f)->bool{ let b=vec3i(floor(p/S)); if(any(b<vec3i(0))||b.x>=BX||b
   } else {
     phi=max(den,0.02)*(1.0-dt*tr); s0=vec4f(0.0); s1=vec4f(0.0);
   }
-  if(gas){ v*=1.0-dt*3.0; let h=hash(i*7u+U.frame/6u); let h2=hash(i*13u+U.frame/6u); v+=vec3f(h-0.5,0.0,h2-0.5)*dt*90.0; }
+  if(gas){ v*=1.0-dt*3.0; let h=hash(i*7u+U.frame/6u); let h2=hash(i*13u+U.frame/6u); v+=vec3f(h-0.5,0.0,h2-0.5)*dt*90.0; if(thick>0.25){ v.y=max(v.y,3.2*S); } } // пузырь всплывает сквозь воду, а не ждёт, пока она стечёт
   let sp=length(v);
   // улёгшееся вещество успокаивается, чтобы в покое ничего не дрожало
   if(gas){}

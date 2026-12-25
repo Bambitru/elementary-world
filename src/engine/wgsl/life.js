@@ -79,7 +79,7 @@ var<workgroup> kind:array<atomic<u32>,64>;
 var<workgroup> room:array<atomic<u32>,64>;
 var<workgroup> lead:array<atomic<u32>,64>;
 var<workgroup> sum:array<atomic<i32>,640>; // на клетку: размер, штук, x, y, z, vx, vy, vz, T, сжатие
-fn full(x:i32,y:i32,z:i32)->bool{ if(x<0||y<0||z<0||x>=NX||y>=NY||z>=NZ){return false;} let w=gv[nid(x,y,z)].w; return w<0.0||w>0.72; }
+fn full(x:i32,y:i32,z:i32)->bool{ if(x<0||y<0||z<0||x>=NX||y>=NY||z>=NZ){return false;} var w=gv[nid(x,y,z)].w; if(w>=HEAVY){ w-=HEAVY; } return w<0.0||w>0.72; }
 fn cellOf(x:vec3f,o:vec3i)->i32{ let q=vec3i(floor(x))-o; if(any(q<vec3i(0))||any(q>vec3i(3))){return -1;} return q.x+4*(q.y+4*q.z); }
 fn fits(i:u32)->bool{
   let P=pos[i]; if(u32(P.w+0.5)>=DEAD){return false;} let m=matOf(P.w); if(gasOf(m)>0.5){return false;}

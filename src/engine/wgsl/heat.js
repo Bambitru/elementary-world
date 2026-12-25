@@ -56,7 +56,7 @@ export const HDIFF = c => common(c) + `
     T+=0.10*s;
   }
   // остывание на воздухе: чем меньше вещества вокруг, тем быстрее
-  T-=(T0-AMB)*(1.0-clamp(w,0.0,1.0))*select(0.012,0.0005,T0<45.0);
+  T-=(T0-AMB)*(1.0-clamp(w,0.0,1.0))*select(select(0.012,0.002,T0<190.0),0.0005,T0<45.0);
   if((stat[n]&128u)!=0u){ T=mix(T,1280.0,0.10); }          // горячее дно
   if(U.tool==3u && pick[0].w>0.5){ let d=length(x-pick[0].xyz); T+=U.power*(1.0-smoothstep(U.radius*0.3,U.radius,d)); }
   if(U.tool==4u && pick[0].w>0.5){ let d=length(x-pick[0].xyz); let k=1.0-smoothstep(U.radius*0.3,U.radius,d); T=mix(T,-160.0,k*U.power); }
@@ -91,7 +91,7 @@ export const REACT = c => common(c) + propsWGSL() + changesWGSL() + `
   for(var kz=0;kz<3;kz++){ for(var ky=0;ky<3;ky++){ for(var kx=0;kx<3;kx++){
     let w=W[kx].x*W[ky].y*W[kz].z; let n=nid(b.x+kx,b.y+ky,b.z+kz); t0+=w*tg[n]; t1+=w*tg[NN+n];
   }}}
-  T+=(t1-t0)+(t1-T)*condOf(m);
+  T=clamp(T+(t1-t0)+(t1-T)*condOf(m),min(T,t1),max(T,t1)); // холодное рядом с горячим не остывает, и наоборот
   T=clamp(T,-200.0,1700.0);
   let was=m; let q=turn(m,T,e,bond,phi,x,i); m=q.m; T=q.T; e=q.e; bond=q.bond; phi=q.phi;
   // удар молота рвёт сцепление

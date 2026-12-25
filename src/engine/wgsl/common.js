@@ -11,7 +11,7 @@ const S=${f(c.S)}; const BX=${c.BX}; const BY=${c.BY}; const BZ=${c.BZ};
 const MAXP=${c.MAXP}u; const MAXB=${c.MAXB}u;
 const QX=${c.QX}; const QY=${c.QY}; const QZ=${c.QZ}; const NQ=${c.QX * c.QY * c.QZ}u; const QS=NQ; const QA=2u*NQ+1u;
 const SM=1000000.0; const SP=200000.0; const SQ=1000.0; const ST=2000.0;
-const V0=0.125; const AMB=20.0; const SUB=${c.SUB}u; const RING=16u;
+const V0=0.125; const AMB=20.0; const SUB=${c.SUB}u; const RING=16u; const HEAVY=16.0;
 ${c.ids || idsWGSL()}
 struct Par {
   dt:f32, sub:f32, g:f32, K:f32,

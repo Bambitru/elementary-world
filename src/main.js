@@ -48,14 +48,15 @@ async function start() {
   const view = { pause: false, slow: false, heat: false }; let mix = 1, holdBack = false;
   game.onLoad = toolsOnly => { if (!toolsOnly) { rewind.clear(); tools.reset(); if (FLIGHT && tools.stage !== game.stage) camera.intro(); } screen.toolbar(game.tools, game.stage.price, tools.choose); if (game.tools.length && !(toolsOnly && game.tools.includes(tools.id))) tools.choose(game.tools.includes(tools.id) && !toolsOnly && tools.stage === game.stage ? tools.id : game.tools[0], true); else screen.picked(tools.id); tools.stage = game.stage; };
   function step(now, speed) {
-    const dt = DT * speed, react = matter.takeReact(); if (react) { react.behind = matter.frame - react.last; bodies.push(react); matter.applied = react.last; } tools.step(now, dt);
+    const dt = DT * speed, react = matter.takeReact(); if (react) { react.behind = matter.frame - react.last; bodies.push(react); matter.applied = react.last; } tools.step(now, dt); game.mech.step(dt);
     if (game.caught) { bodies.ball.rb.setLinearDamping(5); bodies.ball.rb.setAngularDamping(5); } if (bodies.step(dt)) game.lostBall(); game.watch(dt);
     bodies.flush((slot, data) => matter.write(matter.buf.vox, data, slot * cfg.VSLOT * 8)); for (const slot of bodies.newborn.splice(0)) matter.forget(slot); const { data, nb } = bodies.pack(undefined, matter.frame - matter.applied), act = tools.act; if (act.tool === TOOL.FIRE || act.tool === TOOL.COLD) act.power *= speed;
     matter.step({ dt, bodies: data, nb, act }); rewind.tick();
   }
+  bus.on('blast', matter.blast); const marks = now => { const out = rewind.active ? [] : tools.marks(now); game.mech.marks((x, y, z, k, c) => out.push([x, y, z, k, c])); return out; };
   function frame(now, seconds, opt) {
     draw.resize(); camera.update(draw.aspect, LIVE ? seconds : undefined); bodies.flush((slot, data) => matter.write(matter.buf.vox, data, slot * cfg.VSLOT * 8));
-    draw.frame({ uniform: camera.uniform(S, { theme: game.stage.theme, time: matter.clock, mix, heat: view.heat }), cam: camera, time: now / 1000, seconds, mix, heat: view.heat, back: rewind.active, bodies: bodies.pack(mix), eye: camera.eye, dir: input.over ? camera.ray(input.x, input.y) : [0, 1, 0], blend: 1 - Math.exp(-seconds / .09), marks: rewind.active ? [] : tools.marks(now) }, opt);
+    draw.frame({ uniform: camera.uniform(S, { theme: game.stage.theme, time: matter.clock, mix, heat: view.heat }), cam: camera, time: now / 1000, seconds, mix, heat: view.heat, back: rewind.active, bodies: bodies.pack(mix), eye: camera.eye, dir: input.over ? camera.ray(input.x, input.y) : [0, 1, 0], blend: 1 - Math.exp(-seconds / .09), marks: marks(now) }, opt);
   }
   function goBack(seconds) { const p = rewind.back(seconds); if (!p) return false; tools.reset(); input.release(); mix = p.mix; screen.rewind(p.left); return true; }
   function stopBack() { if (rewind.active) { rewind.release(); tools.reset(); mix = 1; } screen.rewind(null); }

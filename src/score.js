@@ -2,7 +2,7 @@
 import { STAGES } from './stages.js';
 
 export const START = 1000, KICK = .9, STAR3 = 600, STAR2 = 400;
-export const TOOL_ORDER = ['hand', 'hammer', 'fire', 'cold', 'water', 'sand', 'lava', 'stone', 'crate', 'ice', 'iron'];
+export const TOOL_ORDER = ['hand', 'hammer', 'fire', 'cold', 'water', 'sand', 'lava', 'steam', 'oil', 'powder', 'stone', 'crate', 'ice', 'domino', 'barrel', 'iron'], IRON = 11; // железо за одиннадцать найденных способов
 export const WAYS_TOTAL = STAGES.reduce((a, s) => a + s.tools.length, 0);
 
 export const spentAll = spent => Object.values(spent).reduce((a, v) => a + v, 0);
@@ -16,7 +16,7 @@ export const waysFound = save => STAGES.reduce((a, s) => a + (save.ways[s.id] ||
 export const isOpen = (save, id) => { const i = STAGES.findIndex(s => s.id === id); return save.all || i <= 0 || !!save.best[STAGES[i - 1].id]; };
 export function openTools(save) { // что уже заработано для песочницы
   const got = new Set(); for (const s of STAGES) if (save.all || save.best[s.id]) s.gives.forEach(t => got.add(t));
-  if (save.all || waysFound(save) >= WAYS_TOTAL) got.add('iron');
+  if (save.all || waysFound(save) >= IRON) got.add('iron');
   return TOOL_ORDER.filter(t => got.has(t));
 }
 
