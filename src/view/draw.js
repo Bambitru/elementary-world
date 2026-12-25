@@ -10,9 +10,10 @@ export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, 
   const { dev } = gpu, fmt = navigator.gpu.getPreferredCanvasFormat(), ctx = canvas.getContext('webgpu'), made = {}, effects = createEffects(bus), faces = createFaces(dev, gpu.buffer); ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque' });
   let cam = null, map = null, stage = null, off = null, w = 0, h = 0, sharp = 1, tuned = 0; const mode = () => (me.rich ? 'rich' : 'simple') + (gpu.weak ? 'Weak' : ''), best = () => BEST[mode()];
   const me = { rich: false, refused: '', get aspect() { return w / h || 1; }, get size() { return [w, h]; }, get sharp() { return sharp; } };
+  const dress = p => { if (me.light && p.setLight) p.setLight(me.light); }; me.setLight = name => { me.light = name; for (const p of Object.values(made)) dress(p); }; // время суток
   const hiring = {}; // художник собирается один раз, даже если на кнопку нажали дважды
-  const hire = name => hiring[name] ||= gpu.attempt(() => (name === 'rich' ? createRich : createSimple)(gpu, cfg, matter, { fmt, smooth, effects, faces })).then(p => { if (map) p.setGround(map, stage); if (w) p.resize(w, h); made[name] = p; });
-  me.setGround = (m, s) => { map = m; stage = s; effects.clear(); faces.set(m, lightOf(s).sun); for (const p of Object.values(made)) p.setGround(map, stage); };
+  const hire = name => hiring[name] ||= gpu.attempt(() => (name === 'rich' ? createRich : createSimple)(gpu, cfg, matter, { fmt, smooth, effects, faces })).then(p => { if (map) p.setGround(map, stage); dress(p); if (w) p.resize(w, h); made[name] = p; });
+  me.setGround = (m, s) => { map = m; stage = s; me.light = ''; effects.clear(); faces.set(m, lightOf(s).sun); for (const p of Object.values(made)) p.setGround(map, stage); };
   me.dug = list => { for (const [x, , z] of list) faces.touch(x, z); faces.refresh(); for (const p of Object.values(made)) if (p.dug) p.dug(list); }; // блоки земли изменились
   me.choose = async on => { if (on) try { await hire('rich'); } catch (e) { me.refused = e.message; gpu.error = ''; return; } me.rich = on; sharp = best(); }; // не подошла видеокарте: остаёмся с простой
   me.resize = () => {

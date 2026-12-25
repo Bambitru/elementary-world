@@ -5,6 +5,7 @@ import { TILES } from '../tiles.js';
 import { bodyLooksWGSL } from '../../../objects.js';
 import { faceWGSL } from '../../faces.js';
 import { REACH } from '../meadow.js';
+import { P as INK } from '../../../world/paint.js';
 
 const at = shade => shade ? 'fn proj(w:vec3f)->vec4f{ return V.sh*vec4f(w,1.0); } fn toEye(c:vec3f)->vec3f{ return V.sun.xyz; }' : 'fn proj(w:vec3f)->vec4f{ return V.vp*vec4f(w,1.0); } fn toEye(c:vec3f)->vec3f{ return V.eye.xyz-c; }';
 const corner = `fn corner(vi:u32,to:vec3f,n:ptr<function,vec3f>,q:ptr<function,vec3f>,uv:ptr<function,vec2f>){ let ax=vi/4u; let c=vi%4u; let sg=select(vec3f(-1.0),vec3f(1.0),to>vec3f(0.0)); *uv=vec2f(f32(c&1u),f32(c>>1u))*2.0-1.0; var a=vec3f(0.0); a[ax]=sg[ax]; *n=a; a[(ax+1u)%3u]=(*uv).x; a[(ax+2u)%3u]=(*uv).y; *q=a; }`; // три видимые грани кубика
@@ -35,6 +36,7 @@ fn fat(t:vec2f,w:vec2f)->vec2f{ let s=floor(t+0.5); return (s+clamp((t-s)/w,vec2
   let wet=smoothstep(0.25,0.62,L.b)*max(n.y,0.35); alb*=1.0-0.28*wet; var o=light(alb,N,i.w,sh,L,occ,D.z*(1.0+wet),0.0);
   if(wet>0.01){ let s=q.xz+q.y*0.4; let t=V.eye.w; let a=noise4(s*0.083+t*vec2f(0.013,0.008)).b; let b=noise4(s*0.079-t*vec2f(0.010,0.014)+0.37).b; let ca=pow(1.0-min(a,b),6.0); o=vec4f(o.rgb+alb*V.sunC.rgb*ca*wet*sh*1.5*max(n.y,0.25),o.a); } // солнечная сетка на дне
   if(C.a>0.004){ var pulse=1.0; if(layer==${TILES.pad[0]}u){ pulse=0.62+0.38*sin(V.eye.w*2.4-length(q.xz-vec2f(V.pad.x+V.pad.y,V.pad.z+V.pad.w)*0.5)*1.6); } o=vec4f(o.rgb+C.rgb*C.a*pulse*1.25*V.zen.w,o.a*(1.0-C.a*0.8)); }
+  if(i.b==${INK.WINDOW}u){ let night=smoothstep(1.55,1.85,V.zen.w); let on=step(0.28,f32((i.a>>20u)&255u)/255.0); o=vec4f(o.rgb+vec3f(2.5,1.30,0.42)*night*on*(0.55+0.9*C.b),o.a*(1.0-0.7*night*on)); } // ночью в окнах горит свет
   let low=smoothstep(V.org.w,V.org.w-3.6,q.y); return vec4f(mix(o.rgb,V.deep.rgb*1.4+V.hor.rgb*0.10,low*0.55),o.a*(1.0-low*0.5)); // низ острова тает в дымке
 }`);
 

@@ -13,7 +13,7 @@ import { FACE_BUF, seer } from '../faces.js';
 import { decorOf } from './decor.js';
 import { createMeadow } from './meadow.js';
 import { T as LAND } from '../../stages/blocks.js';
-import { lightOf } from './lights.js';
+import { LIGHTS, lightOf } from './lights.js';
 import { cross, dot, norm3 } from '../../math.js';
 
 const HDR = 'rgba16float', BITS = MARKS + 420, STEPS = 6, OVER = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } }, ADD = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
@@ -82,6 +82,7 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects, faces }) {
     else { meadow = null; const d = decorOf(stage, land, weak ? .55 : 1); items = make(Math.max(64, d.data.byteLength)); dev.queue.writeBuffer(items, 0, d.data); plants = [{ first: 0, still: d.still, blades: d.blades }]; }
     light = lightOf(stage); pad = stage.pad || [0, 0, 0, 0]; top = stage.top ?? 4; V.set(sunMatrix(light.sun, cfg), 16); age++;
   };
+  me.setLight = name => { light = LIGHTS[name] || light; };
   me.dug = list => { if (meadow) for (const [x, , z] of list) meadow.touch(x, z); };
 
   // ---------- кадр ----------

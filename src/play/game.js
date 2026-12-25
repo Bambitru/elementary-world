@@ -27,9 +27,10 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   g.load = (id, now) => { const w = stageById(id), s = w === SANDBOX && !openTools(g.save).length ? STAGES[0] : isOpen(g.save, w.id) ? w : STAGES[0]; if (defer && !now && s.world && !g.world) defer(() => g.enter(s)); else g.enter(s); };
   g.enter = s => {
     g.stage = s; g.free = g.stage === SANDBOX; g.tools = g.free ? openTools(g.save) : g.stage.tools; g.world = s.world ? built[s.world] ||= WORLDS[s.world]() : null; g.land = g.world ? g.world.land ||= landOf(g.world.map, g.world.size, { big: true }) : landOf(groundOf(s), [cfg.BX, cfg.BY, cfg.BZ]);
-    matter.setGround(g.land, g.world ? home(s.ball) : undefined); draw.setGround(g.land, g.stage); camera.set({ ...g.stage.cam, land: g.world ? g.land : null }); dig.set(g.land); screen.world(!!g.world); begin(); g.menu(); screen.hint((g.free ? '' : `Этап ${g.stage.n}. ${g.stage.name}. `) + g.stage.hint, 9000);
+    matter.setGround(g.land, g.world ? home(s.ball) : undefined); draw.setGround(g.land, g.stage); camera.set({ ...g.stage.cam, land: g.world ? g.land : null }); dig.set(g.land); screen.world(!!g.world); g.daytime(0); begin(); g.menu(); screen.hint((g.free ? '' : `Этап ${g.stage.n}. ${g.stage.name}. `) + g.stage.hint, 9000);
   };
   g.menu = () => screen.stages(g.save, g.stage, id => { screen.panel(false); g.load(id); });
+  g.daytime = step => { const t = g.stage.times; if (!t) return; g.time = ((g.time || 0) + step) % t.length; draw.setLight(t[g.time][0]); screen.time(t[g.time][1]); }; // день, закат, ночь
   g.restart = () => { begin(); if (travel.on) travel.call(); screen.hint(travel.on ? 'Всё убрано, шар перед вами' : g.stage.hint, 6000); };
   g.next = () => g.load(STAGES[g.stage.n] ? STAGES[g.stage.n].id : SANDBOX.id);
   g.first = () => (STAGES.find(s => isOpen(g.save, s.id) && !g.save.best[s.id]) || STAGES[0]).id; // с чего начать при запуске
