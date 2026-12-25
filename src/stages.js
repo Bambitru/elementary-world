@@ -5,7 +5,7 @@
 import { WORLD } from './config.js';
 
 const { BX, BY, BZ } = WORLD;
-export const T = { GRASS: 1, DIRT: 2, STONE: 3, MAGMA: 4, SANDSTONE: 5, PAD: 6, TRUNK: 7, LEAF: 8, SNOW: 9, ASH: 10, FROST: 11, SPRUCE: 12 }; // виды земли
+export const T = { GRASS: 1, DIRT: 2, STONE: 3, MAGMA: 4, SANDSTONE: 5, PAD: 6, TRUNK: 7, LEAF: 8, SNOW: 9, ASH: 10, FROST: 11, SPRUCE: 12, GLASS: 13, METAL: 14 }; // виды земли
 const CAM = { yaw: -.36, pitch: .78, dist: 18.5, tx: 7.9, ty: 3.2, tz: 8.2 }, KICK = { max: 7.8, up: .10 };
 const row = (kind, x, zs) => [0, 1].flatMap(y => zs.map(z => [kind, x, 4.5 + y, z]));
 
