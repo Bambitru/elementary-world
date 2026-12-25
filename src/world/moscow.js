@@ -1,0 +1,42 @@
+// Москва: собор Василия Блаженного, Спасская башня со стеной и Останкинская башня
+import { P } from './paint.js';
+import { plant } from './green.js';
+
+const TAU = Math.PI * 2, wind = (a, n, i, k) => (((a / TAU * n + i * k) % 1) + 1) % 1;
+const SWIRL = (A, B, n, k) => (a, i) => wind(a, n, i, k) < .5 ? A : B, CHESS = (A, B, n) => (a, i) => (Math.floor(wind(a, 1, 0, 0) * n * 2) + (i >> 1)) % 2 ? A : B, ZIG = (A, B, n) => (a, i) => (i + Math.round(Math.abs(wind(a, n, 0, 0) - .5) * 6)) % 4 < 2 ? A : B;
+
+export function basil(b, cx, cz, g) { // девять башен на общем крыльце, у каждой свой узор
+  b.box(cx - 21, cx + 21, g, g, cz - 21, cz + 21, P.PATH); b.box(cx - 19, cx + 19, g + 1, g + 5, cz - 19, cz + 19, P.MAROON); b.box(cx - 19, cx + 19, g + 6, g + 6, cz - 19, cz + 19, P.ROOF);
+  for (let i = -17; i <= 17; i += 4) for (const [u, v] of [[i, 19], [i, -19], [19, i], [-19, i]]) { const h = Math.abs(u) === 19; for (let k = 0; k < 3; k++) for (let y = g + 1; y <= g + 3 - (k === 1 ? 0 : 1) + (k === 1 ? 1 : 0); y++) b.set(cx + u + (h ? 0 : k - 1), y, cz + v + (h ? k - 1 : 0), P.CREAM); b.set(cx + u, g + 5, cz + v, P.PLASTER); } // аркада
+  const tower = (x, z, R, h, dome, look, o = {}) => {
+    b.round(x, z, R, g + 6, g + 6 + h, (r, a, y) => { const i = y - g - 6, k = wind(a, 8, 0, 0); if (r < R - 1.2) return P.MAROON; if (i % 7 === 6) return P.PLASTER; if (i > h - 6 && k > .3 && k < .7) return i > h - 5 && i < h - 1 ? P.WINDOW : P.PLASTER; return k < .14 || k > .86 ? P.PLASTER : P.BRICK; });
+    for (let i = 0; i < 3; i++) b.round(x, z, R + .3 - i * .8, g + 7 + h + i, g + 7 + h + i, (r, a) => r > R - 1.6 - i * .8 ? (wind(a, 8, i, .5) < .5 ? P.PLASTER : i % 2 ? P.EMERALD : P.BRICK) : P.BRICK); return b.onion(x, z, g + 10 + h, dome, look, { drum: 2, wall: P.PLASTER, cross: P.GOLD, ...o });
+  };
+  const F = [[0, 13, 4.2, 16, 4.6, SWIRL(P.GREEN, P.YELLOW, 6, .07)], [13, 0, 4.2, 15, 4.6, CHESS(P.RED, P.GREEN, 7)], [0, -13, 4.2, 16, 4.6, SWIRL(P.BLUE, P.WHITE, 7, .06)], [-13, 0, 4.2, 15, 4.6, ZIG(P.GREEN, P.WHITE, 6)], [11, 11, 3.2, 10, 3.6, SWIRL(P.BLUE, P.WHITE, 6, -.08)], [-11, 11, 3.2, 9, 3.6, CHESS(P.RED, P.WHITE, 6)], [11, -11, 3.2, 9, 3.6, ZIG(P.YELLOW, P.EMERALD, 5)], [-11, -11, 3.2, 10, 3.6, SWIRL(P.ORANGE, P.GREEN, 6, .08)]];
+  for (const [x, z, R, h, d, look] of F) tower(cx + x, cz + z, R, h, d, look);
+  b.round(cx, cz, 5.4, g + 6, g + 28, (r, a, y) => { const i = y - g - 6, k = wind(a, 8, 0, 0); return r < 4 ? P.MAROON : i % 8 === 7 ? P.PLASTER : k < .14 || k > .86 ? P.PLASTER : i % 8 > 2 && k > .38 && k < .62 ? P.WINDOW : P.BRICK; }); for (let i = 0; i < 4; i++) b.round(cx, cz, 5.8 - i * .35, g + 29 + i, g + 29 + i, (r, a) => wind(a, 8, i, .5) < .5 ? P.PLASTER : P.EMERALD);
+  for (let i = 0; i < 18; i++) b.round(cx, cz, Math.max(1, 4.8 - i * .22), g + 33 + i, g + 33 + i, (r, a) => { const k = wind(a, 8, 0, 0); return k < .12 || k > .88 ? P.YELLOW : i % 5 === 2 && k > .35 && k < .65 ? P.EMERALD : i % 5 === 4 ? P.PLASTER : P.BRICK; }); b.onion(cx, cz, g + 51, 2.3, P.GOLD, { drum: 2, wall: P.PLASTER, cross: P.GOLD });
+  for (const [x, z] of [[-17, 23], [17, 23]]) { b.box(cx + x - 2, cx + x + 2, g + 1, g + 5, cz + z - 3, cz + z + 1, P.PLASTER); b.box(cx + x - 1, cx + x + 1, g + 1, g + 3, cz + z - 3, cz + z + 1, 0); for (let i = 0; i < 6; i++) b.round(cx + x, cz + z - 1, 3 - i * .5, g + 6 + i, g + 6 + i, i % 2 ? P.GREEN : P.BRICK); b.set(cx + x, g + 12, cz + z - 1, P.GOLD); } // крыльца-шатры
+}
+
+function wall(b, x0, x1, z, g) { // кирпичная стена с зубцами «ласточкин хвост»
+  b.box(x0, x1, g, g + 8, z - 1, z + 1, P.BRICK); b.box(x0, x1, g + 9, g + 9, z, z, P.PATH); for (let x = x0; x <= x1; x++) { if ((x - x0) % 4 < 3) { b.box(x, x, g + 9, g + 10, z + 1, z + 1, P.BRICK); if ((x - x0) % 4 !== 1) b.set(x, g + 11, z + 1, P.BRICK); } b.box(x, x, g + 5, g + 5, z + 1, z + 1, P.PLASTER); }
+}
+export function spasskaya(b, cx, cz, g) { // проездная башня с часами, шатром и звездой
+  wall(b, cx - 44, cx + 44, cz, g); b.box(cx - 6, cx + 6, g, g + 24, cz - 6, cz + 6, P.BRICK); for (const u of [-6, 6]) for (const v of [-6, 6]) b.box(cx + u, cx + u, g, g + 24, cz + v, cz + v, P.PLASTER); b.box(cx - 2, cx + 2, g, g + 6, cz - 8, cz + 9, 0); b.box(cx - 1, cx + 1, g + 7, g + 7, cz - 8, cz + 9, 0);
+  b.box(cx - 4, cx + 4, g, g + 9, cz + 7, cz + 8, P.BRICK); b.box(cx - 2, cx + 2, g, g + 6, cz + 7, cz + 8, 0); b.box(cx - 1, cx + 1, g + 7, g + 7, cz + 7, cz + 8, 0); for (let i = -4; i <= 4; i += 2) b.set(cx + i, g + 10, cz + 8, P.PLASTER); b.box(cx - 1, cx + 1, g + 11, g + 14, cz + 6, cz + 6, P.GOLD); b.set(cx, g + 12, cz + 6, P.BLUE);
+  b.box(cx - 7, cx + 7, g + 25, g + 25, cz - 7, cz + 7, P.PLASTER); for (let i = -7; i <= 7; i += 2) for (const v of [-7, 7]) { b.box(cx + i, cx + i, g + 26, g + 27, cz + v, cz + v, P.PLASTER); b.box(cx + v, cx + v, g + 26, g + 27, cz + i, cz + i, P.PLASTER); } for (const u of [-7, 7]) for (const v of [-7, 7]) b.box(cx + u, cx + u, g + 26, g + 31, cz + v, cz + v, P.PLASTER);
+  b.box(cx - 5, cx + 5, g + 25, g + 36, cz - 5, cz + 5, P.BRICK); for (const [u, v] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const r = Math.hypot(i, j), x = cx + (u ? u * 5 : i), z = cz + (v ? v * 5 : i); if (r <= 4.3) b.set(x, g + 31 + j, z, r > 3.6 ? P.GOLD : (i === 0 && j >= 0 && j < 3) || (j === 0 && i >= 0 && i < 3) ? P.GOLD : r > 2.7 && (Math.abs(i) < 1 || Math.abs(j) < 1 || Math.abs(Math.abs(i) - Math.abs(j)) < 1) ? P.GOLD : P.DIAL); } // куранты
+  for (const u of [-5, 5]) for (const v of [-5, 5]) { b.box(cx + u, cx + u, g + 25, g + 39, cz + v, cz + v, P.PLASTER); } b.box(cx - 4, cx + 4, g + 37, g + 37, cz - 4, cz + 4, P.PLASTER);
+  b.round(cx, cz, 4, g + 38, g + 43, (r, a, y) => { const k = wind(a, 8, 0, 0); return r > 2.8 ? (k < .25 || k > .75 ? P.PLASTER : y > g + 42 ? P.PLASTER : 0) : P.BRICK; }); for (let i = 0; i < 13; i++) b.round(cx, cz, Math.max(.6, 4.2 - i * .3), g + 44 + i, g + 44 + i, (r, a) => wind(a, 8, 0, 0) < .13 ? P.GOLD : i === 5 && wind(a, 4, 0, 0) < .3 ? P.GOLD : P.GREEN);
+  { const y = g + 57; b.box(cx, cx, y, y + 1, cz, cz, P.GOLD); for (const [i, j] of [[0, 0], [0, 1], [0, 2], [0, -1], [-1, 0], [1, 0], [-2, 0], [2, 0], [-1, -1], [1, -1], [0, 3]]) b.set(cx + i, y + 3 + j, cz, P.STAR); } // звезда
+  for (const s of [-1, 1]) { const x = cx + s * 40; b.box(x - 4, x + 4, g, g + 16, cz - 4, cz + 4, P.BRICK); b.box(x - 5, x + 5, g + 17, g + 17, cz - 5, cz + 5, P.PLASTER); for (let i = -5; i <= 5; i += 2) { b.set(x + i, g + 18, cz + 5, P.BRICK); b.set(x + i, g + 18, cz - 5, P.BRICK); } b.box(x - 3, x + 3, g + 18, g + 22, cz - 3, cz + 3, P.BRICK); for (let i = 0; i < 9; i++) b.round(x, cz, Math.max(.6, 4 - i * .42), g + 23 + i, g + 23 + i, P.GREEN); b.set(x, g + 32, cz, P.GOLD); }
+}
+export function square(b, cx, cz, g) { // Красная площадь: брусчатка, стена с башней позади, собор сбоку
+  b.box(cx - 46, cx + 46, g - 1, g - 1, cz - 22, cz + 40, P.PAVING); for (let i = -40; i <= 40; i += 10) b.box(cx + i, cx + i, g - 1, g - 1, cz - 20, cz + 40, P.PATH); spasskaya(b, cx, cz - 24, g); basil(b, cx + 18, cz + 16, g); for (let i = -42; i <= 42; i += 6) if (Math.abs(i) > 8) plant(b, 'spruce', cx + i, cz - 20, g, .5); b.round(cx - 24, cz + 14, 5, g, g + 1, (r, a, y) => y === g ? P.PLASTER : r > 4 && wind(a, 1, 0, 0) > .08 ? P.PLASTER : undefined); // Лобное место
+}
+
+export function ostankino(b, cx, cz, g) { // игла: коническое основание с арками, смотровая, антенна
+  b.round(cx, cz, 14, g - 1, g - 1, P.PATH); for (let i = 0; i < 18; i++) { const R = 9 * (1 - i / 18) ** 1.5 + 3; b.round(cx, cz, R, g + i, g + i, (r, a) => r > R - 1.4 && !(i < 6 && wind(a, 10, 0, 0) > .28 + i * .07 && wind(a, 10, 0, 0) < 1 - i * .02) ? P.CONCRETE : i === 0 && r < R - 2 ? P.PATH : undefined); }
+  b.round(cx, cz, 2.6, g + 17, g + 45, (r, a, y) => r > 1.3 ? ((y - g) % 6 === 0 && wind(a, 4, 0, 0) < .3 ? P.WINDOW : P.CONCRETE) : P.DARK); [3.4, 4.3, 5, 5, 4.6, 5, 5, 4.2, 3.2].forEach((R, i) => b.round(cx, cz, R, g + 44 + i, g + 44 + i, r => r > R - 1.2 ? (i % 3 === 1 || i === 6 ? P.WINDOW : i === 4 ? P.ORANGE : P.CONCRETE) : P.DARK)); b.round(cx, cz, 1.6, g + 53, g + 60, P.CONCRETE); b.round(cx, cz, 2.4, g + 57, g + 57, P.DARK); for (let y = g + 61; y < g + 78; y++) { b.set(cx, y, cz, (y - g) % 6 < 3 ? P.RED : P.WHITE); if (y < g + 68) for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) b.set(cx + u, y, cz + v, P.SILVER); } b.set(cx, g + 78, cz, P.STAR);
+}
