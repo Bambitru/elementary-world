@@ -15,7 +15,7 @@ export function slide(org, p, calm = CALM.look) { // новое место ок�
 
 export function createTravel({ cfg, matter, bodies, camera, screen, bus }) {
   const { S } = cfg, me = { on: false, follow: false, goals: 0, place: null, yards: new Set() }; let world = null, spot = null, kind = 'look', calm = 0, clock = 0, moved = 0, scored = 0, was = null, age = [];
-  me.enter = w => { world = w; me.on = !!w; me.follow = false; me.goals = 0; me.place = w ? placeAt(camera.goal.tx, camera.goal.tz) : null; // там, где начали, сначала подсказка про управление
+  me.enter = (w, land) => { world = w && { ...w, land }; me.on = !!w; me.follow = false; me.goals = 0; me.place = w ? placeAt(camera.goal.tx, camera.goal.tz) : null; // там, где начали, сначала подсказка про управление
     me.yards = new Set(); spot = null; clock = moved = scored = calm = 0; was = null; age = w ? w.vents.map(() => 0) : []; };
   me.act = p => { if (!me.on) return; spot = [p.x, p.y, p.z]; kind = 'act'; calm = 1.1; }; // инструмент работает в этой точке
   me.kicked = () => { if (me.on) me.follow = true; };

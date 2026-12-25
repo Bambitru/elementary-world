@@ -2,11 +2,13 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { makeConfig } from '../../src/config.js';
+import { DT, makeConfig } from '../../src/config.js';
 import { createBus } from '../../src/bus.js';
 import { createBodies } from '../../src/engine/bodies.js';
 import { createGame } from '../../src/play/game.js';
 import { STAGES } from '../../src/stages.js';
+import { createCamera } from '../../src/view/camera.js';
+import { walker } from './walker.js';
 
 before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; });
 const any = () => new Proxy({}, { get: (o, k) => o[k] || (() => { }) }); // экран, камера и картинка: принимают всё, ничего не делают
@@ -21,3 +23,7 @@ test('«Вернуть шар» ставит его на начало этапа
 });
 test('шар в лаве сгорает, и появляется новый на начале', () => { const w = play('lava'), s = w.game.stage; w.bodies.ball.rb.setTranslation({ x: 8.5, y: 3.4, z: 8 }, true); w.matter.touch.burn = 20; for (let i = 0; i < 12; i++) w.game.watch(1 / 60); assert.ok(w.heard.includes('burn')); assert.ok(near(w.at(), s.back || s.ball, .6), 'шар остался в ' + w.at()); });
 test('шар, улетевший с острова, снова на начале', () => { const w = play('pit'), s = w.game.stage; w.bodies.ball.rb.setTranslation({ x: 20, y: -5, z: 8 }, true); assert.equal(w.bodies.step(1 / 60), true); w.game.lostBall(); assert.ok(near(w.at(), s.back || s.ball, .6)); assert.ok(!w.bodies.step(1 / 60)); });
+test('двое в песочнице: каждый копает свою страну, а шар прилетает к своей камере', () => {
+  const sit = () => { const w = walker({ RAPIER, makeConfig, createBus, createBodies, createCamera, createGame, DT }); w.game.load('sandbox'); return w; }, a = sit(), b = sit(); assert.notEqual(a.game.land, b.game.land); const x = 150, z = 288, y = a.game.land.top(x, z), was = b.game.land.at(x, y, z); assert.ok(was); a.game.dig.edit([[x, y, z, 0]]); assert.equal(a.game.land.at(x, y, z), 0); assert.equal(b.game.land.at(x, y, z), was, 'второму тоже выкопало яму');
+  Object.assign(a.camera.goal, { tx: 150, tz: 290 }); a.game.returnBall(); const t = a.bodies.ball.rb.translation(); assert.ok(Math.hypot(t.x - 150, t.z - 290) < 8, `шар у ${t.x.toFixed(0)}, ${t.z.toFixed(0)}`);
+});
