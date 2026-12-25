@@ -62,6 +62,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #list .btn{font:500 14px/1.15 "Segoe UI",Roboto,system-ui,sans-serif;height:36px;padding:0 8px;text-align:left;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
 #list b{font:400 9px/1 var(--pix);color:var(--hi);width:20px;flex:none}
 #list .lit{background:#4a7096}
+#mapHelp{margin:0 2px;color:var(--dim);font-size:14px;line-height:1.4}
 #menu{position:fixed;right:14px;top:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:9px;max-width:min(680px,60vw)}
 #low{position:fixed;left:0;right:0;bottom:16px;display:flex;flex-direction:column;align-items:center;gap:18px;pointer-events:none}
 #bar{display:flex;gap:4px;padding:6px;pointer-events:auto}

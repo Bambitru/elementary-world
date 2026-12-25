@@ -15,7 +15,8 @@ export function slide(org, p, calm = CALM.look) { // новое место ок�
 
 export function createTravel({ cfg, matter, bodies, camera, screen, bus }) {
   const { S } = cfg, me = { on: false, follow: false, goals: 0, place: null, yards: new Set() }; let world = null, spot = null, kind = 'look', calm = 0, clock = 0, moved = 0, scored = 0, was = null, age = [];
-  me.enter = w => { world = w; me.on = !!w; me.follow = false; me.goals = 0; me.place = null; me.yards = new Set(); spot = null; clock = moved = scored = calm = 0; was = null; age = w ? w.vents.map(() => 0) : []; };
+  me.enter = w => { world = w; me.on = !!w; me.follow = false; me.goals = 0; me.place = w ? placeAt(camera.goal.tx, camera.goal.tz) : null; // там, где начали, сначала подсказка про управление
+    me.yards = new Set(); spot = null; clock = moved = scored = calm = 0; was = null; age = w ? w.vents.map(() => 0) : []; };
   me.act = p => { if (!me.on) return; spot = [p.x, p.y, p.z]; kind = 'act'; calm = 1.1; }; // инструмент работает в этой точке
   me.kicked = () => { if (me.on) me.follow = true; };
   me.free = () => { me.follow = false; };
@@ -36,7 +37,8 @@ export function createTravel({ cfg, matter, bodies, camera, screen, bus }) {
 
   // ---------- игрушки мест ----------
   function yards() {
-    const m = mid(); for (const p of PLACES) { if (!p.toys) continue; const d = Math.hypot(p.x - m[0], p.z - m[2]); if (d < NEAR && !me.yards.has(p.id)) lay(p); else if (d > FAR && me.yards.has(p.id)) { me.yards.delete(p.id); for (const o of [...bodies.list]) if (o && o.yard === p.id) bodies.remove(o); } }
+    const m = mid(); for (const p of PLACES) { if (!p.toys) continue; const d = Math.max(Math.abs(p.x - m[0]), Math.abs(p.z - m[2])); if (d < NEAR && !me.yards.has(p.id)) lay(p); else if (d > FAR + 12 && me.yards.has(p.id)) { // к этому времени и вещества места уже забыты, см. moveTo
+      me.yards.delete(p.id); for (const o of [...bodies.list]) if (o && o.yard === p.id) bodies.remove(o); } }
   }
   function lay(p) { me.yards.add(p.id); for (const b of p.toys.bodies || []) { const o = bodies.make(...b); if (o) o.yard = p.id; } for (const [box, m, T] of p.toys.fills || []) matter.fill(box, M[m], T); for (const [box, m, T] of p.toys.big || []) matter.fill(box, M[m], T, true); }
   function name() { const t = camera.target, p = placeAt(t.tx, t.tz); if (p === me.place || camera.travelling) return; me.place = p; if (p) screen.place(p); }

@@ -6,7 +6,7 @@ const LIST = {
   BLUE: ['#2f62b5', 'tile'], SKY: ['#5fb0e6', 'plain'], YELLOW: ['#f0bf38', 'plain'], ORANGE: ['#e5792b', 'plain'], RED: ['#c93a2c', 'plain'], WHITE: ['#ffffff', 'plain'], GOLD: ['#f0b83c', 'metal'], SILVER: ['#c9d2dc', 'metal'],
   CONCRETE: ['#b9bcc2', 'slab'], DARK: ['#4a4f5a', 'slab'], BLACK: ['#23262d', 'plain'], SEAT: ['#2f8558', 'lines'], SCREEN: ['#39d98a', 'glow'], LAMP: ['#ffdf9a', 'glow'], STAR: ['#ff4030', 'glow'], WINDOW: ['#36506e', 'metal'],
   LOG: ['#8d7a66', 'log'], SHINGLE: ['#a39c94', 'tile'], WOOD: ['#b98a55', 'plank'], TIMBER: ['#6d4a30', 'plank'], PATH: ['#e3d9c5', 'slab'], PAVING: ['#6f6a68', 'brick'], TURF: ['#4aa23f', 'lines'], HEDGE: ['#2f6b33', 'leaf'],
-  LAVENDER: ['#8f6fd0', 'leaf'], SUNFLOWER: ['#f2b01e', 'leaf'], CHERRY: ['#f3a3c4', 'leaf'], PINE: ['#245a3a', 'leaf'], BIRCH: ['#eceae4', 'noise'], FOLIAGE: ['#5aa348', 'leaf'], WATER: ['#2c7fc0', 'water'], LAKEICE: ['#8fd0ee', 'ice'],
+  LAVENDER: ['#8f6fd0', 'leaf'], SUNFLOWER: ['#f2b01e', 'leaf'], CHERRY: ['#f3a3c4', 'leaf'], PINE: ['#245a3a', 'leaf'], BIRCH: ['#eceae4', 'noise'], FOLIAGE: ['#5aa348', 'leaf'], WATER: ['#2c7fc0', 'water'], LAKEICE: ['#74c1e4', 'ice'],
   ROCK: ['#7d7f88', 'rock'], BASALT: ['#3e3a42', 'rock'], MOSS: ['#7c9a4a', 'noise'], GEYSERITE: ['#d9a95a', 'noise'], GRAVEL: ['#e7e2d4', 'lines'], VERMILION: ['#c8402a', 'plain'], TILEBLUE: ['#3d5f8f', 'tile'], GRATE: ['#30343c', 'metal'], DIAL: ['#20242c', 'plain'], FIRN: ['#eef5fc', 'noise'], CLAY: ['#a86a3f', 'noise'], TAIGA: ['#2c6e4c', 'noise'], STEPPE: ['#b9b55a', 'noise'], ROAD: ['#50535b', 'noise'], MAGMAROCK: ['#ff7a1a', 'glow'], PITCH: ['#37872f', 'lines']
 };
 export const PAINT = Object.entries(LIST).map(([key, [color, style]], i) => ({ key, color, style, id: FIRST + i }));
