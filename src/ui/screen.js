@@ -33,7 +33,7 @@ export function createScreen(root) { // root: страница или тенев
   me.toolPrice = (id, price) => TOOLS[id][1] + (price ? `. ${TOOLS[id][2]} ${price}` : '');
 
   me.toolbar = (tools, price, onPick) => {
-    const bar = $('bar'); bar.textContent = ''; bar.className = 'box' + (tools.length <= 3 ? ' big' : tools.length > 11 ? ' many' : ''); bar.hidden = !tools.length; bar.style.setProperty('--n', Math.min(8, tools.length));
+    const bar = $('bar'); bar.textContent = ''; bar.className = 'box' + (tools.length <= 3 ? ' big' : tools.length > 11 ? ' many' : ''); bar.hidden = !tools.length; bar.style.setProperty('--n', tools.length > 11 ? Math.max(8, Math.ceil(tools.length / 2)) : Math.min(8, tools.length));
     tools.forEach((id, i) => {
       const b = document.createElement('button'), name = document.createElement('span'), key = document.createElement('kbd'), cost = document.createElement('em'); b.type = 'button'; b.dataset.tool = id; name.textContent = TOOLS[id][0]; key.textContent = i < 9 ? i + 1 : ''; cost.textContent = price[id] ? '-' + price[id] : '';
       if (price[id]) b.title = `${TOOLS[id][2]} ${price[id]}`; b.append(icon(id), name, key, cost); b.onclick = () => onPick(id); bar.append(b);
