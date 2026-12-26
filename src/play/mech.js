@@ -35,7 +35,7 @@ export function createMech({ cfg, matter, bodies, bus }) {
   me.step = dt => {
     const m = me.spec; if (!m) return;
     if (m.wheel) roll(dt); else if (m.press) {
-      const z = matter.zones[0], { by, zone, need, off } = m.press; let v = Math.min(1, ((z && z[by] || 0) + (by === 'weight' ? load(zone) : 0)) / need); if (off) { if (v >= 1) me.seen = true; v = me.seen ? 1 - v : 0; } const k = by === 'steam' ? [1.4, .8] : by === 'power' ? [5, 5] : [3, 3]; /* off: срабатывает, когда ток пропал */ if (!(me.on && (m.press.latch || m.gun))) me.fill += clamp(v - me.fill, -dt * k[1], dt * k[0]);
+      const z = matter.zones[0], { by, zone, need, off } = m.press; let v = Math.min(1, ((z && z[by] || 0) + (by === 'weight' ? load(zone) : 0)) / need); if (off) { if (v >= 1) me.seen = true; v = me.seen ? 1 - v : 0; } const k = by === 'steam' ? [1.4, .8] : by === 'power' ? [5, 5] : [3, 3]; /* off: срабатывает, когда ток пропал */ if (!matter.blind && !(me.on && (m.press.latch || m.gun))) me.fill += clamp(v - me.fill, -dt * k[1], dt * k[0]);
     }
     const was = me.on; if (!me.on && me.fill >= .999) me.on = true; else if (me.on && m.press && !m.press.latch && !m.gun && me.fill < .8) me.on = false;
     const at = m.press && (m.press.at || m.press.lamp) || m.wheel && m.wheel.at || home; if (me.on !== was) bus.emit(me.on ? 'press' : 'release', { x: at[0], y: at[1], z: at[2] });
