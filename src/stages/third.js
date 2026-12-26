@@ -48,7 +48,7 @@ export const THIRD = [
     mech: { press: coil(9, { latch: true }, 13), moves: { kind: 'lift', at: [3.5, 4.5].flatMap(x => [8.5, 9.5].map(z => [x, 3.5, z])), by: [0, 3, 0], sec: 2.4 }, wire: [[9.5, 5.06, 13.5], [9.5, 5.06, 12.2], [9.5, 7.06, 12.05], [5.6, 7.06, 12.05], [5.6, 8.06, 11.5], [5, 9.06, 10.5]] }
   },
   {
-    id: 'lock', n: 20, name: 'Шлюз', theme: 0, light: 'night', power: true, tools: ['hand', 'cold'], price: { hand: 85, cold: 95 }, gives: [],
+    id: 'lock', n: 20, name: 'Шлюз', theme: 0, light: 'night', power: true, tools: ['hand', 'cold'], price: { hand: 60, cold: 110 }, gives: [],
     hint: 'Первые ворота ток открывает, вторые закрывает. Замкните цепь железом, закатите шар между воротами и снова разорвите цепь',
     ball: [3.7, 4.76, 8.5], pad: [10.7, 13, 7, 10], top: 3, trap: null, cam: VIEW, kick: KICK, help: () => '',
     ground(g) {
