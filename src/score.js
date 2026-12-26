@@ -1,6 +1,7 @@
 // Правила счёта, рейтинг, награды и сохранение. Ни экрана, ни видеокарты здесь нет
 import { STAGES } from './stages.js';
 import { readQuest } from './maze/save.js';
+import { readBook } from './book.js';
 
 export const START = 1000, KICK = .9, STAR3 = 600, STAR2 = 400;
 export const TOOL_ORDER = ['hand', 'hammer', 'fire', 'cold', 'water', 'sand', 'lava', 'steam', 'oil', 'powder', 'stone', 'crate', 'ice', 'domino', 'barrel', 'iron'], IRON = 11; // железо за одиннадцать найденных способов
@@ -32,7 +33,7 @@ const plain = o => o && typeof o === 'object' && !Array.isArray(o);
 export function readSave(text) { // чужое, старое и испорченное молча превращается в чистое
   let d; try { d = JSON.parse(text); } catch { return emptySave(); }
   if (!plain(d) || !plain(d.best) || !plain(d.ways)) return emptySave();
-  const s = emptySave(); s.all = d.all === true; if (plain(d.maze)) { const b = d.maze.best, n = v => Number.isFinite(v) && v >= 0 ? v : 0; s.maze = { run: readQuest(d.maze.run), best: plain(b) && n(b.points) ? { points: Math.min(START, Math.round(b.points)), time: n(b.time), backs: n(b.backs), gems: n(b.gems) } : null }; }
+  const s = emptySave(), book = readBook(d.book); s.all = d.all === true; if (book.length) s.book = book; if (plain(d.maze)) { const b = d.maze.best, n = v => Number.isFinite(v) && v >= 0 ? v : 0; s.maze = { run: readQuest(d.maze.run), best: plain(b) && n(b.points) ? { points: Math.min(START, Math.round(b.points)), time: n(b.time), backs: n(b.backs), gems: n(b.gems) } : null }; }
   for (const { id, tools } of STAGES) {
     const p = d.best[id], w = d.ways[id];
     if (Number.isFinite(p) && p > 0) s.best[id] = Math.min(START, Math.round(p));
@@ -42,5 +43,5 @@ export function readSave(text) { // чужое, старое и испорчен
 }
 
 export function mergeSaves(newer, older) { // две копии памяти: рекорды лучшие, способы вместе, настройка из новой
-  const a = readSave(newer), b = readSave(older); for (const { id } of STAGES) { const p = Math.max(a.best[id] || 0, b.best[id] || 0), w = [...new Set([...(b.ways[id] || []), ...(a.ways[id] || [])])]; if (p) a.best[id] = p; if (w.length) a.ways[id] = w; } if (a.maze || b.maze) { const p = a.maze && a.maze.best, q = b.maze && b.maze.best; a.maze = { run: (a.maze || b.maze).run, best: !p || q && q.points > p.points ? q || null : p }; } return JSON.stringify(a);
+  const a = readSave(newer), b = readSave(older), book = [...new Set([...(b.book || []), ...(a.book || [])])]; if (book.length) a.book = book; for (const { id } of STAGES) { const p = Math.max(a.best[id] || 0, b.best[id] || 0), w = [...new Set([...(b.ways[id] || []), ...(a.ways[id] || [])])]; if (p) a.best[id] = p; if (w.length) a.ways[id] = w; } if (a.maze || b.maze) { const p = a.maze && a.maze.best, q = b.maze && b.maze.best; a.maze = { run: (a.maze || b.maze).run, best: !p || q && q.points > p.points ? q || null : p }; } return JSON.stringify(a);
 }

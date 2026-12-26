@@ -27,6 +27,13 @@ Object.assign(ART, {
   spikes: ['.....i......', '.i...i...i..', '..i.iii.i...', '...iiiii....', '..iiiiiii...', 'iiiiiiiiiii.', '..iiiiiii...', '...iiiii....', '..i.iii.i...', '.i...i...i..', '.....i......', '............'], dash: ['............', '......rr....', '.......rrr..', 'oooooo.rrrr.', '.......rrrrr', 'ooooooooorrr', '.......rrrrr', 'oooooo.rrrr.', '.......rrr..', '......rr....', '............', '............'],
   hover: ['............', '....wwww....', '...wwwwww...', '...wwwwww...', '...wwwwww...', '....wwww....', '............', '....c..c....', '...c.cc.c...', '....c..c....', '..c..cc..c..', '.....cc.....']
 });
+Object.assign(ART, { // для книги открытий
+  rock: ['............', '............', '.....GG.....', '....GgGD....', '.....DD..GG.', '..GG....GgD.', '.GgGD....DD.', '..DD..GGG...', '.....GggGD..', '.GG..GgGGD..', 'GgGD..GDD...', '.DD.........'], hail: ['............', '....LL......', '...LwcL.....', '....cc..LL..', '.......LwcL.', '..LL....cc..', '.LwcL.......', '..cc..LLL...', '.....LwwcL..', '..LL.LwccL..', '.LwcL.ccc...', '..cc........'],
+  smoke: ['............', '....DDD.....', '...DGGGD.DD.', '..DGGGGGDGD.', '..DGGGGGGGD.', '...DGGGGGD..', '..DGGGGGD...', '.DGGGGD.....', '.DGGGD......', '..DGGD......', '...DD.......', '............'], chips: ['............', '...mm.......', '..mttm...m..', '...mm..mttm.', '........mm..', '..m.........', '.mttm..mm...', '..mm..mttm..', '.......mm...', '.mttm....m..', '..mm...mttm.', '........mm..'],
+  soil: ['............', '............', '............', '.....mm.....', '....mbbm....', '...mbkbbm...', '..mbbbbkbm..', '..bkbbbbbb..', '.mbbbkbbbbm.', '.bbkbbbbkbb.', 'mbbbbbkbbbbm', '............'], cracked: ['............', '.DDDDDkDDDD.', '.DgggkGgggD.', '.DgGgkggGgD.', '.DggggkgggD.', '.DgGggkkggD.', '.DggggGkggD.', '.DgggGkgggD.', '.DgGgkkggGD.', '.DggkggggGD.', '.DDkDDDDDDD.', '............'],
+  boom: ['.....y......', '.y...y...y..', '..y.yoy.y...', '...yoooy....', '..yooroooy..', 'yyoorrrooyyy', '..yooroooy..', '...yoooy....', '..y.yoy.y...', '.y...y...y..', '.....y......', '............'], clock: ['............', '...kkkkkk...', '..kwwwwwwk..', '.kwwwkwwwwk.', '.kwwwkwwwwk.', '.kwwwkwwwwk.', '.kwwwkkkwwk.', '.kwwwwwwwwk.', '.kwwwwwwwwk.', '..kwwwwwwk..', '...kkkkkk...', '............'],
+  book: ['............', '.bbbbb.bbbbb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bbbbbbbbbbb', '......b.....', '............']
+});
 export function drawIcon(canvas, id) {
   canvas.width = canvas.height = 12; const x = canvas.getContext('2d');
   ART[id].forEach((row, j) => [...row].forEach((c, i) => { if (PAL[c]) { x.fillStyle = PAL[c]; x.fillRect(i, j, 1, 1); } }));

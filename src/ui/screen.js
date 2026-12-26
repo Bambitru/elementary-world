@@ -3,6 +3,7 @@ import { drawIcon } from './icons.js';
 import { words } from './words.js';
 import { MAZE, STAGES, SANDBOX } from '../stages.js';
 import { KEYS } from '../maze/lands.js';
+import { PAGES } from '../book.js';
 import { KICK, START, STAR2, STAR3, WAYS_TOTAL, isOpen, openTools, rating, stars, waysFound } from '../score.js';
 
 export const TOOLS = { // название, подсказка, за что платят
@@ -25,7 +26,7 @@ export function createScreen(root) { // root: страница или тенев
   let said = ''; me.touch = false; me.who = undefined; me.hint = (text, ms = 5200) => { said = text; $('hint').textContent = words(text, me.touch, me.who); hintUntil = performance.now() + ms; $('hint').classList.toggle('on', !!text); };
   const help = ['how', 'howFly', 'howRoll', 'mapHelp'].map(id => [id, $(id).innerHTML]), retell = () => { for (const [id, text] of help) $(id).innerHTML = words(text, me.touch, me.who); bagShown = null; if (hintUntil) $('hint').textContent = words(said, me.touch, me.who); }; // чем играют, тем и подсказываем
   me.fingers = on => { me.touch = on; retell(); }; me.seat = who => { if (me.who === who) return; me.who = who; retell(); };
-  me.tick = now => { if (hintUntil && now > hintUntil) { $('hint').classList.remove('on'); hintUntil = 0; } };
+  let foundUntil = 0; me.tick = now => { if (hintUntil && now > hintUntil) { $('hint').classList.remove('on'); hintUntil = 0; } if (foundUntil && now > foundUntil) { foundUntil = 0; $('found').hidden = true; } };
   me.hinting = () => hintUntil > 0;
   me.pulse = on => $('return').classList.toggle('pulse', on);
   me.pop = (text, at) => { const s = document.createElement('span'); s.textContent = text; s.style.left = (at.x + 1) * 50 + '%'; s.style.top = (1 - at.y) * 50 + '%'; $('fx').append(s); setTimeout(() => s.remove(), 1100); };
@@ -61,6 +62,13 @@ export function createScreen(root) { // root: страница или тенев
     $('gift').hidden = !r.rewards.length; $('gift').textContent = r.rewards.length ? 'В песочнице появилось: ' + r.rewards.map(t => TOOLS[t][0].toLowerCase()).join(', ') + '.' : '';
     $('wonText').textContent = text.join(' '); $('next').textContent = stage.n < STAGES.length ? 'Дальше' : 'В лабиринт'; $('won').hidden = false; $('next').focus({ preventScroll: true });
   };
+  // ---------- книга открытий ----------
+  me.pages = list => { // открытые страницы с пояснением, закрытые с загадкой
+    $('bookOpen').textContent = `Книга открытий: ${list.length} из ${PAGES.length}`; $('bookCount').textContent = list.length < PAGES.length ? `Открыто ${list.length} из ${PAGES.length}. Чтобы открыть страницу, сделайте это сами.` : 'Открыты все страницы!'; const box = $('pages'); box.textContent = '';
+    for (const p of [...PAGES].sort((a, b) => list.includes(b.id) - list.includes(a.id))) { const got = list.includes(p.id), d = document.createElement('div'), way = document.createElement('div'), name = document.createElement('b'), text = document.createElement('p'), sign = t => { const s = document.createElement('i'); s.textContent = t; return s; }; d.className = 'page' + (got ? '' : ' shut'); way.append(icon(p.from), sign('+'), icon(p.by), sign('='), icon(p.to)); name.textContent = got ? p.name : 'Ещё не открыто'; text.textContent = got ? p.text : p.riddle; d.append(way, name, text); box.append(d); }
+  };
+  me.found = (p, n) => { drawIcon($('found').firstElementChild, p.to); $('foundName').textContent = p.name; $('foundCount').textContent = `Новое открытие! ${n} из ${PAGES.length}`; $('found').hidden = false; foundUntil = performance.now() + 6000; };
+  me.openBook = on => { $('book').hidden = !on; $('found').hidden = true; foundUntil = 0; if (on) { $('book').scrollTop = 0; $('bookClose').focus({ preventScroll: true }); } }; me.reading = () => !$('book').hidden;
   me.place = p => me.hint(p.full + '. ' + p.note, 7000);
   me.closeWon = () => { $('won').hidden = true; }; me.isWon = () => !$('won').hidden;
   me.world = (on, maze = false) => { $('places').hidden = !on; $('howFly').hidden = !on; $('how').hidden = on || maze; $('howRoll').hidden = !maze; $('time').hidden = !on; $('return').textContent = on ? 'Шар сюда' : 'Вернуть шар'; $('return').hidden = maze; $('quest').hidden = !maze; $('news').hidden = true; $('oops').hidden = true; $('won').classList.remove('maze'); $('game').classList.toggle('maze', maze); };

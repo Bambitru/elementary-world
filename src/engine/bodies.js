@@ -71,7 +71,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     if (!o.vox.some(v => v)) kill(o); else { shape(o); if (o.pinned && many(o) < o.full * .75) free(o); } return cut;
   }
   function collapse(o, how) { // стенка держится вся или рушится вся
-    const t = o.rb.translation(); for (const c of [...me.list]) { if (!c || !c.together || me.list[c.slot] !== c) continue; const q = c.rb.translation(); if (Math.hypot(q.x - t.x, q.y - t.y, q.z - t.z) > 1.5) continue; if (how === 'fall') { free(c); continue; } const n = c.dim; chip(c, (x, y, z) => hash3(x * n | 0, y * n | 0, z * n | 0) < .8, { push: [0, .5, 0], dust: Math.max(.86, c.K.dust || 0) }); }
+    const t = o.rb.translation(); if (how !== 'fall') bus.emit('crack', { x: t.x, y: t.y, z: t.z, power: 70, kind: 'hit', what: o.kind }); for (const c of [...me.list]) { if (!c || !c.together || me.list[c.slot] !== c) continue; const q = c.rb.translation(); if (Math.hypot(q.x - t.x, q.y - t.y, q.z - t.z) > 1.5) continue; if (how === 'fall') { free(c); continue; } const n = c.dim; chip(c, (x, y, z) => hash3(x * n | 0, y * n | 0, z * n | 0) < .8, { push: [0, .5, 0], dust: Math.max(.86, c.K.dust || 0) }); }
   }
   function strike(p, R, dust) { // молот бьёт по площади: крошит всё хрупкое рядом с местом удара
     let got = 0, what; for (const o of [...me.list]) {
@@ -100,7 +100,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   }
   function crack(o, l) { // раскалённый камень на холоде трескается по случайной плоскости
     const a = norm3([jitter(1), jitter(.7), jitter(1)]), c = (a[0] * l[0] + a[1] * l[1] + a[2] * l[2]) * .6, n = o.dim, w = Math.max(...a.map(Math.abs)), t = o.rb.translation();
-    chip(o, (x, y, z) => Math.abs(x * a[0] + y * a[1] + z * a[2] - c) < (.54 * w + .22 * hash3(x * n | 0, y * n | 0, z * n | 0)) / n, { push: [0, .8, 0] }); bus.emit('crack', { x: t.x, y: t.y, z: t.z, power: n * n, kind: 'cold' });
+    chip(o, (x, y, z) => Math.abs(x * a[0] + y * a[1] + z * a[2] - c) < (.54 * w + .22 * hash3(x * n | 0, y * n | 0, z * n | 0)) / n, { push: [0, .8, 0] }); bus.emit('crack', { x: t.x, y: t.y, z: t.z, power: n * n, kind: 'cold', what: o.kind });
   }
 
   // ---------- тепло ----------
@@ -119,7 +119,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     o.T = N; o.avgT = cnt ? sum / cnt : AIR; o.hot = top > (cold ? o.K.born + 1 : AIR + 4);
     if (o.K.fuse && top > o.K.fuse.at && !o.fuse) o.fuse = o.K.fuse.sec;
     o.fire = burning; if (burning > 6 && frame % 12 === o.slot % 12) for (const c of me.list) if (c && c !== o && c.K.burns && !c.fire) kindle(c, o); // огонь перекидывается на соседний ящик
-    if (top > o.K.melt && (!fire || frame % 4 === o.slot % 4)) chip(o, (x, y, z, k) => o.T[k] > o.K.melt && (!fire || Math.random() < o.K.gone * 4), { push: [0, o.K.burns ? 1.5 : 0, 0], matter: o.K.into[0], temp: o.K.into[1] });
+    if (top > o.K.melt && (!fire || frame % 4 === o.slot % 4) && chip(o, (x, y, z, k) => o.T[k] > o.K.melt && (!fire || Math.random() < o.K.gone * 4), { push: [0, o.K.burns ? 1.5 : 0, 0], matter: o.K.into[0], temp: o.K.into[1] })) bus.emit('change', { id: o.kind + (fire ? '-burn' : '-melt'), ...o.p0 });
     return top;
   }
 
@@ -166,7 +166,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     for (const { h1, h2, a, b, rel } of best.values()) {
       const c1 = world.getCollider(h1), c2 = world.getCollider(h2); let p = null; if (!c1 || !c2) continue; world.contactPair(c1, c2, m => { if (!p && m.numSolverContacts() > 0) p = { ...m.solverContactPoint(0) }; }); if (!p) continue;
       bus.emit('hit', { ...p, power: rel, a: a ? a.kind : 'ground', b: b ? b.kind : 'ground' });
-      for (const o of [a, b]) if (o && me.list[o.slot] === o && rel > o.K.breaks && o.K.blast) o.fuse ||= .02; else if (o && me.list[o.slot] === o && rel > o.K.breaks) { const l = local(o, p), r = .16 + (rel - o.K.breaks) * .035; chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < r + Math.random() * .1, { push: [0, 1, 0] }); }
+      for (const o of [a, b]) if (o && me.list[o.slot] === o && rel > o.K.breaks && o.K.blast) o.fuse ||= .02; else if (o && me.list[o.slot] === o && rel > o.K.breaks) { const l = local(o, p), r = .16 + (rel - o.K.breaks) * .035, got = chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < r + Math.random() * .1, { push: [0, 1, 0] }); if (got) bus.emit('crack', { ...p, power: got, kind: 'hit', what: o.kind }); }
     }
     let lost = false; for (const o of [...me.list]) {
       if (!o || me.list[o.slot] !== o) continue; const p = o.rb.translation();
