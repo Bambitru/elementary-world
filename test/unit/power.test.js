@@ -11,7 +11,7 @@ import { createBus } from '../../src/bus.js';
 import { createBodies } from '../../src/engine/bodies.js';
 import { createMech } from '../../src/play/mech.js';
 import { sparks } from '../../src/play/sparks.js';
-import { STAGES } from '../../src/stages.js';
+import { STAGES, groundOf } from '../../src/stages.js';
 import { facesOf } from '../../src/view/faces.js';
 import { LAYERS, TILES } from '../../src/view/rich/tiles.js';
 import { landOf } from '../../src/engine/land.js';
@@ -50,4 +50,7 @@ test('провод рисуется полосой: у каждого блока
   const [W, H, D] = [8, 6, 8], map = new Uint8Array(W * H * D), set = (x, y, z, t) => { map[x + W * (y + H * z)] = t; }; for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) set(x, 0, z, T.STONE);
   for (const [x, z] of [[2, 3], [3, 3], [4, 3], [4, 4], [6, 6]]) set(x, 0, z, P.WIRE); set(5, 0, 4, T.METAL); set(7, 0, 6, 0); const f = facesOf({ map, size: [W, H, D] }), seen = {}; for (let i = 0; i < f.data.length; i += 3) if (f.data[i + 2] === P.WIRE && (f.data[i] >>> 25 & 7) === 2) seen[(f.data[i] & 511) + ',' + (f.data[i] >>> 16 & 511)] = (f.data[i + 1] & 255) - TILES['paint' + P.WIRE][0];
   assert.deepEqual(seen, { '2,3': 2, '3,3': 3, '4,3': 1 + 8, '4,4': 4 + 2, '6,6': 2 }); assert.equal(TILES['paint' + P.WIRE][1], 16); assert.ok(LAYERS <= 256, `слоёв ${LAYERS}`);
+});
+test('на этапах с током шар в начале ничего не касается и сам никуда не катится', () => {
+  for (const s of STAGES.filter(s => s.power)) { const bodies = createBodies({ RAPIER, cfg, spit() { }, bus: createBus() }); bodies.reset(landOf(groundOf(s), size)); const ball = bodies.make('ball', ...s.ball); for (const b of s.bodies) bodies.make(...b); const m = [s.mech, s.twin && s.twin.mech].filter(Boolean); for (const k of m) for (const at of k.moves.at) bodies.make(k.moves.kind, ...at); for (let i = 0; i < 300; i++) bodies.step(1 / 60); const t = ball.rb.translation(); assert.ok(Math.hypot(t.x - s.ball[0], t.z - s.ball[2]) < .06, `${s.id}: шар ушёл на ${Math.hypot(t.x - s.ball[0], t.z - s.ball[2]).toFixed(2)}`); }
 });

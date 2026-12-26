@@ -50,7 +50,7 @@ export const THIRD = [
   {
     id: 'lock', n: 20, name: 'Шлюз', theme: 0, light: 'night', power: true, tools: ['hand', 'cold'], price: { hand: 50, cold: 120 }, gives: [],
     hint: 'Первые ворота ток открывает, вторые закрывает. Замкните цепь железом, закатите шар между воротами и снова разорвите цепь',
-    ball: [3.7, 4.76, 8.5], pad: [10.7, 13, 7, 10], top: 3, trap: null, cam: VIEW, kick: KICK, help: () => '',
+    ball: [4.1, 4.76, 8.5], pad: [10.7, 13, 7, 10], top: 3, trap: null, cam: VIEW, kick: KICK, help: () => '',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.walls(6, 10, T.STONE); for (const z of [6, 10]) { g.set(5, 5, 4, 5, z, z, T.STONE); g.set(9, 9, 4, 5, z, z, T.STONE); } g.set(6, 12, 3, 3, 7, 9, 0); g.set(6, 12, 2, 2, 7, 9, T.STONE); g.set(11, 12, 2, 2, 7, 9, T.PAD); // за первыми воротами пол ниже: обратно шар не выкатится
       line(g, 'bwwwswowwc'); g.tree(12, 11, 1, T.LEAF);
