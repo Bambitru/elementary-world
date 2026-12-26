@@ -120,3 +120,7 @@ test('нажали рывок в перелёте: на новой земле ш
 test('нажали R: комната собрана заново без двойников, и загадка решается', () => {
   for (const k of [1, 2, 3, 8, 14, 20, 21, 25, 28, 30]) { const w = start(k), count = () => { const c = {}; for (const o of w.bodies.list) if (o) c[o.kind] = (c[o.kind] || 0) + 1; return JSON.stringify(Object.entries(c).sort()); }; w.step(30); const was = count(); w.game.restart(); w.step(30); assert.equal(count(), was, W.parts[k].room); w.game.restart(); w.step(5); assert.ok(w.part(k), w.stuck); }
 });
+test('на Луне шар долго подпрыгивает: пробел, нажатый чуть раньше касания, всё равно срабатывает', () => {
+  const w = start(29), b = w.bodies.ball.rb; w.step(20); const jump = early => { b.setTranslation({ x: W.parts[29].org[0] + 3, y: W.parts[29].floor + .77, z: W.parts[29].org[2] + 8.5 }, true); b.setLinvel({ x: 0, y: 2.4, z: 0 }, true); w.step(Math.round((1.2 - early) * 60)); w.q.leap(true); w.step(2); w.q.leap(false); let top = 0; for (let i = 0; i < 40; i++) { w.step(1); top = Math.max(top, b.linvel().y); } return top; }; // подскок длится 1,2 с
+  assert.ok(jump(.3) > 5, 'нажали за треть секунды до касания'); assert.ok(jump(.65) < 2.5, 'нажали слишком рано: прыжка быть не должно');
+});
