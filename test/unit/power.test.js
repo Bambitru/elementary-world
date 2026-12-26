@@ -11,6 +11,7 @@ import { createBus } from '../../src/bus.js';
 import { createBodies } from '../../src/engine/bodies.js';
 import { createMech } from '../../src/play/mech.js';
 import { sparks } from '../../src/play/sparks.js';
+import { STAGES } from '../../src/stages.js';
 import { facesOf } from '../../src/view/faces.js';
 import { LAYERS, TILES } from '../../src/view/rich/tiles.js';
 import { landOf } from '../../src/engine/land.js';
@@ -29,6 +30,11 @@ test('ответ видеокарты: сколько тока в отмечен
 function rig(press) { const bus = createBus(), heard = [], matter = { zones: [], watch() { }, add() { }, origin: [0, 0, 0] }, bodies = createBodies({ RAPIER, cfg, spit() { }, bus }); bus.on('*', e => heard.push(e.type)); bodies.reset(floor()); bodies.make('ball', 3, 2, 3); const m = createMech({ cfg, matter, bodies, bus }); m.reset({ ball: [3, 2, 3], mech: { press: { zone: [8, 1, 8, 9, 2, 9], need: .1, ...press }, moves: { kind: 'gate', at: [[8.5, 1.5, 4.5]], by: [0, -1, 0], sec: .5 } } }); return { m, matter, heard, run(power, n) { matter.zones = [{ steam: 0, weight: 0, liquid: 0, hot: 0, power }]; for (let i = 0; i < n; i++) m.step(1 / 60); } }; }
 test('приёмник: пока идёт ток, ворота открыты; ток пропал, закрылись', () => { const r = rig({ by: 'power' }); r.run(0, 60); assert.ok(!r.m.on && r.m.open === 0); r.run(.4, 60); assert.ok(r.m.on && r.m.open === 1); r.run(0, 90); assert.ok(!r.m.on && r.m.open === 0); assert.deepEqual(r.heard.filter(t => t === 'press' || t === 'release'), ['press', 'release']); });
 test('приёмник наоборот: ворота держит ток, и открываются они, когда цепь разорвали', () => { const r = rig({ by: 'power', off: true, latch: true }); r.run(0, 60); assert.ok(!r.m.on, 'пока ток ещё не дошёл, рано'); r.run(.4, 60); assert.ok(!r.m.on); r.run(0, 60); assert.ok(r.m.on && r.m.open === 1); r.run(.4, 90); assert.ok(r.m.on, 'защёлка держит'); });
+test('железо, без которого этап не пройти, с острова не теряется: упало и вернулось на место', () => {
+  const bus = createBus(), bodies = createBodies({ RAPIER, cfg, spit() { }, bus }), fall = o => { o.rb.setTranslation({ x: 6, y: -9, z: 6 }, true); for (let i = 0; i < 60; i++) bodies.step(1 / 60); }, all = new Uint8Array(size[0] * size[1] * size[2]); for (let z = 0; z < size[2]; z++) for (let x = 0; x < size[0]; x++) all[x + size[0] * size[1] * z] = 3; bodies.reset(landOf(all, size)); bodies.make('ball', 3, 2, 3); const need = bodies.make('iron', 6, 1.5, 6, { back: true }), extra = bodies.make('iron', 9, 1.5, 9);
+  fall(extra); assert.equal(bodies.list.filter(o => o && o.kind === 'iron').length, 1, 'лишнее пропадает как раньше'); fall(need); const t = need.rb.translation(); assert.equal(bodies.list[need.slot], need); assert.ok(Math.hypot(t.x - 6, t.y - 1.5, t.z - 6) < .2, JSON.stringify(t));
+  for (const s of STAGES.filter(s => s.power)) for (const [kind, , , , more] of s.bodies) if (kind === 'iron') assert.ok(more && more.back, `${s.id}: железо можно потерять`);
+});
 test('после перемотки механизм не верит старым числам, пока видеокарта не ответила', () => {
   const r = rig({ by: 'power' }); r.run(.4, 60); assert.ok(r.m.on && r.m.open === 1); r.heard.length = 0; r.matter.blind = 3; r.run(0, 20); assert.ok(r.m.on && r.m.open === 1, 'ворота дёрнулись'); assert.deepEqual(r.heard, []); r.matter.blind = 0; r.run(0, 90); assert.ok(!r.m.on && r.m.open === 0);
 });

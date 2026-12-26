@@ -22,10 +22,10 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
 
   // ---------- появление и форма ----------
   const freeSlot = () => me.list.findIndex(o => !o);
-  function make(kind, x, y, z, { vox, rot, pinned = false, together = '', T = KINDS[kind].born ?? AIR } = {}) { // pinned: приколот к месту, пока цел; together: если тронуть один, остальные рядом треснут ('crack') или упадут ('fall'); T: температура
+  function make(kind, x, y, z, { vox, rot, pinned = false, together = '', back = false, T = KINDS[kind].born ?? AIR } = {}) { // pinned: приколот к месту, пока цел; together: если тронуть один, остальные рядом треснут ('crack') или упадут ('fall'); back: упав с острова, вернётся на место; T: температура
     const slot = freeSlot(); if (slot < 0) return null; const K = KINDS[kind], isBall = kind === 'ball', round = isBall || !!K.round, dim = round ? 3 * S : VB, D = RAPIER.RigidBodyDesc; // шар: полтора блока в поперечнике
     const d = (K.fixed ? D.kinematicPositionBased() : pinned ? D.fixed() : D.dynamic()).setTranslation(x, y, z).setCanSleep(true).setCcdEnabled(true).setLinearDamping(.05).setAngularDamping(round ? .35 : .25); if (rot) d.setRotation(rot);
-    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, round, vox: vox || new Uint8Array(dim ** 3).fill(1), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, together, on: false, fuse: 0, force: null };
+    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, round, vox: vox || new Uint8Array(dim ** 3).fill(1), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, together, back: back && [x, y, z], on: false, fuse: 0, force: null };
     if (K.shape && !vox) for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) o.vox[k] = K.shape(a, b, c, dim) ? 1 : 0;
     if (round && !vox) { const r = dim / 2; for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) o.vox[k] = Math.hypot(a + .5 - r, b + .5 - r, c + .5 - r) <= r ? 1 : 0; }
     o.full = many(o); o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); me.list[slot] = o; me.newborn.push(slot); if (isBall) me.ball = o; shape(o); return o;
@@ -171,7 +171,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     }
     let lost = false; for (const o of [...me.list]) {
       if (!o || me.list[o.slot] !== o) continue; const p = o.rb.translation();
-      if (p.y < (land.big ? -14 : -3) || p.x < -4 || p.z < -4 || p.x > land.size[0] + 4 || p.z > land.size[2] + 4) { if (o.isBall) lost = true; else { kill(o); continue; } }
+      if (p.y < (land.big ? -14 : -3) || p.x < -4 || p.z < -4 || p.x > land.size[0] + 4 || p.z > land.size[2] + 4) { if (o.isBall) lost = true; else if (o.back) { const [x, y, z] = o.back; if (me.held === o) me.held = null; o.rb.setTranslation({ x, y: y + .4, z }, true); o.rb.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); o.rb.setLinvel(ZERO, true); o.rb.setAngvel(ZERO, true); continue; } else { kill(o); continue; } }
       const j = Math.hypot(p.x - o.p0.x, p.y - o.p0.y, p.z - o.p0.z); o.v1 = j > 2 ? ZERO : { x: (p.x - o.p0.x) / dt, y: (p.y - o.p0.y) / dt, z: (p.z - o.p0.z) / dt };
       if (o.hot && !o.isBall && spreadHeat(o) > 60 && frame % 3 === 0) o.dirty = true;
     }
