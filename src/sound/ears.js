@@ -28,7 +28,7 @@ export function createEars({ bus, speaker, at, side = 0 }) { // speaker: { play(
     hit(e) { // звучат оба: то, что ударило, громче того, обо что ударило
       const s = clamp((e.power - 1.2) / 9, 0, 1) ** .75, land = e.a === 'ground' ? e.b : e.b === 'ground' ? e.a : null, rate = 1.06 - s * .12; if (land) { play(soundOf(land), e, s, { rate }); play(soundOf(under(e)), e, s * .6, { rate }); } else { play(soundOf(e.a), e, s * .85, { rate }); play(soundOf(e.b), e, s * .8, { rate: rate * .94 }); }
     },
-    kick: e => play('ball', e, .35 + clamp(e.power / 14, 0, .5), { rate: 1.1 }), leap: e => play('jump', e, .45), dash: e => play('dash', e, .8),
+    kick: e => play('ball', e, .35 + clamp(e.power / 14, 0, .5), { rate: 1.1 }), leap: e => play('jump', e, .45), spring: e => play('spring', e, .8), swift: e => play('dash', e, .65, { rate: 1.35 }), hunt: e => play('crack', e, .8), dash: e => play('dash', e, .8),
     crack: e => { const s = e.what === undefined ? 'stone' : soundOf(e.what); play(s === 'ice' || s === 'glass' ? 'shatter' : s === 'wood' ? 'wood' : s === 'snow' || s === 'sand' || s === 'ground' ? s : 'crack', e, clamp(.45 + Math.sqrt(e.power) * .05, .3, .95), { gap: .12 }); },
     splash: e => play('splash', e, clamp(.34 * Math.log10(1 + e.power / 10), .06, .9), { rate: clamp(1.4 - .16 * Math.log10(1 + e.power), .75, 1.35), gap: .16 }),
     burn: e => play('quench', e, .8), quench: e => play('quench', e, clamp(e.power || .5, .1, .8), { gap: .5, vary: .12 }), blast: e => play('blast', e, clamp(.55 + (e.power || 9) * .05, .5, 1), { gap: .03 }), shot: e => play('shot', e, .9), zap: e => play('zap', e, clamp(e.power || .6, .1, .9), { gap: .12 }),
@@ -37,12 +37,12 @@ export function createEars({ bus, speaker, at, side = 0 }) { // speaker: { play(
   const off = Object.entries(HEAR).map(([type, fn]) => bus.on(type, fn));
 
   const me = { side, get loud() { return Object.fromEntries([...loud].filter(([, g]) => g)); } };
-  // Каждый кадр: { seconds, eye, right, quiet, slow, thin, ball { x, y, z, v, on: блок под шаром }, matter { water: { n блоков, x, y, z } … }, tool { id, x, y, z }, gate { v, x, y, z }, hum { n, x, y, z }, wind, rewind }
+  // Каждый кадр: { seconds, eye, right, quiet, slow, thin, ball { x, y, z, v, on: блок под шаром }, matter { water: { n блоков, x, y, z } … }, tool { id, x, y, z }, gate { v, x, y, z }, hum и rumble { n, x, y, z }, wind, rewind }
   me.hear = s => {
     now = s; if (s.quiet) return hush(); clock += s.seconds; speaker.air(s.thin ? .3 : 1); const b = s.ball, m = s.matter || {}, tool = s.tool || {};
     for (const [key, [name, half, top]] of Object.entries(FLOWS)) { const q = m[key], n = q ? q.n : 0, own = key === 'fire' && tool.id === 'fire' ? .42 : 0; if (name !== 'grains' || !s.rewind) hold(name, own && !(n > .2) ? tool : q, s.rewind ? 0 : Math.max(own, n > .004 ? top * (1 - Math.exp(-((n / half) ** .75))) : 0), 1, .14); }
     hold('frost', tool, tool.id === 'cold' ? .75 : 0); const way = b.on && b.v > .25 && !s.rewind ? ROLLS[soundOf(b.on)] : ''; for (const name of ['roll', 'rattle', 'slide']) hold(name, b, way === name ? clamp((b.v - .2) / 8, 0, 1) ** .7 * .62 : 0, .72 + Math.min(b.v, 14) * .055, .06);
-    hold('grind', s.gate, s.gate && s.gate.v > .02 && !s.rewind ? .3 + .4 * clamp(s.gate.v, 0, 1) : 0); hold('hum', s.hum, s.hum && s.hum.n > 0 && !s.rewind ? .5 * clamp(s.hum.n, 0, 1) : 0); hold('wind', null, clamp(s.wind || 0, 0, 1) * .8, .85 + clamp(s.wind || 0, 0, 1) * .4, .35); hold('rewind', null, s.rewind ? .5 : 0, 1, .05);
+    hold('grind', s.gate, s.gate && s.gate.v > .02 && !s.rewind ? .3 + .4 * clamp(s.gate.v, 0, 1) : 0); hold('rumble', s.rumble, s.rumble && !s.rewind ? .35 + .55 * clamp(s.rumble.n, 0, 1) : 0, .9 + .25 * clamp(s.rumble ? s.rumble.n : 0, 0, 1)); hold('hum', s.hum, s.hum && s.hum.n > 0 && !s.rewind ? .5 * clamp(s.hum.n, 0, 1) : 0); hold('wind', null, clamp(s.wind || 0, 0, 1) * .8, .85 + clamp(s.wind || 0, 0, 1) * .4, .35); hold('rewind', null, s.rewind ? .5 : 0, 1, .05);
   };
   me.hush = hush; me.leave = () => { hush(); now = null; for (const f of off) f(); };
   return me;

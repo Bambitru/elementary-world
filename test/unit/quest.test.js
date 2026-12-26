@@ -8,7 +8,7 @@ import { createBodies } from '../../src/engine/bodies.js';
 import { createCamera } from '../../src/view/camera.js';
 import { createGame } from '../../src/play/game.js';
 import { labyrinth } from '../../src/maze/plan.js';
-import { KEYS } from '../../src/maze/lands.js';
+import { KEYS, SPEED } from '../../src/maze/lands.js';
 import { emptySave, mergeSaves, readSave } from '../../src/score.js';
 import { facesOf } from '../../src/view/faces.js';
 import { createTools } from '../../src/play/tools.js';
@@ -32,8 +32,9 @@ test('прогресс лабиринта переживает сохранен�
   assert.equal(s.maze.run.part, 12); assert.deepEqual(s.maze.run.tools, ['water', 'sand']); assert.deepEqual(s.maze.run.keys, ['bronze', 'gold']); assert.equal(s.maze.best.points, 812); assert.equal(readSave(JSON.stringify({ ...emptySave(), maze: { run: { part: 'x' } } })).maze.run, null);
   const m = readSave(mergeSaves(JSON.stringify({ ...emptySave(), maze: { run: { ...run, part: 14 }, best: null } }), JSON.stringify({ ...emptySave(), maze: { run, best: { points: 700, time: 1, backs: 0, gems: 0 } } }))); assert.equal(m.maze.run.part, 14); assert.equal(m.maze.best.points, 700);
 });
-test('шар проходит весь лабиринт, и на это уходит больше десяти минут', { timeout: 600000 }, async () => {
-  const w = walker({ RAPIER, makeConfig, createBus, createBodies, createCamera, createGame, DT }); const r = w.all(W); console.log(r.log.join('\n')); assert.equal(r.stuck, '', r.stuck); assert.ok(r.time > 600, `всего ${r.time.toFixed(0)} с`);
+test('шар проходит весь лабиринт, и езды по коридорам меньше половины', { timeout: 600000 }, async () => { // робот знает дорогу и не ошибается, человеку в первый раз нужно вдвое больше
+  const w = walker({ RAPIER, makeConfig, createBus, createBodies, createCamera, createGame, DT }); const r = w.all(W); console.log(r.log.join('\n')); assert.equal(r.stuck, '', r.stuck); assert.ok(r.time > 380, `всего ${r.time.toFixed(0)} с`);
+  let lv = 0, roll = 0; for (const p of W.parts) { if (p.maze) roll += p.maze.length * 4 / SPEED[lv]; for (const t of p.take) if (t.what === 'speed') lv++; } assert.ok(roll < r.time * .42, `езды ${roll.toFixed(0)} из ${r.time.toFixed(0)} с`);
 });
 
 const lab = () => walker({ RAPIER, makeConfig, createBus, createBodies, createCamera, createGame, DT }), start = k => { const w = lab(); w.load(runAt(W, k)); return w; };
@@ -101,7 +102,7 @@ test('разгон не теряется в дверях, а после ошиб
   const w = start(0); w.q.haste(true); assert.ok(w.part(0), w.stuck); assert.equal(w.q.part, 1); assert.ok(w.q.info().boost > .2, `разгон ${w.q.info().boost}`); w.bodies.ball.rb.setTranslation({ x: W.parts[1].org[0] + 2, y: -20, z: W.parts[1].org[2] + 8.5 }, true); w.step(3); assert.ok(w.q.back); w.q.returned(true); assert.equal(w.q.info().boost, 0);
 });
 test('с разгоном большой лабиринт проходится заметно быстрее и без ошибок', () => {
-  const time = fast => { const w = start(16); if (fast) w.q.haste(true); assert.ok(w.part(16), w.stuck); return w.q.time; }, a = time(false), b = time(true); assert.ok(b < a * .72, `${a.toFixed(0)} с и ${b.toFixed(0)} с`);
+  const plates = W.parts[16].plates; W.parts[16].plates = []; const time = fast => { const w = start(16); if (fast) w.q.haste(true); assert.ok(w.part(16), w.stuck); return w.q.time; }, a = time(false), b = time(true); W.parts[16].plates = plates; assert.ok(b < a * .85, /* плиты и грибы разгоняют всех одинаково, поэтому плиты здесь убраны */ `${a.toFixed(0)} с и ${b.toFixed(0)} с`);
 });
 test('проскочил мимо элемента: он всё равно достаётся шару, иначе дальше не пройти', () => {
   const w = start(18), q = W.parts[19]; w.bodies.ball.rb.setTranslation({ x: q.entry[0] + .6, y: q.entry[1], z: q.entry[2] }, true); w.step(6); assert.equal(w.q.part, 19); assert.equal(w.q.skills.spikes, 1); assert.equal(w.q.gems.length, 0, 'кристаллы только сам');

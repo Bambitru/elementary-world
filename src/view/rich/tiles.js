@@ -1,5 +1,5 @@
 // Рисунок блоков: пиксельные плитки 16×16, нарисованные кодом. color: цвет и свечение, detail: наклон поверхности, блеск, впадины
-import { PAINT } from '../../world/paint.js';
+import { PAINT, SHINES } from '../../world/paint.js';
 export const TILE = 16;
 const wrap = (v, n) => ((v % n) + n) % n, hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), clamp = v => Math.max(0, Math.min(1, v));
 const rnd = (x, y, s) => { let h = Math.imul(x + 374761393 * (s + 1), 668265263) ^ Math.imul(y + 1274126177, 2246822519) ^ Math.imul(s, 3266489917); h = Math.imul(h ^ h >>> 15, 2246822519); h = Math.imul(h ^ h >>> 13, 3266489917); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
@@ -59,10 +59,11 @@ const STYLE = {
   tile: (x, y, v) => { const r = y >> 2, X = wrap(x + (r % 2 ? 2 : 0), 16) & 3, b = y & 3; return { t: (b === 0 ? .08 : b === 3 ? .72 : .46) + rnd(x >> 2, r, v) * .18 - (X === 0 ? .14 : 0), h: b / 4 + .2, g: .42 }; },
   plank: (x, y, v) => { const p = y >> 2, seam = (y & 3) === 0; return { t: seam ? 0 : .30 + rnd(p, 1, v) * .3 + rnd(x >> 2, y, v + 3) * .26, h: seam ? 0 : .7, g: .16 }; }, log: (x, y, v) => { const b = y & 3; return { t: [.08, .46, .70, .40][b] + rnd(x >> 2, y, v) * .16 - (rnd(x, y >> 2, v + 4) > .95 ? .2 : 0), h: [0, .7, 1, .6][b], g: .12 }; },
   lines: (x, y, v) => ({ t: (y & 3) === 0 ? .28 : .5 + rnd(x, y, v) * .22, h: (y & 3) === 0 ? .3 : .7, g: .2 }), metal: (x, y, v) => ({ t: .40 + soft(x, y, 4, 40) * .2 + (x === 15 || y === 15 ? .22 : 0) - (x === 0 || y === 0 ? .2 : 0), h: x === 0 || y === 0 ? .4 : .8, g: .95 }), glow: (x, y, v) => ({ t: .5 + rnd(x, y, v) * .3, h: .8, g: .4, e: x === 0 || y === 0 ? .25 : .75 }),
+  ...Object.fromEntries([['east', (x, y) => x + Math.abs(y - 7.5)], ['west', (x, y) => 15 - x + Math.abs(y - 7.5)], ['south', (x, y) => y + Math.abs(x - 7.5)], ['north', (x, y) => 15 - y + Math.abs(x - 7.5)]].map(([key, way]) => [key, (x, y) => { const on = wrap(Math.floor(way(x, y)), 8) < 4; return { t: on ? .96 : .04, h: on ? 1 : .4, g: .4, m: on ? 1 : .42, e: on ? 1 : .06 }; }])), target: (x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)), on = d > 5 && d < 7 || d < 3; return { t: on ? .95 : .1, h: on ? 1 : .4, g: .4, m: on ? 1 : .5, e: on ? 1 : .08 }; },
   leaf: (x, y, v) => { const t = soft(x, y, 8, v) * .7 + rnd(x, y, v) * .4; return { t: t < .3 ? 0 : t, h: t, g: .16, m: t < .3 ? .75 : 1 }; }, water: (x, y, v) => ({ t: .35 + soft(x, y, 4, v) * .4, h: .5, g: 1 }), ice: (x, y, v) => { const c = Math.abs(soft(x, y, 4, v + 12) - .5) < .02; return { t: c ? 1 : .40 + soft(x, y, 4, 40) * .3 + rnd(x, y, v) * .06, h: c ? .9 : .6, g: 1 }; },
   rock: (x, y, v) => { const t = mix(x, y, v + 17), crack = Math.abs(soft(x, y, 4, v + 50) - .5) < .04; return { t: .1 + t * .8 - (crack ? .35 : 0), h: crack ? 0 : .4 + t * .5, g: .2 }; }
 };
-for (const p of PAINT) { PAL['paint' + p.id] = shades(p.color); DRAW['paint' + p.id] = ['paint' + p.id, ['plain', 'water', 'metal', 'glow'].includes(p.style) ? 1 : 2, STYLE[p.style]]; }
+for (const p of PAINT) { PAL['paint' + p.id] = shades(p.color); DRAW['paint' + p.id] = ['paint' + p.id, ['plain', 'water', 'metal', ...SHINES].includes(p.style) ? 1 : 2, STYLE[p.style]]; }
 export const TILES = {}; { let k = 0; for (const [name, [, n]] of Object.entries(DRAW)) { TILES[name] = [k, n]; k += n; } }
 export const LAYERS = Object.values(TILES).reduce((a, [, n]) => a + n, 0);
 

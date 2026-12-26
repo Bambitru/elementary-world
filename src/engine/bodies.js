@@ -23,16 +23,16 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   // ---------- появление и форма ----------
   const freeSlot = () => me.list.findIndex(o => !o);
   function make(kind, x, y, z, { vox, rot, pinned = false, together = '', T = KINDS[kind].born ?? AIR } = {}) { // pinned: приколот к месту, пока цел; together: если тронуть один, остальные рядом треснут ('crack') или упадут ('fall'); T: температура
-    const slot = freeSlot(); if (slot < 0) return null; const K = KINDS[kind], isBall = kind === 'ball', dim = isBall ? 3 * S : VB, D = RAPIER.RigidBodyDesc; // шар: полтора блока в поперечнике
-    const d = (K.fixed ? D.kinematicPositionBased() : pinned ? D.fixed() : D.dynamic()).setTranslation(x, y, z).setCanSleep(true).setCcdEnabled(true).setLinearDamping(.05).setAngularDamping(isBall ? .35 : .25); if (rot) d.setRotation(rot);
-    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, vox: vox || new Uint8Array(dim ** 3).fill(1), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, together, on: false, fuse: 0, force: null };
+    const slot = freeSlot(); if (slot < 0) return null; const K = KINDS[kind], isBall = kind === 'ball', round = isBall || !!K.round, dim = round ? 3 * S : VB, D = RAPIER.RigidBodyDesc; // шар: полтора блока в поперечнике
+    const d = (K.fixed ? D.kinematicPositionBased() : pinned ? D.fixed() : D.dynamic()).setTranslation(x, y, z).setCanSleep(true).setCcdEnabled(true).setLinearDamping(.05).setAngularDamping(round ? .35 : .25); if (rot) d.setRotation(rot);
+    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, round, vox: vox || new Uint8Array(dim ** 3).fill(1), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, together, on: false, fuse: 0, force: null };
     if (K.shape && !vox) for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) o.vox[k] = K.shape(a, b, c, dim) ? 1 : 0;
-    if (isBall && !vox) { const r = dim / 2; for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) o.vox[k] = Math.hypot(a + .5 - r, b + .5 - r, c + .5 - r) <= r ? 1 : 0; }
+    if (round && !vox) { const r = dim / 2; for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) o.vox[k] = Math.hypot(a + .5 - r, b + .5 - r, c + .5 - r) <= r ? 1 : 0; }
     o.full = many(o); o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); me.list[slot] = o; me.newborn.push(slot); if (isBall) me.ball = o; shape(o); return o;
   }
   function shape(o) { // форма столкновений по уцелевшим кубикам
     while (o.rb.numColliders() > 0) { const c = o.rb.collider(0); byCollider.delete(c.handle); world.removeCollider(c, true); }
-    const n = o.dim, C = RAPIER.ColliderDesc, forms = o.isBall ? [C.ball(.75)] : boxesOf(n, n, n, (x, y, z) => o.vox[x + n * (y + n * z)]).map(b => box(b, 1 / n, -.5));
+    const n = o.dim, C = RAPIER.ColliderDesc, forms = o.round ? [C.ball(.75)] : boxesOf(n, n, n, (x, y, z) => o.vox[x + n * (y + n * z)]).map(b => box(b, 1 / n, -.5));
     for (const d of forms) { d.setCollisionGroups(o.K.rho > 1 ? HEAVY : ANY).setDensity(o.K.rho * S3).setFriction(o.K.friction).setRestitution(o.K.bounce).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(60 * S3); byCollider.set(world.createCollider(d, o.rb).handle, o); }
     o.mass = o.fixed || o.pinned ? 1e9 : o.rb.mass() || 1; o.dirty = true; // для видеокарты неподвижное неподъёмно
   }
@@ -188,9 +188,9 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function pack(mix, behind = 0) { // без mix: положения в начале шага, для расчёта; с ним: положения на экране. behind: сколько последних шагов сила была угадана
     F.fill(0); let nb = 0; for (const o of me.list) {
       if (!o) continue; nb = Math.max(nb, o.slot + 1); if (mix !== undefined && !o.s1) o.s0 = o.s1 = poseOf(o);
-      const k = o.slot * 44, p = mix === undefined ? { t: o.p0, q: o.q0 } : mixPose(o.s0, o.s1, mix), v = o.v1 || ZERO, w = o.spin || o.rb.angvel(), e = o.isBall ? .75 * S : S / 2; if (mix === undefined) { o.age++; const I = o.mass * (o.isBall ? .225 : 1 / 6); for (let i = 0; i < behind && i < o.used.length; i++) for (let a = 0; a < 3; a++) { F[k + 36 + a] += o.used[i][a] / o.mass * S; F[k + 40 + a] += o.used[i][a + 3] / I; } }
-      F.set([(p.t.x - me.origin[0]) * S, (p.t.y - me.origin[1]) * S, (p.t.z - me.origin[2]) * S, o.isBall ? e + 1 : e * 1.74 + .8, p.q.x, p.q.y, p.q.z, p.q.w, v.x * S, v.y * S, v.z * S, o.mass, w.x, w.y, w.z, o.avgT, e, e, e, o.isBall ? 1 : -KIND_ID.indexOf(o.kind)], k); // последнее: шар больше нуля, у остальных номер вида для раскраски
-      if (!o.isBall) { const n = o.dim; for (let i = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) if (o.vox[i]) { const c = x + 8 * (y + 8 * z); W[k + 20 + (c >> 5)] |= 1 << (c & 31); } }
+      const k = o.slot * 44, p = mix === undefined ? { t: o.p0, q: o.q0 } : mixPose(o.s0, o.s1, mix), v = o.v1 || ZERO, w = o.spin || o.rb.angvel(), e = o.round ? .75 * S : S / 2; if (mix === undefined) { o.age++; const I = o.mass * (o.round ? .225 : 1 / 6); for (let i = 0; i < behind && i < o.used.length; i++) for (let a = 0; a < 3; a++) { F[k + 36 + a] += o.used[i][a] / o.mass * S; F[k + 40 + a] += o.used[i][a + 3] / I; } }
+      F.set([(p.t.x - me.origin[0]) * S, (p.t.y - me.origin[1]) * S, (p.t.z - me.origin[2]) * S, o.round ? e + 1 : e * 1.74 + .8, p.q.x, p.q.y, p.q.z, p.q.w, v.x * S, v.y * S, v.z * S, o.mass, w.x, w.y, w.z, o.avgT, e, e, e, o.round ? 1 : -KIND_ID.indexOf(o.kind)], k); // последнее: шар больше нуля, у остальных номер вида для раскраски
+      if (!o.round) { const n = o.dim; for (let i = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) if (o.vox[i]) { const c = x + 8 * (y + 8 * z); W[k + 20 + (c >> 5)] |= 1 << (c & 31); } }
     }
     return { data: F, nb };
   }

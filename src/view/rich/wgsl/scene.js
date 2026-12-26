@@ -24,7 +24,8 @@ fn lake(w:vec3f,q:vec3f,sh:f32,shore:f32)->vec3f{ // озёра и реки: н�
 }
 fn fat(t:vec2f,w:vec2f)->vec2f{ let s=floor(t+0.5); return (s+clamp((t-s)/w,vec2f(-0.5),vec2f(0.5)))/16.0; } // резкие, но гладкие края пикселей
 @fragment fn fs(i:VO)->@location(0) vec4f{
-  let t=i.uv*16.0; let fw=max(fwidth(t),vec2f(0.0001)); if(dots(i.p.xy)>=thin(i.w)){ discard; } let lv=clamp(log2(max(fw.x,fw.y)),0.0,4.0); let uv=fat(t,fw); let layer=i.a&255u; let face=i.f&7u; let sunny=f32(i.f>>3u)/15.0;
+  var at=i.uv; if(i.b>=${INK.SWIFTE}u&&i.b<=${INK.SWIFTN}u){ let k=i.b-${INK.SWIFTE}u; at=fract(i.uv-select(vec2f(0.0,1.0),vec2f(1.0,0.0),k<2u)*select(1.0,-1.0,(k&1u)==1u)*V.eye.w*1.1); } // стрелки разгонных плит бегут
+  let t=at*16.0; let fw=max(fwidth(i.uv*16.0),vec2f(0.0001)); if(dots(i.p.xy)>=thin(i.w)){ discard; } let lv=clamp(log2(max(fw.x,fw.y)),0.0,4.0); let uv=fat(t,fw); let layer=i.a&255u; let face=i.f&7u; let sunny=f32(i.f>>3u)/15.0;
   var n=vec3f(0.0); n[face>>1u]=select(1.0,-1.0,(face&1u)==1u); var X=vec3f(1.0,0.0,0.0); var Y=vec3f(0.0,1.0,0.0); if(face<2u){X=vec3f(0.0,0.0,1.0);} else if(face<4u){Y=vec3f(0.0,0.0,1.0);}
   let C=textureSampleLevel(tiles,smp,uv,layer,lv); let D=textureSampleLevel(tileN,smp,uv,layer,lv); let near=1.0-smoothstep(1.5,3.0,lv);
   let e=vec4f(i.uv.x,1.0-i.uv.x,i.uv.y,1.0-i.uv.y); let on=vec4f(f32((i.a>>8u)&1u),f32((i.a>>9u)&1u),f32((i.a>>10u)&1u),f32((i.a>>11u)&1u)); let bev=on*(1.0-smoothstep(vec4f(0.02),vec4f(0.085),e)); // скруглённые рёбра

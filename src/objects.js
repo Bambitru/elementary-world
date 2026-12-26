@@ -1,6 +1,6 @@
 // Крупные предметы. Новый предмет это одна запись: из чего крошится, при чём плавится и бьётся, как раскрашен.
 // rho плотность; crumb крошка; melt градусов; into во что плавится и с какой температурой; breaks скорость удара, от которой крошится; soft насколько быстро греется огнём; burns от скольких градусов горит само, catches как легко огонь переходит на соседний кубик, gone какая доля горящего сгорает за шаг; dust какая доля осколков исчезает под молотом;
-// shape какие кубики есть у целого предмета; fixed стоит и ездит, как велит этап, силы его не двигают; fuse { at, sec } от такого жара загорается фитиль; blast { R, power } взрыв;
+// round катится шаром в полтора блока, как шар игрока; shape какие кубики есть у целого предмета; fixed стоит и ездит, как велит этап, силы его не двигают; fuse { at, sec } от такого жара загорается фитиль; blast { R, power } взрыв;
 // look: блеск, металл и собственный свет для красивой графики. Последний аргумент paint: включён ли предмет (нажатая кнопка светится)
 import { M } from './materials.js';
 import { hash3 } from './math.js';
@@ -12,6 +12,8 @@ export const KINDS = {
     paint(x, y, z, n, h) { const c = n / 2 - .5, k = Math.floor((Math.atan2(z - c, x - c) / Math.PI + 1) * 3) % 2; return Math.abs(y - c) > n * .4 ? [250, 214, 70] : k ? [226 + h * 16, 58 + h * 14, 52] : [246, 240 + h * 8, 230]; } },
   stone: { name: 'камень', rho: 2.3, crumb: M.rock, melt: 1120, into: [M.lava, 1230], breaks: 7.5, bounce: .12, friction: .4, soft: 2900,
     paint(x, y, z, n, h) { const g = (rim(x, y, z, n) ? 74 : 112) + h * 48 + (hash3(x >> 1, y >> 1, z >> 1) - .5) * 30; return [g, g, g + 6]; } },
+  boulder: { name: 'валун', rho: 2.6, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .1, friction: .8, soft: 0, round: 1,
+    paint(x, y, z, n, h) { const c = n / 2 - .5, k = hash3(x >> 1, y >> 1, z >> 1), s = Math.abs(Math.sin((x + y * 1.7 + z * .6) * .55 + k * 2)) < .16 ? -34 : 0, g = 128 + (k - .5) * 46 + h * 22 + s + (y - c) * 2; return [g + 14, g, g - 22]; } },
   crate: { name: 'ящик', rho: .55, crumb: M.chips, melt: 330, into: [M.smoke, 820], breaks: 11, look: { gloss: .16 }, bounce: .2, friction: .45, soft: 2900, burns: 270, catches: .03, gone: .022, spread: .02,
     paint(x, y, z, n, h) { const p = y % 2 ? 10 : 0; return rim(x, y, z, n) ? [112 + h * 14, 76 + h * 10, 40] : [176 + h * 22 - p, 128 + h * 18 - p, 74 + h * 10]; } },
   ice: { name: 'лёд', rho: .92, crumb: M.ice, melt: 8, into: [M.water, 4], breaks: 5, look: { gloss: .92 }, bounce: .08, friction: .12, soft: 0, born: -12, scrap: .25, dust: .86,

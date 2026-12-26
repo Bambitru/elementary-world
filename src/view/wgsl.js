@@ -3,7 +3,7 @@ import { common, bodyFns } from '../engine/wgsl/common.js';
 import { propsWGSL, looksWGSL } from '../materials.js';
 import { T } from '../stages.js';
 import { bodyLooksWGSL } from '../objects.js';
-import { P as INK, PAINT } from '../world/paint.js';
+import { P as INK, PAINT, SHINES } from '../world/paint.js';
 import { faceWGSL } from './faces.js';
 
 // Свет: косые столбцы сверху вниз плюс свечение горячего. Заодно запоминает, где есть вещество, для курсора
@@ -195,9 +195,11 @@ fn h3(p:vec3i)->f32{ return hash(u32(p.x*73856093)^u32(p.y*19349663)^u32(p.z*834
     case 14u: { b=mix(vec3f(0.26,0.28,0.34),vec3f(0.40,0.43,0.50),h*0.5+h2*0.5); }
     case 15u: { b=mix(vec3f(0.86,0.70,0.42),vec3f(0.96,0.83,0.56),h*0.5+h2*0.5); }
     case 16u: { b=mix(vec3f(0.50,0.33,0.18),vec3f(0.68,0.48,0.28),h*0.5+f32((q.x+q.z)&2)*0.18+h2*0.2); }
-${PAINT.map(p => `    case ${p.id}u: { b=vec3f(${[1, 3, 5].map(k => (parseInt(p.color.slice(k, k + 2), 16) / 255).toFixed(3)).join(',')})*(${p.style === 'glow' ? '1.25' : '0.86'}+0.24*h*0.6+0.24*h2*0.4); }`).join('\n')}
+${PAINT.map(p => `    case ${p.id}u: { b=vec3f(${[1, 3, 5].map(k => (parseInt(p.color.slice(k, k + 2), 16) / 255).toFixed(3)).join(',')})*(${SHINES.includes(p.style) ? '1.25' : '0.86'}+0.24*h*0.6+0.24*h2*0.4); }`).join('\n')}
     default: { b=vec3f(0.6); }
   }
+  if(kd>=${INK.SWIFTE}u&&kd<=${INK.SWIFTN}u){ let e=(vec3f(q&vec3i(7))+0.5)/8.0; let k=kd-${INK.SWIFTE}u; let way=select(e.z*select(1.0,-1.0,k==3u)+abs(e.x-0.5),e.x*select(1.0,-1.0,k==1u)+abs(e.z-0.5),k<2u); b*=select(0.42,1.15,fract(way*2.0-C.view.x*2.2)<0.5); } // стрелки разгонных плит бегут
+  if(kd==${INK.SPRING}u){ let e=(vec3f(q&vec3i(7))+0.5)/8.0-0.5; let r=max(abs(e.x),abs(e.z)); b*=select(0.5,1.15,(r>0.3&&r<0.44)||r<0.19); }
   let L=litOr(tex,sm,i.w+i.n*0.9,0.22+0.78*sunny); let A=lit(tex,sm,i.w+i.n*1.7); let ao=1.0-0.45*A.a; let f=faceShade(i.n);
   var c=b*(vec3f(0.36,0.42,0.52)*C.amb.rgb*ao+vec3f(0.86,0.80,0.70)*C.day.rgb*C.sun.y*L.r*f)+b*vec3f(1.7,0.55,0.12)*L.g*1.1;
   if(kd==4u){ c+=vec3f(0.75,0.16,0.02)*step(0.80,h2)*0.8; }

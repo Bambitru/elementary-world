@@ -24,7 +24,7 @@ export function createDig({ cfg, matter, bodies, draw }) {
     let wet = 0; for (const [a, b, c] of out) for (const [u, v, w] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]]) { const q = [a + u, b + v, c + w]; if (wet > 5 || land.at(...q) !== P.WATER) continue; take(...q); list.push(q); matter.fill([q[0], q[1], q[2], q[0] + 1, q[1] + .92, q[2] + 1], M.water, 15); wet++; } // берег прокопан: вода оттуда настоящая
     tell(list); return { got: out.length, hard: false };
   };
-  me.edit = list => { for (const [x, y, z, t] of list) { const i = id(x, y, z); log.push([i, land.map[i]]); land.map[i] = t; } tell(list.map(p => p.slice(0, 3))); }; me.forget = () => { log.length = 0; }; // двери, колючки, плиты моста
+  me.at = (x, y, z) => land ? land.at(x, y, z) : 0; me.edit = list => { for (const [x, y, z, t] of list) { const i = id(x, y, z); log.push([i, land.map[i]]); land.map[i] = t; } tell(list.map(p => p.slice(0, 3))); }; me.forget = () => { log.length = 0; }; // двери, колючки, плиты моста
   me.meta = () => log.length; me.setMeta = n => { if (!land || log.length <= n) return; const list = []; while (log.length > n) { const [i, was] = log.pop(); land.map[i] = was; list.push(spot(i)); } tell(list); };
   me.reset = () => me.setMeta(0);
   return me;
