@@ -1,5 +1,5 @@
-// События движка. Сейчас их никто не слушает: сюда подключатся звуки.
-// kick { power }, hit { a, b, power }, crack { kind, power }, splash { power }, burn {}, win {}; у каждого есть место { x, y, z } в блоках
+// События движка: их слушают звук (sound/ears.js), книга открытий (book.js) и конфетти (view/rich/effects.js).
+// kick, leap, dash { power }, hit { a, b, power }, crack { kind, power, what }, change { id }, splash { power }, blast, shot, press, release, goal, burn, win, fall, oops…; у каждого есть место { x, y, z } в блоках
 export function createBus() {
   const map = new Map();
   return {
