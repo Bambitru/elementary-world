@@ -20,6 +20,9 @@ export const driver = ([INK, T]) => {
       await run(1);
     } bad(`не дошёл до ${x.toFixed(1)},${z.toFixed(1)}`);
   };
+  B.glide = async (x, z, { near = .8, limit = 20, pace = 1.7 } = {}) => { // по скользкому льду: держим небольшую скорость к цели, лишнюю гасим. Так едет осторожный человек
+    for (let i = 0; i < limit * 60; i++) { if (q.back) B.why = q.back.why; const [dx, dz, l] = face(x, z), w = v(); if (l < near && Math.hypot(w.x, w.z) < 1.3) { stop(); return true; } const go = Math.min(pace, l * .9), e = [dx * go - w.x, dz * go - w.z], h = Math.hypot(...e); if (h < .15) stop(); else steer(e[0] / h, e[1] / h); await run(1); } bad(`не доехал до ${x.toFixed(1)},${z.toFixed(1)}`);
+  };
   B.wait = async (sec, until) => { stop(); for (let i = 0; i < sec * 60; i++) { if (q.back) B.why = q.back.why; if (until && until()) return true; await run(1); } return !until; };
   B.hop = async (x, z, o) => { const [dx, dz] = face(x, z); steer(dx, dz); q.leap(true); await run(2); q.leap(false); return B.go(x, z, { jump: false, near: .9, ...o }); };
   B.use = async (id, p, sec, until) => { // держать кнопку мыши на точке: камера едет, поэтому целимся каждый кадр
@@ -40,7 +43,7 @@ export const driver = ([INK, T]) => {
     async thorns(p, L) { await B.go(...L(3.5, 8.5)); },
     async steam(p, L, A) { await B.go(...L(7.6, 8.5)); for (let i = 0; i < 4 && !game.mech.on; i++) { await B.use('fire', A(5, 4.6, 3), 5.6, () => game.mech.on); if (!game.mech.on) await B.wait(4, () => game.mech.on); } if (!game.mech.on) bad('пар не нажал кнопку: ' + JSON.stringify(KIT.matter.zones[0])); await B.go(...L(10.5, 8.5), { near: .4 }); await need(() => t().y > p.org[1] + 7.6, 9, 'платформа не подняла шар'); },
     async geyser(p, L) { await B.go(...L(5, 8.5), { near: .4 }); await B.wait(5, () => v().y > 6); await B.go(...L(10, 8.5), { near: .5, limit: 5, until: () => t().y < p.org[1] + 8 && t().x > p.org[0] + 9.6 }); await B.wait(6, () => v().y > 6); },
-    async rink(p, L) { await B.go(...L(3.4, 9.5), { near: .9 }); await B.go(...L(4.5, 12), { near: 1.1 }); await B.go(...L(9.5, 12), { near: 1.2 }); await B.go(...L(12.4, 9.4), { near: 1 }); await B.go(...L(14.2, 8.5), { near: .8 }); },
+    async rink(p, L) { await B.glide(...L(3, 9.6)); await B.glide(...L(3.8, 11.9)); await B.glide(...L(9.5, 11.9), { near: 1.2 }); await B.glide(...L(12.4, 9.4), { near: 1 }); await B.go(...L(14.2, 8.5), { near: .8 }); },
     async hole(p, L, A) { await B.go(...L(3.6, 8.5)); for (const x of [6, 8, 6, 8]) { await B.use('cold', A(x, 3.1, 8.5), 2.6); await B.wait(1); } await B.full('cold'); const c = await KIT.census(); if (!c.ice || c.ice.n < 60 * KIT.cfg.S ** 3) bad('вода не замёрзла: ' + JSON.stringify(c)); await B.go(...L(7, 8.5)); },
     async dam(p, L, A) { await B.go(...L(2.6, 8.5)); await B.use('fire', A(6, 5, 7), 5.6, () => !bodies.list.some(o => o && o.kind === 'ice')); await B.wait(4); if (bodies.list.some(o => o && o.kind === 'ice')) { await B.full('fire'); await B.use('fire', A(6, 5, 7), 5.6, () => !bodies.list.some(o => o && o.kind === 'ice')); await B.wait(3); } },
     async icicles(p, L) { for (const x of [5.5, 11.5]) { await B.go(...L(x - 3.2, 8.5), { near: .3 }); for (let i = 0; i < 240 && !q.meta().r.icicles.some(a => Math.abs(a[0] - p.org[0] - x) < .1); i++) { steer(.4, 0); await run(1); } await B.wait(1.6); await B.go(...L(x + 1.4, 8.5), { near: .7 }); } },
