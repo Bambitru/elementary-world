@@ -1,0 +1,32 @@
+// Электричество: что проводит, что показывает видеокарта процессору, приёмник, инструмент «Ток», бочка и железо под током
+import test, { before } from 'node:test';
+import assert from 'node:assert/strict';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { powerOf } from '../../src/engine/matter.js';
+import { ACT, CHARGE, MARK, SPREAD, WIRES } from '../../src/engine/wgsl/power.js';
+import { HDIFF } from '../../src/engine/wgsl/heat.js';
+import { SHOW } from '../../src/engine/wgsl/life.js';
+import { makeConfig } from '../../src/config.js';
+import { createBus } from '../../src/bus.js';
+import { createBodies } from '../../src/engine/bodies.js';
+import { createMech } from '../../src/play/mech.js';
+import { landOf } from '../../src/engine/land.js';
+import { KINDS, paintOf } from '../../src/objects.js';
+import { T } from '../../src/stages/blocks.js';
+import { P } from '../../src/world/paint.js';
+
+before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; });
+const cfg = makeConfig(3), size = [cfg.BX, cfg.BY, cfg.BZ], floor = () => landOf(new Uint8Array(size[0] * size[1] * size[2]).fill(3, 0, size[0]), size);
+test('проводят железо, провод, батарея, приёмник и вода; дерево, камень и лёд нет', () => { for (const t of [T.METAL, P.WIRE, P.BATTERY, P.COIL, P.WATER]) assert.ok(WIRES.includes(t), String(t)); for (const t of [T.STONE, T.PLANK, T.FROST, T.GLASS, P.LAKEICE]) assert.ok(!WIRES.includes(t), String(t)); });
+test('в проходах тока не больше восьми буферов', () => { for (const code of [CHARGE, MARK, SPREAD, HDIFF, SHOW]) assert.ok((code(cfg).match(/var<storage/g) || []).length <= 8, (code(cfg).match(/var<storage/g) || []).length); assert.ok(ACT.VALUE === 255); });
+test('ответ видеокарты: сколько тока в отмеченном месте, какие предметы под током и где гудит', () => {
+  const i = new Int32Array(48 * 16), S = 3, steps = 2; i[12 * 16 + 12] = S ** 3 * steps * .5; i[(16 + 1) * 16 + 12 + 2] = 40; i.set([54 * 2, 54 * 2 * 12, 54 * 2 * 15, 54 * 2 * 24], 15 * 16 + 12);
+  const q = powerOf(i, steps, S, [16, 0, 32]); assert.deepEqual(q.zones, [.5, 0, 0]); assert.equal(q.bodies[6], 20); assert.equal(q.bodies.filter(Boolean).length, 1); assert.ok(q.hum.n > 0); assert.deepEqual([q.hum.x, q.hum.y, q.hum.z], [20, 5, 40]);
+});
+function rig(press) { const bus = createBus(), heard = [], matter = { zones: [], watch() { }, add() { }, origin: [0, 0, 0] }, bodies = createBodies({ RAPIER, cfg, spit() { }, bus }); bus.on('*', e => heard.push(e.type)); bodies.reset(floor()); bodies.make('ball', 3, 2, 3); const m = createMech({ cfg, matter, bodies, bus }); m.reset({ ball: [3, 2, 3], mech: { press: { zone: [8, 1, 8, 9, 2, 9], need: .1, ...press }, moves: { kind: 'gate', at: [[8.5, 1.5, 4.5]], by: [0, -1, 0], sec: .5 } } }); return { m, matter, heard, run(power, n) { matter.zones = [{ steam: 0, weight: 0, liquid: 0, hot: 0, power }]; for (let i = 0; i < n; i++) m.step(1 / 60); } }; }
+test('приёмник: пока идёт ток, ворота открыты; ток пропал, закрылись', () => { const r = rig({ by: 'power' }); r.run(0, 60); assert.ok(!r.m.on && r.m.open === 0); r.run(.4, 60); assert.ok(r.m.on && r.m.open === 1); r.run(0, 90); assert.ok(!r.m.on && r.m.open === 0); assert.deepEqual(r.heard.filter(t => t === 'press' || t === 'release'), ['press', 'release']); });
+test('приёмник наоборот: ворота держит ток, и открываются они, когда цепь разорвали', () => { const r = rig({ by: 'power', off: true, latch: true }); r.run(0, 60); assert.ok(!r.m.on, 'пока ток ещё не дошёл, рано'); r.run(.4, 60); assert.ok(!r.m.on); r.run(0, 60); assert.ok(r.m.on && r.m.open === 1); r.run(.4, 90); assert.ok(r.m.on, 'защёлка держит'); });
+test('железо под током светится, бочка от тока загорается', () => {
+  const bus = createBus(), heard = [], bodies = createBodies({ RAPIER, cfg, spit() { }, bus }); bus.on('blast', () => heard.push('blast')); bodies.reset(floor()); bodies.make('ball', 3, 2, 3); const iron = bodies.make('iron', 6, 1.5, 6), barrel = bodies.make('barrel', 11, 1.5, 11), was = paintOf('iron', 0, 0, 2, 6, false); assert.notEqual(paintOf('iron', 0, 0, 2, 6, true), was); assert.ok(KINDS.iron.wire);
+  const live = new Array(48).fill(0); live[iron.slot] = 12; bodies.charge(live); assert.ok(iron.on); live[iron.slot] = 0; bodies.charge(live); assert.ok(!iron.on); live[barrel.slot] = 9; bodies.charge(live); for (let i = 0; i < 90; i++) bodies.step(1 / 60); assert.deepEqual(heard, ['blast']);
+});

@@ -61,7 +61,7 @@ export const driver = ([INK, T]) => {
       if (q.back) { B.why = q.back.why; await run(1); continue; } if (!r().riding) { if (tries++ > 3) bad('аттракцион не пройден'); await B.go(s.at[0], s.at[2], { near: .3, until: () => r().riding || !!q.back }); continue; }
       if (k && X() < 38) { const a = k[0].z0 + 1.5, b = k[0].z1 - .5, low = p.maze.lane.low, [one, two] = low ? [b, a] : [a, b], x = X(), z = x < 15.4 ? one : x < 22.4 ? two : x < 29.4 ? one : two, wall = [13, 20, 27, 34].some(w => x > w - 2.2 && x < w - .6) && Math.abs(z - t().z) > .7; steer(wall ? .05 : .8, Math.max(-1, Math.min(1, (z - t().z) * 1.2))); } else steer(1, 0);
       if (p.land === 'desert' && [1.3, 1.9].some(a => land(t().x + a, t().y - .5, t().z))) q.leap(true); else q.leap(false); await run(1);
-    } q.leap(false); stop(); if (!done()) bad('аттракцион не довёз');
+    } q.leap(false); stop(); if (!done()) bad('аттракцион не довёз'); if (q.part === p.id) await B.go(p.exit[0] - 3.5, p.exit[2], { near: .6, until: () => q.part !== p.id }); // встать перед дверью
   };
   B.short = async p => { // короткий путь: стихия своей земли открывает стену
     const c = p.maze.cut, D = [[1, 0], [0, 1], [-1, 0], [0, -1]][c.k], cx = p.org[0] + c.a[0] * 4 + 4.5, cz = p.org[2] + c.a[1] * 4 + 4.5, y = p.floor, wall = [cx + D[0] * 2, y + .5, cz + D[1] * 2]; for (const [x, z] of p.path) { if (Math.hypot(x - cx, z - cz) < 1) break; await B.go(x, z, { near: .8, brake: false }); }

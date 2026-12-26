@@ -9,10 +9,10 @@ import { KICK, START, STAR2, STAR3, WAYS_TOTAL, isOpen, openTools, rating, stars
 export const TOOLS = { // название, подсказка, за что платят
   hand: ['Рука', 'Хватайте предметы и переносите', 'Каждый поднятый предмет стоит'], hammer: ['Молот', 'Крошит камень и лёд', 'Удар стоит'],
   fire: ['Огонь', 'Плавит камень, кипятит воду, жжёт дерево', 'Секунда огня стоит'], cold: ['Мороз', 'Вода станет льдом, лава камнем', 'Секунда мороза стоит'],
-  water: ['Вода', 'Держите нажатым, чтобы лить', 'Блок воды стоит'], sand: ['Песок', 'Держите нажатым, чтобы сыпать', 'Блок песка стоит'], lava: ['Лава', 'Осторожно, горячо', 'Блок лавы стоит'], steam: ['Пар', 'Поднимается, остывает и капает водой', ''], oil: ['Масло', 'Плавает на воде и долго горит', 'Блок масла стоит'], powder: ['Порох', 'Горит дорожкой и поджигает бочки', 'Блок пороха стоит'],
+  water: ['Вода', 'Держите нажатым, чтобы лить', 'Блок воды стоит'], sand: ['Песок', 'Держите нажатым, чтобы сыпать', 'Блок песка стоит'], lava: ['Лава', 'Осторожно, горячо', 'Блок лавы стоит'], steam: ['Пар', 'Поднимается, остывает и капает водой', ''], oil: ['Масло', 'Плавает на воде и долго горит', 'Блок масла стоит'], powder: ['Порох', 'Горит дорожкой и поджигает бочки', 'Блок пороха стоит'], spark: ['Ток', 'Бежит по воде и железу, зажигает порох', 'Секунда тока стоит'],
   stone: ['Камень', 'Поставить каменный блок', ''], crate: ['Ящик', 'Поставить деревянный ящик: плавает и горит', ''], ice: ['Лёд', 'Поставить глыбу льда', ''], iron: ['Железо', 'Поставить железный блок: тяжёлый и не ломается', ''], domino: ['Домино', 'Поставить костяшку: толкните первую', ''], barrel: ['Бочка', 'Поставить бочку с порохом: огонь и удар взрывают', '']
 };
-const BY = { water: 'водой', sand: 'песком', hand: 'рукой', hammer: 'молотом', cold: 'морозом', fire: 'огнём', lava: 'лавой', oil: 'маслом', powder: 'порохом' };
+const BY = { water: 'водой', sand: 'песком', hand: 'рукой', hammer: 'молотом', cold: 'морозом', fire: 'огнём', lava: 'лавой', oil: 'маслом', powder: 'порохом', spark: 'током', iron: 'железом' };
 const num = v => { v = Math.round(v); return v < 10000 ? String(v) : v.toLocaleString('ru-RU'); };
 const icon = (id, cls = '') => { const c = document.createElement('canvas'); drawIcon(c, id); c.className = cls; return c; };
 const starsText = n => n === 2 ? 'трёх' : 'двух';
@@ -61,6 +61,15 @@ export function createScreen(root) { // root: страница или тенев
     if (r.stars < 3) text.push(`До ${starsText(r.stars)} звёзд не хватило ${num((r.stars === 2 ? STAR3 : STAR2) - r.points)}.`); text.push(`Рейтинг за все этапы: ${num(rating(r.save))}.`);
     $('gift').hidden = !r.rewards.length; $('gift').textContent = r.rewards.length ? 'В песочнице появилось: ' + r.rewards.map(t => TOOLS[t][0].toLowerCase()).join(', ') + '.' : '';
     $('wonText').textContent = text.join(' '); $('next').textContent = stage.n < STAGES.length ? 'Дальше' : 'В лабиринт'; $('won').hidden = false; $('next').focus({ preventScroll: true });
+  };
+  // ---------- гонка вдвоём ----------
+  let raceOn = '', goUntil = 0; const secs = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  me.race = s => { // null: гонки нет; { count } отсчёт; { me, other, lead, time } на ходу; { end, time, score } итог
+    $('game').classList.toggle('racing', !!s); $('race').hidden = !s; $('raceEnd').hidden = !(s && s.end); if (!s) { $('raceCount').hidden = true; raceOn = ''; return; }
+    if (s.count) { $('raceCount').hidden = false; $('raceCount').textContent = s.count; raceOn = 'count'; $('raceText').textContent = 'Гонка: ' + (s.goal.kind === 'land' ? 'земля ' : 'этап ') + `«${s.goal.name}»`; s = { me: 0, other: 0 }; }
+    else if (raceOn === 'count') { raceOn = 'run'; $('raceCount').textContent = 'Вперёд!'; goUntil = performance.now() + 900; } if (goUntil && performance.now() > goUntil) { goUntil = 0; $('raceCount').hidden = true; }
+    $('raceMe').style.setProperty('--at', s.me.toFixed(3)); $('raceOther').style.setProperty('--at', s.other.toFixed(3)); if (s.time !== undefined && !s.end) $('raceText').textContent = `${secs(s.time)}  ${s.lead > 0 ? 'Вы впереди' : s.lead < 0 ? 'Соперник впереди' : 'Вровень'}`;
+    if (s.end) { goUntil = 0; $('raceCount').hidden = true; $('raceTitle').textContent = { win: 'Победа!', lose: 'Соперник быстрее', draw: 'Ничья!' }[s.end]; $('raceSum').replaceChildren(row('Время', secs(s.time)), row('Счёт', `${s.score[0]} : ${s.score[1]}`, 'big')); $('raceText').textContent = $('raceTitle').textContent; }
   };
   // ---------- книга открытий ----------
   me.pages = list => { // открытые страницы с пояснением, закрытые с загадкой

@@ -41,7 +41,7 @@ fn posAt(uv:vec2f,z:f32)->vec3f{ return V.eye.xyz+rayAt(uv)*z; }
   if(z>0.0){
     let P=posAt(uv,z); let e=V.size.zw; let zl=textureLoad(ws,clamp(p-vec2i(1,0),vec2i(0),top),0).r; let zr=textureLoad(ws,clamp(p+vec2i(1,0),vec2i(0),top),0).r; let zu=textureLoad(ws,clamp(p-vec2i(0,1),vec2i(0),top),0).r; let zd=textureLoad(ws,clamp(p+vec2i(0,1),vec2i(0),top),0).r;
     let fl=select(1e3,abs(z-zl),zl>0.0); let fr=select(1e3,abs(zr-z),zr>0.0); let fu=select(1e3,abs(z-zu),zu>0.0); let fd=select(1e3,abs(zd-z),zd>0.0);
-    var nb=textureLoad(wn,p,0); let oil=step(0.95,nb.w); nb.w*=1.0-oil; let nB=normalize(nb.xyz*2.0-1.0); var N=nB; var lone=1.0;
+    var nb=textureLoad(wn,p,0); let oil=step(0.95,nb.w); let zap=step(0.84,nb.w)*(1.0-oil); nb.w*=1.0-max(oil,zap); let nB=normalize(nb.xyz*2.0-1.0); var N=nB; var lone=1.0;
     if(min(fl,fr)<1.2&&min(fu,fd)<1.2){
       var X=posAt(uv+vec2f(e.x,0.0),zr)-P; if(fl<fr){ X=P-posAt(uv-vec2f(e.x,0.0),zl); } var Y=posAt(uv+vec2f(0.0,e.y),zd)-P; if(fu<fd){ Y=P-posAt(uv-vec2f(0.0,e.y),zu); }
       var s=normalize(cross(X,Y)); if(dot(s,V.f.xyz)>0.0){ s=-s; } lone=nb.w; N=normalize(mix(s,nB,0.10+0.50*lone)); // спокойная вода почти гладкая, в брызгах видны шарики
@@ -54,6 +54,7 @@ fn posAt(uv:vec2f,z:f32)->vec3f{ return V.eye.xyz+rayAt(uv)*z; }
     var c=sceneAt(ub)*T+inner*(1.0-T)*1.55; let F=0.025+0.975*pow(1.0-max(dot(N,v),0.0),5.0); var R=reflect(d,N); if(R.y<0.0){ R.y=-R.y*0.4; } c=mix(c,sky(normalize(R))*(0.30+0.70*L.r)+glow*0.4,F*0.92);
     let h=normalize(V.sun.xyz+v); let nh=max(dot(N,h),0.0); let hb=max(dot(nB,h),0.0); c+=V.sunC.rgb*sh*(pow(nh,260.0)*3.4+pow(hb,70.0)*(0.05+0.55*lone)+pow(nh,22.0)*0.05);
     let edge=pow(1.0-max(dot(nB,v),0.0),2.5); c+=(amb+V.sunC.rgb*sh*0.35)*mix(vec3f(0.35,0.62,0.72),vec3f(0.90,0.62,0.22),oil)*edge*(0.03+0.24*lone); // светлый ободок шарика
+    if(zap>0.5){ let a=noise4(w2*0.21+vec2f(floor(t*13.0)*0.37,t*0.31)); let b=noise4(w2*0.47-vec2f(t*0.23,floor(t*17.0)*0.29)); let arc=pow(1.0-abs(a.r*1.3+b.g*0.7-1.0),18.0)+0.7*pow(1.0-abs(a.b*0.8+b.b*1.2-1.0),22.0); c+=(vec3f(0.02,0.16,0.42)+vec3f(0.55,1.15,1.9)*arc*1.6)*V.zen.w; } // по воде бегут молнии
     let foam=clamp(nb.w*1.25,0.0,0.88); c=mix(c,vec3f(0.86,0.95,1.0)*(amb*0.75+V.sunC.rgb*sh*0.30*(0.55+0.45*max(dot(nB,V.sun.xyz),0.0))),foam); col=c;
   }
   if(V.far.x>0.0){ let zb=textureLoad(lin,p,0).r; let zf=select(zb,z,z>0.0); if(zf<V.lens.y*0.97){ // даль тает в воздухе

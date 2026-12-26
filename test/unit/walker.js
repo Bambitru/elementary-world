@@ -1,6 +1,7 @@
 // Проходчик лабиринта без видеокарты: жмёт те же клавиши, что игрок. Там, где нужны вещества, работа элемента подменяется готовым итогом
 import { P as INK } from '../../src/world/paint.js';
 import { T } from '../../src/stages/blocks.js';
+import { gearAt } from '../../src/maze/save.js';
 const any = () => new Proxy({}, { get: (o, k) => k in o ? o[k] : () => { }, set: (o, k, v) => { o[k] = v; return true; } });
 
 export function walker({ RAPIER, makeConfig, createBus, createBodies, createCamera, createGame, DT }) {
@@ -50,6 +51,4 @@ export function walker({ RAPIER, makeConfig, createBus, createBodies, createCame
     all(W, from = 0) { this.load(); for (let k = from; k < W.parts.length; k++) if (!part(k)) break; return { stuck, log, time: q.time, q }; } };
 }
 
-export const runAt = (W, k) => { // что шар уже нашёл к отрезку k
-  const tools = ['water'], skills = { speed: 0, jump: 0, spikes: 0, dash: 0, hover: 0 }, keys = []; for (const p of W.parts.slice(0, k)) for (const t of p.take) { if (t.what in skills) skills[t.what]++; else if (['sand', 'fire', 'cold', 'powder', 'stone'].includes(t.what)) tools.push(t.what); else if (t.what !== 'gem' && t.what !== 'star') keys.push(t.what); } return { part: k, tools, skills, keys, gems: [], time: 0, backs: 0 };
-};
+export const runAt = (W, k) => gearAt(W.parts, k); // что шар уже нашёл к отрезку k

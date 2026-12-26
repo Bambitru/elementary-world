@@ -7,11 +7,11 @@ import { readFileSync } from 'node:fs';
 const { BX, BY, BZ } = WORLD, at = (g, x, y, z) => x < 0 || y < 0 || z < 0 || x >= BX || y >= BY || z >= BZ ? 0 : g[x + BX * (y + BY * z)];
 const cell = v => Math.floor(v + 1e-6);
 
-test('пятнадцать этапов по порядку, всего тридцать два способа', () => {
-  assert.deepEqual(STAGES.map(s => s.name), ['Яма', 'Завал', 'Колодец', 'Лава', 'Лёд', 'Плита', 'Пар', 'Домино', 'Плотина', 'Сосуды', 'Лифт', 'Порох', 'Песочная башня', 'Мельница', 'Паровая пушка']);
+test('двадцать этапов по порядку, всего сорок два способа', () => {
+  assert.deepEqual(STAGES.map(s => s.name), ['Яма', 'Завал', 'Колодец', 'Лава', 'Лёд', 'Плита', 'Пар', 'Домино', 'Плотина', 'Сосуды', 'Лифт', 'Порох', 'Песочная башня', 'Мельница', 'Паровая пушка', 'Цепь', 'Обрыв', 'Запал', 'Оттепель', 'Шлюз']);
   assert.deepEqual(STAGES.map(s => s.n), STAGES.map((s, i) => i + 1));
-  assert.equal(STAGES.reduce((a, s) => a + s.tools.length, 0), 32);
-  assert.equal(new Set([...STAGES, SANDBOX].map(s => s.id)).size, 16);
+  assert.equal(STAGES.reduce((a, s) => a + s.tools.length, 0), 42);
+  assert.equal(new Set([...STAGES, SANDBOX].map(s => s.id)).size, 21);
   assert.equal(stageById('sandbox'), SANDBOX); assert.equal(stageById('нет такого'), STAGES[0]);
 });
 for (const s of STAGES) {

@@ -44,6 +44,7 @@
   <button class="btn" id="time" type="button" title="N" hidden>Время суток: день</button>
   <button class="btn" id="full" type="button" aria-pressed="false" hidden>На весь экран</button>
   <button class="btn" id="two" type="button" aria-pressed="false">Два игрока</button>
+  <button class="btn" id="raceOpen" type="button" hidden>Гонка</button>
   <button class="btn" id="turn" type="button" aria-pressed="false" hidden>Сесть напротив</button>
   <button class="btn" id="pause" type="button" aria-pressed="false" title="Пробел">Пауза</button>
   <button class="btn" id="slow" type="button" aria-pressed="false" title="F">Медленно</button>
@@ -70,6 +71,13 @@
   <p id="gift" hidden></p>
   <p id="wonText"></p>
   <div class="go"><button class="btn main" id="next" type="button">Дальше</button><button class="btn" id="better" type="button">Улучшить</button></div>
+</div>
+<div id="race" aria-label="Гонка" hidden><i id="raceOther"></i><i id="raceMe"></i><b id="raceText"></b></div>
+<div id="raceCount" role="status" hidden></div>
+<div id="raceEnd" class="box dlg" role="dialog" aria-labelledby="raceTitle" hidden>
+  <h2 id="raceTitle"></h2>
+  <div id="raceSum"></div>
+  <div class="go"><button class="btn main" id="raceAgain" type="button">Ещё раз</button><button class="btn" id="raceStop" type="button">Закончить</button></div>
 </div>
 <div id="book" class="box dlg" role="dialog" aria-labelledby="bookTitle" hidden>
   <h2 id="bookTitle">Книга открытий</h2>

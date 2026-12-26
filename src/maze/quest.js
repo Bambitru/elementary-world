@@ -175,7 +175,7 @@ export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, dra
   bus.on('hunt', e => { if (me.on) screen.hint(e.kind === 'boulder' ? 'Валун сорвался! Не останавливайтесь' : 'Пол плавится! Вперёд, не останавливайтесь', 3200); }); me.noise = () => me.on && me.state === 'play' ? rides.noise({ p: part(), r, t: at() }) : null;
   const floorNear = t => { const p = part(); return p.out === undefined ? p.floor : Math.min(p.floor, p.out); };
   function hud(dt) { ready += dt; if (Math.floor(clock * 4) !== Math.floor((clock - dt) * 4)) screen.quest(me.info()); }
-  me.info = () => ({ land: part().L.name, part: me.part, parts: me.parts.length, time: me.time, backs: me.backs, keys: me.keys, skills: me.skills, gems: me.gems.length, all: me.total, charge: Object.fromEntries(me.tools.map(k => [k, r.charge[k] ?? 1])), hover: r.charge.hover ?? 1, boost });
+  me.info = () => ({ id: part().L.id, land: part().L.name, part: me.part, parts: me.parts.length, time: me.time, backs: me.backs, keys: me.keys, skills: me.skills, gems: me.gems.length, all: me.total, charge: Object.fromEntries(me.tools.map(k => [k, r.charge[k] ?? 1])), hover: r.charge.hover ?? 1, boost });
 
   // ---------- взгляд ----------
   function follow(seconds, jump) { const t = bodies.ball.s1 ? bodies.ball.s1.t : at(), f = r.flight, d = f ? 24 : look.dist * (1 + boost * .22) * (r.hunt && r.hunt.on ? 1.35 : r.toss || r.stream > 0 ? 1.2 : 1); // на скорости видно дальше

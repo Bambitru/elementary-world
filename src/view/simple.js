@@ -24,7 +24,7 @@ export function createSimple(gpu, cfg, matter, { fmt, smooth, faces }) {
   const b = matter.buf, lit = [[4, matter.lightView], [5, samp]], cubes = [[0, cam], [1, b.dsp], [2, b.vel]];
   const R = {
     sky: pipe(W.SKY, 'небо', [[0, cam]], { write: false, test: 'always' }),
-    land: pipe(W.TERR, 'земля', [[0, cam], ...lit], { buffers: FACE_BUF }),
+    land: pipe(W.TERR, 'земля', [[0, cam], ...lit, [6, b.elec]], { buffers: FACE_BUF }),
     bars: pipe(W.BARS, 'рейки', [[0, cam]], { buffers: [{ arrayStride: 24, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }] }] }),
     body: pipe(W.VOX, 'предметы', [[0, cam], [1, b.body], [2, b.vox], ...lit]), cube: pipe(W.PART, 'кубики', [...cubes, ...lit]),
     dropZ: pipe(W.DROP, 'капли: глубина', cubes, { fs: 'fz', mask: 0 }), drop: pipe(W.DROP, 'капли', [...cubes, ...lit], { write: false, test: 'equal', blend: over }),

@@ -9,6 +9,7 @@ import { keysOf } from './play/keys.js';
 import { mergeSaves } from './score.js';
 import { openMemory } from './memory.js';
 import { MODES, createSpeaker } from './sound/speaker.js';
+import { createRace } from './race.js';
 
 const query = new URLSearchParams(location.search), TEST = query.has('test'), LIVE = !TEST || query.get('test') === 'live', FLIGHT = !TEST || query.has('flight'), HARDWARE = 'elementary-world-gpu', SAVES = ['elementary-world', 'elementary-world-2'];
 const TABLET = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches; // главный указатель это палец
@@ -19,7 +20,7 @@ async function start() {
   const table = createTable(), screen = createScreen(document), memory = LIVE ? openMemory({ [SAVES[0]]: mergeSaves, [SAVES[1]]: mergeSaves, [HARDWARE]: null }) : store; let gpu; try { gpu = await openGPU(); } catch (e) { return screen.fail(e.message); }
   if (TABLET) gpu.weak = true; // планшету начинаем с картинки полегче, дальше чёткость подстроится сама
   const quiet = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = quiet; // Rapier ругается на собственный запуск
-  store = await memory; const players = []; let dead = false;
+  store = await memory; const players = [], race = createRace(players); let dead = false;
 
   // ---------- сбой или слабая видеокарта: запомнить, на каком этапе были, и начать полегче ----------
   const reload = ms => { if (LIVE) setTimeout(() => location.reload(), ms); }, stage = () => players[0] && players[0].game.stage && players[0].game.stage.id;
@@ -39,10 +40,10 @@ async function start() {
 
   // ---------- кто сидит за столом ----------
   const room = { query, TEST, LIVE, FLIGHT, tablet: TABLET, saves: SAVES, store, hardware, remember, lighten, speaker, sound }; let busy = false;
-  async function sit(n) { const seat = n ? table.open() : document, own = n ? createScreen(seat) : screen, lent = gpu.lend(), p = await createPlayer({ n, seat, screen: own, gpu: lent, rapier: RAPIER, room }); p.gpu = lent; players[n] = p; own.on('two', () => two(players.length < 2)); own.on('turn', () => { table.flip(); remember({ facing: table.flipped }); p.flip(table.flipped); own.pressed('turn', table.flipped); }); if (document.fullscreenEnabled) { own.el('full').hidden = false; own.on('full', wide); } return p; }
+  async function sit(n) { const seat = n ? table.open() : document, own = n ? createScreen(seat) : screen, lent = gpu.lend(), p = await createPlayer({ n, seat, screen: own, gpu: lent, rapier: RAPIER, room }); p.gpu = lent; players[n] = p; own.on('two', () => two(players.length < 2)); own.on('raceOpen', () => { if (players.length > 1) { race.finish(); race.start(p.game.goal(), performance.now()); } }); own.on('raceAgain', () => race.again(performance.now())); own.on('raceStop', race.finish); own.on('turn', () => { table.flip(); remember({ facing: table.flipped }); p.flip(table.flipped); own.pressed('turn', table.flipped); }); if (document.fullscreenEnabled) { own.el('full').hidden = false; own.on('full', wide); } return p; }
   const wide = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { }); }; document.addEventListener('fullscreenchange', () => { for (const p of players) p.screen.pressed('full', !!document.fullscreenElement); });
   async function two(on) { // второй игрок садится или уходит. Первый в это время играет дальше
-    if (busy || dead || on === players.length > 1) return; busy = true; const say = () => { for (const p of players) { p.side(players.length > 1 ? p.n ? 1 : -1 : 0); p.screen.seat(players.length > 1 ? p.n : undefined); p.screen.pressed('two', players.length > 1); p.screen.el('turn').hidden = players.length < 2 || !p.n; } };
+    if (busy || dead || on === players.length > 1) return; race.finish(); busy = true; const say = () => { for (const p of players) { p.side(players.length > 1 ? p.n ? 1 : -1 : 0); p.screen.seat(players.length > 1 ? p.n : undefined); p.screen.pressed('two', players.length > 1); p.screen.el('raceOpen').hidden = players.length < 2; p.screen.el('turn').hidden = players.length < 2 || !p.n; } };
     try { if (on) { if (hardware().facing) table.flip(true); const p = await sit(1); p.flip(table.flipped); p.screen.pressed('turn', table.flipped); } else { const p = players.pop(); p.letGo(); p.leave(); p.gpu.free(); table.close(); } remember({ two: on || undefined }); }
     catch (e) { console.error(e); if (players.length > 1) players.pop(); table.close(); players[0].screen.hint('Видеокарта не потянула вторую игру', 7000); gpu.error = ''; } finally { busy = false; say(); }
   }
@@ -58,7 +59,7 @@ async function start() {
 
   const hw = hardware(); try { await sit(0); } catch (e) { return screen.fail('Видеокарта не приняла программу игры. Обновите браузер, а если не поможет, пришлите мне этот текст: ' + e.message.slice(0, 300)); }
   if (hw.stage) remember({ stage: undefined }); if (hw.sorry) { remember({ sorry: undefined }); screen.hint('Видеокарта не выдержала красивую графику, пока рисую просто. Включить её снова можно в меню «Ещё»', 12000); }
-  if (hw.two || query.has('two')) await two(true); if (TEST) globalThis.TABLE = { table, players, two };
-  function loop(now) { requestAnimationFrame(loop); for (const p of players) try { p.loop(now, document.hidden || dead); } catch (e) { rescue(String(e && e.message || e), false); } } if (LIVE) requestAnimationFrame(loop);
+  if (hw.two || query.has('two')) await two(true); if (TEST) globalThis.TABLE = { table, players, two, race };
+  function loop(now) { requestAnimationFrame(loop); try { race.tick(performance.now()); } catch (e) { console.error(e); race.finish(); } for (const p of players) try { p.loop(now, document.hidden || dead); } catch (e) { rescue(String(e && e.message || e), false); } } if (LIVE) requestAnimationFrame(loop);
 }
 start().catch(e => { console.error(e); createScreen(document).fail('Игра не запустилась. Обновите страницу, а если не поможет, пришлите мне этот текст: ' + (e && e.message || e)); });

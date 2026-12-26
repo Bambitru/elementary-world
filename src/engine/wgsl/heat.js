@@ -2,6 +2,7 @@
 import { common, bodyFns, liveFn } from './common.js';
 import { propsWGSL, changesWGSL } from '../../materials.js';
 import { feelWGSL } from '../../objects.js';
+import { ACT } from './power.js';
 
 export const HP2G = c => common(c) + `
 @group(0) @binding(0) var<storage,read> pos:array<vec4f>;
@@ -44,6 +45,7 @@ export const HDIFF = c => common(c) + `
 @group(0) @binding(4) var<storage,read> B:array<Body>;
 @group(0) @binding(5) var<storage,read_write> react:array<atomic<i32>>;
 @group(0) @binding(6) var<storage,read> pick:array<vec4f>;
+@group(0) @binding(7) var<storage,read> elec:array<u32>;
 ` + bodyFns + feelWGSL() + `
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u,@builtin(num_workgroups) nw:vec3u){
   let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;} let n=i32(ni);
@@ -58,6 +60,7 @@ export const HDIFF = c => common(c) + `
   }
   // остывание на воздухе: чем меньше вещества вокруг, тем быстрее
   T-=(T0-AMB)*(1.0-clamp(w,0.0,1.0))*select(select(0.012,0.002,T0<190.0),0.0005,T0<45.0);
+  if((elec[n]&${ACT.SPARK}u)!=0u){ T=max(T,680.0); } // ток достал до горючего
   if((stat[n]&128u)!=0u){ T=mix(T,1280.0,0.10); }          // горячее дно
   if(U.tool==3u && pick[0].w>0.5){ let d=length(x-pick[0].xyz); T+=U.power*(1.0-smoothstep(U.radius*0.3,U.radius,d)); }
   if(U.tool==4u && pick[0].w>0.5){ let d=length(x-pick[0].xyz); let k=1.0-smoothstep(U.radius*0.3,U.radius,d); T=mix(T,-160.0,k*U.power); }

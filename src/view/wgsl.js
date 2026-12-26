@@ -123,7 +123,7 @@ struct VO { @invariant @builtin(position) p:vec4f, @location(0) u:vec2f, @locati
   let Q=dsp[ii*2u]; let ctr=mix(Q.xyz,P.xyz,C.view.z); let hv=hash(ii); let r=(0.36+0.05*hv)*pow(numOf(P.w),0.3333);
   let a=f32(vi)*0.5235988; o.u=vec2f(cos(a),sin(a))*1.015;
   let w=ctr+(C.axes[0].xyz*o.u.x+C.axes[1].xyz*o.u.y)*r; o.p=C.vp*vec4f(w,1.0); o.o=vec4f(ctr,r);
-  let T=vel[ii].w; o.e=glowOf(matOf(P.w))*incand(T+180.0); o.c=vec4f(mix(tint(matOf(P.w),hv),vec3f(0.88,0.96,1.0),Q.w),Q.w);
+  let T=vel[ii].w; o.e=glowOf(matOf(P.w))*incand(T+180.0); o.c=vec4f(mix(tint(matOf(P.w),hv),vec3f(0.88,0.96,1.0),Q.w),Q.w); if(Q.w>0.86){ let z=step(0.72,hash(ii*31u+u32(C.view.x*14.0))); o.c=vec4f(mix(vec3f(0.10,0.42,0.95),vec3f(0.80,0.97,1.0),z),0.3); o.e=vec3f(0.02,0.10,0.22)+vec3f(0.42,0.75,0.95)*z; } // вода под током искрит
   if(C.view.w>0.5){ o.c=vec4f(heat(T),1.0); }
   return o;
 }
@@ -154,7 +154,7 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @inte
   let ax=vi/4u; let c=vi%4u; var n=vec3f(0.0); n[ax]=sg[ax]; var q=n; q[(ax+1u)%3u]=f32(c&1u)*2.0-1.0; q[(ax+2u)%3u]=f32(c>>1u)*2.0-1.0;
   let w=ctr+qrot(bd.q,l+q*0.2505); o.p=C.vp*vec4f(w,1.0); o.w=w; o.n=qrot(bd.q,n);
   o.c=vec3f(f32(d.y&255u),f32((d.y>>8u)&255u),f32((d.y>>16u)&255u))/255.0;
-  let T=f32((d.y>>24u)&255u)*6.0; o.e=select(incand(T)*(0.85+0.3*hash(ii)),o.c*step(1500.0,T)*0.7,glowB(u32(max(-bd.e.w,0.0)+0.5))>0.0);
+  let T=f32((d.y>>24u)&255u)*6.0; o.e=select(incand(T)*(0.85+0.3*hash(ii)),o.c*step(1500.0,T)*0.7,T>1500.0||glowB(u32(max(-bd.e.w,0.0)+0.5))>0.0);
   if(C.view.w>0.5){ o.c=heat(select(T,20.0,T>1500.0)); o.e=vec3f(0.0); }
   return o;
 }
@@ -170,6 +170,8 @@ export const TERR = c => rcommon(c) + faceWGSL + `
 @group(0) @binding(0) var<uniform> C:Cam;
 @group(0) @binding(4) var tex:texture_3d<f32>;
 @group(0) @binding(5) var sm:sampler;
+@group(0) @binding(6) var<storage,read> elec:array<u32>;
+fn current(w:vec3f)->f32{ let q=vec3i(round(w)); if(any(q<vec3i(0))||q.x>=NX||q.y>=NY||q.z>=NZ){return 0.0;} return f32(elec[nid(q.x,q.y,q.z)]&255u); } // сколько тока в проводе под этой точкой
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f, @location(2) @interpolate(flat) t:u32, @location(3) q:vec3f }
 @vertex fn vs(@builtin(vertex_index) vi:u32,@location(0) a:u32,@location(1) b:u32,@location(2) kind:u32,@location(3) fall:vec4f)->VO{ var o:VO; var uv:vec2f; var n:vec3f; let p=tumble(sink(facePos(vi,a,&uv,&n),a,kind),a,fall); o.q=p; o.w=(p-C.org.xyz)*S; o.p=C.vp*vec4f(o.w,1.0); o.n=n; o.t=kind|((a>>28u)<<8u); return o; }
 fn h3(p:vec3i)->f32{ return hash(u32(p.x*73856093)^u32(p.y*19349663)^u32(p.z*83492791)); }
@@ -204,6 +206,7 @@ ${PAINT.map(p => `    case ${p.id}u: { b=vec3f(${[1, 3, 5].map(k => (parseInt(p.
   var c=b*(vec3f(0.36,0.42,0.52)*C.amb.rgb*ao+vec3f(0.86,0.80,0.70)*C.day.rgb*C.sun.y*L.r*f)+b*vec3f(1.7,0.55,0.12)*L.g*1.1;
   if(kd==4u){ c+=vec3f(0.75,0.16,0.02)*step(0.80,h2)*0.8; }
   if(kd==6u&&top){ c+=b*(0.16+0.12*sin(C.view.x*3.0)); }
+  if(kd>=${INK.WIRE}u&&kd<=${INK.COIL}u){ let v=current(i.w-i.n*0.6); if(v>0.0){ c+=vec3f(0.10,0.50,0.75)*(0.35+1.3*pow(fract(v/(S*2.4)+C.view.x*2.6),5.0)); } } // огоньки по проводу
   if(kd==${INK.WINDOW}u&&C.hor.w>0.5&&h3(vec3i(floor(i.q-i.n*0.02))+vec3i(5,3,9))>0.28){ c=vec3f(1.0,0.78,0.40)*(0.75+0.25*h); } // ночью в окнах горит свет
   if(C.view.w>0.5){ c=vec3f(0.16,0.18,0.24)*(0.6+0.5*f); if(kd==4u){c=heat(1200.0)*0.8;} }
   if(C.view.y>0.5){ let d=length(C.eye.xyz-i.w)/S/430.0; let far=select(select(vec3f(0.62,0.76,0.88),mix(C.hor.rgb,C.zen.rgb,0.25),C.zen.w>0.5),vec3f(0.08,0.10,0.16),C.view.w>0.5); c=mix(c,far,1.0-exp(-d*d*1.2)); } // даль тает в воздухе

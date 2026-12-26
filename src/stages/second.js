@@ -1,8 +1,8 @@
 // Этапы 6–15: кнопки, ворота, пар, домино, порох и пушка
 import { CAM, KICK, T, row } from './blocks.js';
 
-const GATE = { kind: 'gate', at: [4.5, 5.5].flatMap(y => [7.5, 8.5, 9.5].map(z => [8.5, y, z])), by: [0, -2.06, 0], sec: .9 }, PAD = [10.7, 13, 7, 10], BALL = [4.2, 4.76, 8.5]; // ворота поперёк дорожки z 7..9
-const lane = (g, wall) => { g.walls(6, 10, wall); g.set(8, 8, 4, 5, 6, 6, wall); g.set(8, 8, 4, 5, 10, 10, wall); g.set(11, 12, 3, 3, 7, 9, T.PAD); }; // дорожка с воротами на середине
+export const GATE = { kind: 'gate', at: [4.5, 5.5].flatMap(y => [7.5, 8.5, 9.5].map(z => [8.5, y, z])), by: [0, -2.06, 0], sec: .9 }, PAD = [10.7, 13, 7, 10], BALL = [4.2, 4.76, 8.5]; // ворота поперёк дорожки z 7..9
+export const lane = (g, wall) => { g.walls(6, 10, wall); g.set(8, 8, 4, 5, 6, 6, wall); g.set(8, 8, 4, 5, 10, 10, wall); g.set(11, 12, 3, 3, 7, 9, T.PAD); }; // дорожка с воротами на середине
 const shut = s => s.open ? '' : 'Ворота закрыты. ';
 
 export const SECOND = [

@@ -1,6 +1,6 @@
 // Крупные предметы. Новый предмет это одна запись: из чего крошится, при чём плавится и бьётся, как раскрашен.
 // rho плотность; crumb крошка; melt градусов; into во что плавится и с какой температурой; breaks скорость удара, от которой крошится; soft насколько быстро греется огнём; burns от скольких градусов горит само, catches как легко огонь переходит на соседний кубик, gone какая доля горящего сгорает за шаг; dust какая доля осколков исчезает под молотом;
-// round катится шаром в полтора блока, как шар игрока; shape какие кубики есть у целого предмета; fixed стоит и ездит, как велит этап, силы его не двигают; fuse { at, sec } от такого жара загорается фитиль; blast { R, power } взрыв;
+// wire проводит ток; round катится шаром в полтора блока, как шар игрока; shape какие кубики есть у целого предмета; fixed стоит и ездит, как велит этап, силы его не двигают; fuse { at, sec } от такого жара загорается фитиль; blast { R, power } взрыв;
 // look: блеск, металл и собственный свет для красивой графики. Последний аргумент paint: включён ли предмет (нажатая кнопка светится)
 import { M } from './materials.js';
 import { hash3 } from './math.js';
@@ -18,8 +18,8 @@ export const KINDS = {
     paint(x, y, z, n, h) { const p = y % 2 ? 10 : 0; return rim(x, y, z, n) ? [112 + h * 14, 76 + h * 10, 40] : [176 + h * 22 - p, 128 + h * 18 - p, 74 + h * 10]; } },
   ice: { name: 'лёд', rho: .92, crumb: M.ice, melt: 8, into: [M.water, 4], breaks: 5, look: { gloss: .92 }, bounce: .08, friction: .12, soft: 0, born: -12, scrap: .25, dust: .86,
     paint(x, y, z, n, h) { const g = h * 26 + (rim(x, y, z, n) ? 22 : 0); return [142 + g, 200 + g * .8, 224 + g * .6]; } },
-  iron: { name: 'железо', rho: 5, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .25, friction: .4, soft: 1400, spread: .15, look: { gloss: 1, metal: 1 },
-    paint(x, y, z, n, h) { const g = rim(x, y, z, n) ? 150 : 196 + h * 18; return [g - 14, g, g + 12]; } },
+  iron: { name: 'железо', wire: 1, rho: 5, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .25, friction: .4, soft: 1400, spread: .15, look: { gloss: 1, metal: 1 },
+    paint(x, y, z, n, h, on) { const g = rim(x, y, z, n) ? 150 : 196 + h * 18; return on ? rim(x, y, z, n) || h > .86 ? [170, 245, 255] : [96 + h * 30, 178 + h * 30, 236] : [g - 14, g, g + 12]; } },
   gate: { name: 'ворота', fixed: 1, ...HARD, look: { gloss: .5 },
     paint(x, y, z, n, h) { const m = n >> 1; return rim(x, y, z, n) ? [66 + h * 10, 70 + h * 10, 82 + h * 10] : y === 1 || y === n - 2 ? (z === 1 || z === n - 2 ? [250, 206, 92] : [96 + h * 12, 100 + h * 12, 114 + h * 12]) : [(z % 2 ? 142 : 168) + h * 18, (z % 2 ? 84 : 102) + h * 12, 46 + h * 8]; } },
   plate: { name: 'кнопка', fixed: 1, ...HARD, look: { gloss: .6, glow: 1 }, shape: (x, y, z, n) => y < 2 && x > 0 && z > 0 && x < n - 1 && z < n - 1,
@@ -37,5 +37,7 @@ export const paintOf = (kind, x, y, z, n, on) => { const c = KINDS[kind].paint(x
 // Блеск, металл и собственный свет предметов для шейдеров; номер вида как в KINDS
 const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.0'; }, list = Object.values(KINDS);
 export const bodyLooksWGSL = () => ['gloss', 'metal', 'glow'].map(k => `fn ${k}B(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.look?.[k] ?? (k === 'gloss' ? .22 : 0))).join(',')}); return a[min(k,${list.length - 1}u)]; }`).join('\n') + '\n';
+// Что делает с предметом ток: 1 проводит, 2 чует и загорается
+export const wireWGSL = () => `fn wireB(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.wire ? 1 : K.fuse ? 2 : 0)).join(',')}); return a[min(k,${list.length - 1}u)]; }\n`;
 // На каком расстоянии предмет чувствует тепло: меньше единицы значит и рядом с собой
 export const feelWGSL = () => `fn feelB(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.feel || 1)).join(',')}); return a[min(k,${list.length - 1}u)]; }\n`;

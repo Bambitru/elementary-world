@@ -188,3 +188,15 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #found b{display:block;font-size:17px;font-weight:600;color:var(--hi)}#found small{font-size:14px;color:var(--dim)}
 @keyframes rise{from{transform:translateY(14px);opacity:0}to{opacity:1}}
 @container(max-height:480px){#found{padding:5px 12px 5px 8px}#found canvas{width:28px;height:28px}#found b{font-size:15px}#found small{font-size:13px}}
+/* гонка вдвоём: дорожка сверху, оба шара на ней */
+#race{position:fixed;left:0;right:0;top:0;height:30px;background:#0f1d2d;box-shadow:0 3px 0 var(--edge);z-index:3;pointer-events:none}
+#race::before{content:"";position:absolute;left:24px;right:24px;top:13px;height:4px;background:repeating-linear-gradient(90deg,#42698e 0 10px,transparent 10px 16px)}
+#race::after{content:"";position:absolute;right:10px;top:5px;width:12px;height:20px;background:repeating-conic-gradient(#fff 0 25%,#10202f 0 50%) 0 0/6px 6px}
+#race i{position:absolute;top:5px;left:calc(14px + var(--at,0)*(100% - 48px));width:20px;height:20px;border-radius:50%;box-shadow:0 0 0 2px var(--edge);transition:left .18s linear}
+#raceMe{background:linear-gradient(#ffd54a 0 26%,#e8432f 26% 62%,#fff3e0 62%)}
+#raceOther{background:#7f93a8;opacity:.9}
+#raceText{position:absolute;left:0;right:0;top:34px;text-align:center;font:600 14px/1.2 "Segoe UI",Roboto,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 5px #000;white-space:pre}
+.racing #stats,.racing #menu,.racing #score,.racing #quest,.racing #rewind{margin-top:44px}.racing #panel,.racing #map{margin-top:44px;max-height:calc(100cqh - 128px)}
+#raceCount{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:400 96px/1 var(--pix);color:var(--hi);text-shadow:0 6px 0 #0b1522,0 0 24px #0b1522;pointer-events:none;z-index:4}
+#raceEnd{z-index:5}#raceSum{margin:0 0 14px;font-size:16px}#raceSum div{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:2px solid #2b4a69}#raceSum b{font-weight:600;font-variant-numeric:tabular-nums}#raceSum .big b{color:var(--hi);font-size:22px}
+@container(max-width:560px){#raceCount{font-size:60px}}

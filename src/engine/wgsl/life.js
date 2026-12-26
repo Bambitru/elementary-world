@@ -45,6 +45,7 @@ export const SHOW = c => common(c) + liveFn + propsWGSL() + `
 @group(0) @binding(5) var<storage,read_write> dsp:array<vec4f>;
 @group(0) @binding(6) var<storage,read> B:array<Body>;
 @group(0) @binding(7) var<storage,read_write> react:array<atomic<i32>>;
+@group(0) @binding(8) var<storage,read> elec:array<u32>;
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){
   let i=g.x; if(i>=cnt[0]){return;} let P=pos[i]; let m=matOf(P.w);
   if(u32(P.w+0.5)<DEAD&&!live(P.xyz)){ dsp[i*2u]=vec4f(P.xyz,dsp[i*2u].w); dsp[i*2u+1u]=P; return; } // за краем окна всё замерло
@@ -66,7 +67,7 @@ export const SHOW = c => common(c) + liveFn + propsWGSL() + `
   let was=dsp[i*2u+1u]; if(u32(P.w+0.5)>=DEAD){ dsp[i*2u]=vec4f(P.xyz,0.0); dsp[i*2u+1u]=P; return; }
   let e=P.xyz-was.xyz; let L=length(e); var now=was.xyz; let fresh=L>4.0||was.w>8000.0||was.w<-0.5;
   if(fresh){ now=P.xyz; } else { now+=e*smoothstep(0.10,0.42,L); }
-  var x=0.0; if(foamOf(m)>0.5){ let sp=length(vel[i].xyz); x=clamp((sp-22.0)/70.0,0.0,0.75)*step(aff[i*3u].w,0.92); if(!fresh){ x=mix(dsp[i*2u].w,x,0.12); } }
+  var x=0.0; if(foamOf(m)>0.5){ let sp=length(vel[i].xyz); x=clamp((sp-22.0)/70.0,0.0,0.75)*step(aff[i*3u].w,0.92); if(!fresh&&dsp[i*2u].w<0.8){ x=mix(dsp[i*2u].w,x,0.12); } if(m==WATER){ let q=vec3i(round(P.xyz)); if((elec[nid(q.x,q.y,q.z)]&255u)>0u){ x=0.9; } } } // 0.9 вместо пены: вода под током
   if(lifeOf(m)>0.0){ x=aff[i*3u+2u].w; }
   dsp[i*2u]=vec4f(select(was.xyz,now,fresh),x); dsp[i*2u+1u]=vec4f(now,P.w);
 }`;

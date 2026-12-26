@@ -2,13 +2,14 @@
 // Длины в блоках. price: цена блока вещества, взятого рукой предмета, удара молота, секунды огня или мороза.
 // pad: площадка [x0, x1, z0, z1]; trap: место, где шар может застрять; back: куда ставить возвращённый шар;
 // pour: высота и коридор, в котором льётся струя, чтобы не промахнуться мимо дорожки; top: откуда она падает; r: её радиус. theme: 0 день, 1 вулкан, 2 зима
-// top: высота, на которой лежит площадка; mech: кнопка, ворота, поршень, колесо или пушка, см. play/mech.js; rides: шар стоит на поршне; light: свет в красивой графике
+// top: высота, на которой лежит площадка; mech: кнопка, ворота, поршень, колесо или пушка, см. play/mech.js; twin: второй механизм; power: на этапе есть ток; rides: шар стоит на поршне; light: свет в красивой графике
 import { FIRST } from './stages/first.js';
 import { SECOND } from './stages/second.js';
+import { THIRD } from './stages/third.js';
 import { SANDBOX } from './stages/sandbox.js';
 import { MAZE } from './stages/maze.js';
 
 export { MAZE, SANDBOX };
 export { T, groundOf } from './stages/blocks.js';
-export const STAGES = [...FIRST, ...SECOND];
+export const STAGES = [...FIRST, ...SECOND, ...THIRD];
 export const stageById = id => id === SANDBOX.id ? SANDBOX : id === MAZE.id ? MAZE : STAGES.find(s => s.id === id) || STAGES[0];
