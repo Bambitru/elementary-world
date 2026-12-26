@@ -13,6 +13,7 @@ import { labyrinth } from '../maze/plan.js';
 import { createQuest } from '../maze/quest.js';
 import { createTravel, home } from './travel.js';
 import { createDig } from './dig.js';
+import { sparks } from './sparks.js';
 import { createBook } from '../book.js';
 import { PLACES } from '../world/places.js';
 
@@ -32,7 +33,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   const useMech = m => { mech = g.mech = m; };
   function begin() { // всё с начала: вещества, предметы, счёт
     dig.reset(); matter.reset(); bodies.reset(g.land); g.spent = {}; g.kicks = 0; g.poured = { water: 0, sand: 0 }; g.won = 0; g.stuck = 0; g.burn = 0; g.caught = false; g.aiming = false;
-    bodies.make('ball', ...g.stage.ball); useMech(own); quest.enter(null); bodies.gravity(PULL); matter.pull = PULL; for (const b of g.stage.bodies) bodies.make(...b); for (const [box, matterKey, temp] of g.stage.fills) matter.fill(box, M[matterKey], temp); own.reset(g.stage); twin.reset(g.stage.twin ? { ball: g.stage.ball, mech: g.stage.twin } : {}, true); matter.power = !!g.stage.power || g.tools.includes('spark'); travel.enter(g.world && !g.world.maze ? g.world : null, g.land); if (g.world && g.world.maze) { quest.enter(g.world, g.land); useMech(quest.mech); g.tools = quest.tools; }
+    bodies.make('ball', ...g.stage.ball); useMech(own); quest.enter(null); bodies.gravity(PULL); matter.pull = PULL; for (const b of g.stage.bodies) bodies.make(...b); for (const [box, matterKey, temp] of g.stage.fills) matter.fill(box, M[matterKey], temp); own.reset(g.stage); twin.reset(g.stage.twin ? { ball: g.stage.ball, mech: g.stage.twin } : {}, true); matter.power = !!g.stage.power; travel.enter(g.world && !g.world.maze ? g.world : null, g.land); if (g.world && g.world.maze) { quest.enter(g.world, g.land); useMech(quest.mech); g.tools = quest.tools; }
     screen.closeWon(); screen.clearFx(); screen.pulse(false); screen.score(g.points(), 0); if (g.onLoad) g.onLoad();
   }
   g.load = (id, now) => { const w = stageById(id), s = w === MAZE ? MAZE : w === SANDBOX && !openTools(g.save).length ? STAGES[0] : isOpen(g.save, w.id) ? w : STAGES[0]; g.building = s === MAZE ? 'Строю лабиринт…' : ''; if (defer && !now && s.world && (!g.world || g.stage !== s)) defer(() => g.enter(s)); else g.enter(s); };
@@ -79,7 +80,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
     if (!g.free) screen.score(g.points(), g.kicks);
   };
   g.done = () => g.won >= WIN_STEPS;
-  g.twin = twin; g.machines = (dt, put) => { for (const m of g.stage.twin ? [own, twin] : [mech]) if (put) m.marks(put); else m.step(dt); }; // у шлюза механизмов два
+  g.twin = twin; g.machines = (dt, put) => { for (const m of g.stage.twin ? [own, twin] : [mech]) if (put) m.marks(put); else m.step(dt); if (put) sparks(bodies.list, g.land.at, put); }; // у шлюза механизмов два
 
   // ---------- гонка вдвоём ----------
   g.goal = () => { const s = quest.on ? null : g.free ? stageById(g.first()) : g.stage; return s ? { kind: 'stage', id: s.id, name: s.name } : { kind: 'land', land: quest.info().id, name: quest.info().land }; }; // по чему гоняться: этап или земля, где сейчас игрок

@@ -40,7 +40,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function free(o) { if (!o.pinned) return; o.pinned = false; if (o.together) { const how = o.together; o.together = ''; collapse(o, how); } o.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.mass = o.rb.mass() || 1; o.age = 0; o.used = []; o.now = o.mean = null; me.newborn.push(o.slot); } // отколоть от места
   function move(o, [x, y, z], q) { o.rb.setNextKinematicTranslation({ x, y, z }); if (q) o.rb.setNextKinematicRotation(q); }
   function paint(o, on) { if (o.on !== on) { o.on = on; o.dirty = true; } }
-  me.charge = live => { for (const o of me.list) if (o && (o.K.wire || o.K.fuse)) { const on = live[o.slot] > 2; if (o.K.wire) paint(o, on); else if (on && !o.fuse) o.fuse = .45; } }; // ток: железо светится, бочка загорается
+  me.charge = live => { for (const o of me.list) if (o && (o.K.wire || o.K.fuse)) { const on = live[o.slot] > 2; if (o.K.wire) { if (on && !o.on) { const t = o.rb.translation(); bus.emit('change', { id: 'iron-live', x: t.x, y: t.y, z: t.z }); } paint(o, on); } else if (on && !o.fuse) o.fuse = .45; } }; // ток: железо светится, бочка загорается
   me.gravity = g => { me.pull = g; if (world) world.gravity = { x: 0, y: -g, z: 0 }; };
   const box = ([a, b, c, d, e, f], k, shift) => RAPIER.ColliderDesc.cuboid((d - a) * k / 2, (e - b) * k / 2, (f - c) * k / 2).setTranslation((a + d) * k / 2 + shift, (b + e) * k / 2 + shift, (c + f) * k / 2 + shift);
   function kill(o) { for (let i = 0; i < o.rb.numColliders(); i++) byCollider.delete(o.rb.collider(i).handle); world.removeRigidBody(o.rb); me.list[o.slot] = null; if (me.held === o) me.held = null; gone.push(o.slot); }

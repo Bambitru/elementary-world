@@ -33,6 +33,8 @@ Object.assign(ART, { // для книги открытий
   soil: ['............', '............', '............', '.....mm.....', '....mbbm....', '...mbkbbm...', '..mbbbbkbm..', '..bkbbbbbb..', '.mbbbkbbbbm.', '.bbkbbbbkbb.', 'mbbbbbkbbbbm', '............'], cracked: ['............', '.DDDDDkDDDD.', '.DgggkGgggD.', '.DgGgkggGgD.', '.DggggkgggD.', '.DgGggkkggD.', '.DggggGkggD.', '.DgggGkgggD.', '.DgGgkkggGD.', '.DggkggggGD.', '.DDkDDDDDDD.', '............'],
   boom: ['.....y......', '.y...y...y..', '..y.yoy.y...', '...yoooy....', '..yooroooy..', 'yyoorrrooyyy', '..yooroooy..', '...yoooy....', '..y.yoy.y...', '.y...y...y..', '.....y......', '............'], clock: ['............', '...kkkkkk...', '..kwwwwwwk..', '.kwwwkwwwwk.', '.kwwwkwwwwk.', '.kwwwkwwwwk.', '.kwwwkkkwwk.', '.kwwwwwwwwk.', '.kwwwwwwwwk.', '..kwwwwwwk..', '...kkkkkk...', '............'],
   spark: ['......yyyy..', '.....yyyy...', '....yyyy....', '....yyy.....', '...yyyyyyy..', '...wyyyyy...', '.....yyy....', '....yyy.....', '....yy......', '...yy.......', '...y........', '............'],
+  livewater: ['.....W......', '....WWW.....', '....WWWy....', '...WWWyy....', '..WWWyyWW...', '..WLyyyyW...', '.WWLWyyWWW..', '.WLLyyWWWW..', '.WLWyWWWWW..', '..WWWWWWW...', '...WWWWW....', '............'],
+  liveiron: ['............', '.cccccccccc.', '.cLLLLLyLLc.', '.cLLLLyyLLc.', '.cLLLyyLLLc.', '.cLLyyyyyLc.', '.cLLLLyyLLc.', '.cLLLyyLLLc.', '.cLLLyLLLLc.', '.cLLLLLLLLc.', '.cccccccccc.', '............'],
   book: ['............', '.bbbbb.bbbbb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bbbbbbbbbbb', '......b.....', '............']
 });
 export function drawIcon(canvas, id) {

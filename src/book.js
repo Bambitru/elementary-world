@@ -2,7 +2,7 @@
 // Новая страница это одна запись: id, картинки «из чего», «чем», «во что», имя, пояснение и загадка для закрытой страницы
 import { CHANGES } from './materials.js';
 
-const MANY = 24; // сколько мелких кубиков должно превратиться, чтобы это было заметно
+const LIVE = 11, MANY = 24; // сколько мелких кубиков должно превратиться, чтобы это было заметно
 const page = (id, from, by, to, name, text, riddle) => ({ id, from, by, to, name, text, riddle });
 export const PAGES = [
   page('water-steam', 'water', 'fire', 'steam', 'Вода закипела', 'При ста градусах вода становится паром. Пар поднимается и может нажать кнопку наверху.', 'Что выйдет, если долго греть воду?'),
@@ -22,12 +22,14 @@ export const PAGES = [
   page('stone-melt', 'stone', 'fire', 'lava', 'Камень растёкся', 'Камень в огне раскаляется и стекает лавой.', 'Подержите камень в огне подольше.'),
   page('stone-crack', 'stone', 'cold', 'cracked', 'Камень треснул', 'Раскалённый камень на морозе раскалывается.', 'Раскалите камень, а потом остудите.'),
   page('ice-melt', 'ice', 'fire', 'water', 'Глыба растаяла', 'Глыба льда тает и оставляет лужу.', 'Согрейте ледяную глыбу.'),
-  page('barrel-blast', 'barrel', 'fire', 'boom', 'Бочка взорвалась', 'Бочке хватает искры или сильного удара. Отходите подальше!', 'Красную бочку лучше не трогать огнём.')
+  page('barrel-blast', 'barrel', 'fire', 'boom', 'Бочка взорвалась', 'Бочке хватает искры или сильного удара. Отходите подальше!', 'Красную бочку лучше не трогать огнём.'),
+  page('water-live', 'water', 'spark', 'livewater', 'Вода под током', 'Вода проводит ток. Налейте её туда, где оборван провод, и цепь замкнётся.', 'Провод оборван. Что можно налить в разрыв?'),
+  page('iron-live', 'iron', 'spark', 'liveiron', 'Железо под током', 'Железо проводит ток и светится голубым. Им можно соединить провод.', 'Какой тяжёлый куб умеет быть проводом?')
 ];
 export const readBook = list => Array.isArray(list) ? PAGES.map(p => p.id).filter(id => list.includes(id)).sort((a, b) => list.indexOf(a) - list.indexOf(b)) : []; // только знакомые страницы, по порядку открытия
 
 export function createBook({ bus, has, onFound }) { // has(): какие страницы уже открыты; onFound(страница)
   const find = id => { const p = id && !has().includes(id) && PAGES.find(q => q.id === id); if (p) onFound(p); };
   bus.on('change', e => find(e.id)); bus.on('blast', () => find('barrel-blast')); bus.on('crack', e => find(typeof e.what === 'string' && e.what + (e.kind === 'cold' ? '-crack' : '-crush')));
-  return { look: turned => CHANGES.forEach((c, k) => { if (turned[k] >= MANY) find(c.id); }) }; // сколько чего превратила видеокарта
+  return { look: turned => { CHANGES.forEach((c, k) => { if (turned[k] >= MANY) find(c.id); }); if (turned[LIVE] >= MANY * 60) find('water-live'); } }; // сколько чего превратила видеокарта; последнее число: вода под током, её считают на каждом шаге
 }

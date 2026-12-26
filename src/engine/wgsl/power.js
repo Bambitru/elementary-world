@@ -8,6 +8,7 @@ import { P } from '../../world/paint.js';
 
 export const ACT = { VALUE: 255, WET: 256, FUEL: 512, WIRE: 1024, HEAD: 2048, SPARK: 4096 }; // младший байт: сколько тока; вода; горючее; железо и провод; источник; горючее, до которого достал ток
 export const WIRES = [T.METAL, P.WIRE, P.BATTERY, P.COIL, P.WATER];
+const REACH = .6, f1 = v => v.toFixed(3); // железный куб достаёт на треть блока вокруг себя: класть его точно в точку не нужно
 const node = `let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;} let n=i32(ni);`;
 
 // Новый шаг: оставляем только числа, заново ищем, что проводит, где источник. По числам прошлого шага считаем ток в отмеченных местах и в предметах
@@ -18,12 +19,14 @@ export const CHARGE = c => common(c) + `
 @group(0) @binding(3) var<storage,read> B:array<Body>;
 @group(0) @binding(4) var<storage,read_write> react:array<atomic<i32>>;
 ` + bodyFns + wireWGSL() + `
+fn lead(q:vec3i)->u32{ if(any(q<vec3i(0))||any(q>=vec3i(BX,BY,BZ))){return 0u;} let k=stat[NN+q.x+BX*(q.y+BY*q.z)]; if(k==${P.BATTERY}u){return ${ACT.WIRE | ACT.HEAD}u;} return select(0u,${ACT.WIRE}u,${WIRES.map(t => `k==${t}u`).join('||')}); }
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u,@builtin(num_workgroups) nw:vec3u){
   ${node} let ip=vec3i(n%NX,(n/NX)%NY,n/(NX*NY)); let x=vec3f(ip); let v=atomicLoad(&E[n])&255u; var f=0u;
-  let q=vec3i(floor((x+0.01)/S)); if(all(q<vec3i(BX,BY,BZ))){ let k=stat[NN+q.x+BX*(q.y+BY*q.z)]; if(${WIRES.map(t => `k==${t}u`).join('||')}){ f|=${ACT.WIRE}u; } if(k==${P.BATTERY}u){ f|=${ACT.HEAD}u; } }
+  let lo=vec3i(floor((x-0.01)/S)); let hi=vec3i(floor((x+0.01)/S)); // узел на грани блока принадлежит обоим соседям: провод проводит от края до края
+  for(var i=0;i<8;i++){ let o=vec3<bool>((i&1)!=0,(i&2)!=0,(i&4)!=0); if(any(o&(lo==hi))){continue;} f|=lead(select(lo,hi,o)); }
   if(U.tool==5u&&length(x-U.tdir.xyz)<U.radius){ f|=${ACT.HEAD}u; }
   for(var b=0u;b<U.nb;b++){ let bp=B[b].p; if(bp.w<=0.0||B[b].e.w>0.5){continue;} let w=wireB(u32(max(-B[b].e.w,0.0)+0.5)); if(w<0.5){continue;} let d=x-bp.xyz; if(any(abs(d)>vec3f(bp.w+1.0))){continue;}
-    if(!occ(b,qrot(qinv(B[b].q),d)*select(0.70,0.86,w<1.5))){continue;} if(w<1.5){ f|=${ACT.WIRE}u; } if(v>0u){ atomicAdd(&react[268u+(b>>2u)*16u+(b&3u)],1); } } // железо проводит, бочка только чует. Счёт у предметов 16..27
+    if(!occ(b,qrot(qinv(B[b].q),d)*select(0.70,${f1(REACH)},w<1.5))){continue;} if(w<1.5){ f|=${ACT.WIRE}u; } if(v>0u){ atomicAdd(&react[268u+(b>>2u)*16u+(b&3u)],1); } } // железо проводит и достаёт до провода рядом с собой, бочка только чует. Счёт у предметов 16..27
   if(v>0u){ atomicAdd(&react[252],1); atomicAdd(&react[253],ip.x); atomicAdd(&react[254],ip.y); atomicAdd(&react[255],ip.z);
     for(var z=0u;z<3u;z++){ let a=U.zone[z*2u]; if(a.w<0.5||any(x<a.xyz)||any(x>U.zone[z*2u+1u].xyz)){continue;} atomicAdd(&react[204u+z*16u],1); } }
   atomicStore(&E[n],v|f);

@@ -67,7 +67,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
       if (id === 'fire' && cursor) for (let i = 0; i < 2; i++) matter.add((cursor.x + jitter(.5)) * S, (cursor.y + .2 + jitter(.2)) * S, (cursor.z + jitter(.5)) * S, M.smoke, 0, 3 * S, 0, 1050);
     }
     if (id === 'spark' && input.down && cursor) { // ток бьёт в точку под курсором и бежит дальше сам
-      act.tool = TOOL.SPARK; act.radius = .8 * S; act.dir = [cursor.x, cursor.y, cursor.z].map((v, i) => (v - matter.origin[i]) * S); game.pay('spark', dt); if (now - lastZap > 260) { lastZap = now; bus.emit('zap', { ...cursor, power: .55 }); }
+      act.tool = TOOL.SPARK; matter.zap = 100; act.radius = .8 * S; act.dir = [cursor.x, cursor.y, cursor.z].map((v, i) => (v - matter.origin[i]) * S); game.pay('spark', dt); if (now - lastZap > 260) { lastZap = now; bus.emit('zap', { ...cursor, power: .55 }); }
     }
     if (POUR[id]) pour(id, o, d, at, hp, dt);
     if (PLACE[id] && input.start && hp) { const n = hit.normal; game.travel.act(hp); const made = bodies.make(PLACE[id], hp.x + n.x * .55, hp.y + n.y * .55 + .05, hp.z + n.z * .55); if (!made) screen.hint('Больше 48 предметов не помещается', 2500); else if (game.quest.on) game.quest.placed(made); }

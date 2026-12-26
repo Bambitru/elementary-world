@@ -14,24 +14,24 @@ export const THIRD = [
   {
     id: 'chain', n: 16, name: 'Цепь', theme: 0, light: 'lagoon', power: true, tools: ['water', 'hand'], price: { water: 85, hand: 100 }, gives: [],
     hint: 'Ток от батареи не доходит до ворот: провод разорван в двух местах. Вода и железо проводят ток',
-    ball: BALL, pad: PAD, trap: null, cam: VIEW, kick: KICK, pour: { y: 4, top: 6.4, r: .34, x: [5.5, 8.5], z: [4.5, 4.5] }, help: () => '',
-    ground(g) { g.base(T.GRASS, T.DIRT); lane(g, T.STONE); line(g, 'bwwowwowwc'); g.tree(13, 11, 1, T.LEAF); g.tree(2, 11, 2, T.LEAF); },
+    ball: BALL, pad: PAD, trap: null, cam: VIEW, kick: KICK, pour: { y: 4, top: 6.4, r: .34, x: [5.5, 7.5], z: [4.5, 4.5] }, help: () => '',
+    ground(g) { g.base(T.GRASS, T.DIRT); lane(g, T.STONE); line(g, 'bwwowowwwc'); g.tree(13, 11, 1, T.LEAF); g.tree(2, 11, 2, T.LEAF); },
     bodies: [['iron', 5.2, 4.5, 11.8], ['iron', 7.6, 4.5, 12]], fills: [],
     mech: { press: coil(11, { latch: true }), moves: GATE, wire: wire(11) }
   },
   {
-    id: 'gap', n: 17, name: 'Обрыв', theme: 0, light: 'noon', power: true, tools: ['cold', 'hand'], price: { cold: 130, hand: 220 }, gives: [],
+    id: 'gap', n: 17, name: 'Обрыв', theme: 0, light: 'noon', power: true, tools: ['cold', 'hand'], price: { cold: 110, hand: 210 }, gives: [],
     hint: 'Эти ворота закрыты, пока по проводу идёт ток. Разорвите цепь: лёд ток не проводит',
     ball: BALL, pad: PAD, trap: null, cam: VIEW, kick: KICK, help: () => '',
-    ground(g) { g.base(T.GRASS, T.DIRT); lane(g, T.SANDSTONE); line(g, 'bwwowwswwc'); g.tree(12, 11, 2, T.LEAF); },
-    bodies: [['iron', 8.5, 4.5, 4.5]], fills: [pit(5)],
+    ground(g) { g.base(T.GRASS, T.DIRT); lane(g, T.SANDSTONE); line(g, 'bwwowswwwc'); g.tree(12, 11, 2, T.LEAF); },
+    bodies: [['iron', 7.5, 4.5, 4.5]], fills: [pit(5)],
     mech: { press: coil(11, { off: true, latch: true }), moves: GATE, wire: wire(11) }
   },
   {
     id: 'fuse', n: 18, name: 'Запал', theme: 0, light: 'desert', power: true, tools: ['water', 'spark'], price: { water: 55, spark: 320 }, gives: ['spark'],
     hint: 'Под стеной бочка с порохом, к ней идёт провод. Заполните канаву водой, и ток дойдёт сам. Или ударьте током прямо в провод',
-    ball: [4, 4.76, 8.8], pad: PAD, trap: null, cam: { ...VIEW, ty: 3.8, tz: 7.2 }, kick: KICK, pour: { y: 4, top: 6.4, r: .36, x: [5.5, 7.5], z: [4.5, 4.5] }, help: () => '',
-    ground(g) { g.base(T.DUNE, T.SANDSTONE); g.walls(6, 10, T.SANDSTONE); g.set(8, 8, 4, 6, 6, 6, T.SANDSTONE); g.set(8, 8, 4, 6, 10, 10, T.SANDSTONE); g.set(11, 12, 3, 3, 7, 9, T.PAD); line(g, 'bwwooow'); g.set(8, 8, 3, 3, 4, 8, P.WIRE); g.set(8, 8, 2, 2, 5, 8, T.SANDSTONE); },
+    ball: [4, 4.76, 8.8], pad: PAD, trap: null, cam: { ...VIEW, ty: 3.8, tz: 7.2 }, kick: KICK, pour: { y: 4, top: 6.4, r: .36, x: [4.5, 6.5], z: [4.5, 4.5] }, help: () => '',
+    ground(g) { g.base(T.DUNE, T.SANDSTONE); g.walls(6, 10, T.SANDSTONE); g.set(8, 8, 4, 6, 6, 6, T.SANDSTONE); g.set(8, 8, 4, 6, 10, 10, T.SANDSTONE); g.set(11, 12, 3, 3, 7, 9, T.PAD); line(g, 'bwooow'); g.set(7, 7, 3, 3, 4, 8, P.WIRE); g.set(8, 8, 3, 3, 8, 8, P.WIRE); g.set(7, 8, 2, 2, 5, 8, T.SANDSTONE); /* провод идёт по дорожке к бочке: его видно */ },
     bodies: [['barrel', 8.5, 4.5, 8.5], ['stone', 8.5, 4.5, 7.5], ['stone', 8.5, 4.5, 9.5], ['stone', 8.5, 5.5, 7.5], ['stone', 8.5, 5.5, 8.5], ['stone', 8.5, 5.5, 9.5]], fills: []
   },
   {
@@ -52,9 +52,9 @@ export const THIRD = [
     ball: [3.7, 4.76, 8.5], pad: [10.7, 13, 7, 10], top: 3, trap: null, cam: VIEW, kick: KICK, help: () => '',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.walls(6, 10, T.STONE); for (const z of [6, 10]) { g.set(5, 5, 4, 5, z, z, T.STONE); g.set(9, 9, 4, 5, z, z, T.STONE); } g.set(6, 12, 3, 3, 7, 9, 0); g.set(6, 12, 2, 2, 7, 9, T.STONE); g.set(11, 12, 2, 2, 7, 9, T.PAD); // за первыми воротами пол ниже: обратно шар не выкатится
-      line(g, 'bwwowwswwc'); g.tree(12, 11, 1, T.LEAF);
+      line(g, 'bwwwswowwc'); g.tree(12, 11, 1, T.LEAF);
     },
-    bodies: [['iron', 6.4, 4.5, 11.9]], fills: [pit(5)],
+    bodies: [['iron', 6.4, 4.5, 11.9]], fills: [pit(8)],
     mech: { press: coil(11), moves: { ...GATE, at: GATE.at.map(([, y, z]) => [5.5, y, z]) }, wire: wire(11, 5.5) },
     twin: { press: coil(11, { off: true }), moves: { ...GATE, at: GATE.at.map(([, y, z]) => [9.5, y - 1, z]) }, wire: [[11.5, 5.06, 5.6], [9.5, 5.06, 6.4], [9.5, 6.06, 6.4], [9.5, 6.06, 6.9]] }
   }

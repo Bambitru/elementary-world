@@ -10,6 +10,7 @@ import { makeConfig } from '../../src/config.js';
 import { createBus } from '../../src/bus.js';
 import { createBodies } from '../../src/engine/bodies.js';
 import { createMech } from '../../src/play/mech.js';
+import { sparks } from '../../src/play/sparks.js';
 import { landOf } from '../../src/engine/land.js';
 import { KINDS, paintOf } from '../../src/objects.js';
 import { T } from '../../src/stages/blocks.js';
@@ -28,5 +29,9 @@ test('приёмник: пока идёт ток, ворота открыты; �
 test('приёмник наоборот: ворота держит ток, и открываются они, когда цепь разорвали', () => { const r = rig({ by: 'power', off: true, latch: true }); r.run(0, 60); assert.ok(!r.m.on, 'пока ток ещё не дошёл, рано'); r.run(.4, 60); assert.ok(!r.m.on); r.run(0, 60); assert.ok(r.m.on && r.m.open === 1); r.run(.4, 90); assert.ok(r.m.on, 'защёлка держит'); });
 test('железо под током светится, бочка от тока загорается', () => {
   const bus = createBus(), heard = [], bodies = createBodies({ RAPIER, cfg, spit() { }, bus }); bus.on('blast', () => heard.push('blast')); bodies.reset(floor()); bodies.make('ball', 3, 2, 3); const iron = bodies.make('iron', 6, 1.5, 6), barrel = bodies.make('barrel', 11, 1.5, 11), was = paintOf('iron', 0, 0, 2, 6, false); assert.notEqual(paintOf('iron', 0, 0, 2, 6, true), was); assert.ok(KINDS.iron.wire);
-  const live = new Array(48).fill(0); live[iron.slot] = 12; bodies.charge(live); assert.ok(iron.on); live[iron.slot] = 0; bodies.charge(live); assert.ok(!iron.on); live[barrel.slot] = 9; bodies.charge(live); for (let i = 0; i < 90; i++) bodies.step(1 / 60); assert.deepEqual(heard, ['blast']);
+  const live = new Array(48).fill(0); live[iron.slot] = 12; bus.on('change', e => heard.push(e.id)); bodies.charge(live); bodies.charge(live); assert.ok(iron.on); assert.deepEqual(heard.splice(0), ['iron-live'], 'книга узнаёт один раз'); live[iron.slot] = 0; bodies.charge(live); assert.ok(!iron.on); live[barrel.slot] = 9; bodies.charge(live); for (let i = 0; i < 90; i++) bodies.step(1 / 60); assert.deepEqual(heard, ['blast']);
+});
+test('дуги от железа под током бьют только в сторону провода, без тока их нет', () => {
+  const at = (x, y, z) => y === 0 && z === 4 && x !== 5 ? P.WIRE : y === 0 ? T.STONE : 0, o = { on: true, K: KINDS.iron, rb: { translation: () => ({ x: 5.4, y: 1.5, z: 4.5 }), rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }) } }, out = []; for (let i = 0; i < 60; i++) sparks([null, o, { on: true, K: KINDS.plate }], at, (...a) => out.push(a));
+  assert.ok(out.length > 100); assert.ok(out.every(([x, y, z]) => Math.abs(x - 5.4) > .4 && Math.abs(z - 4.5) < .55 && y > .95 && y < 2)); assert.ok(out.some(([x]) => x < 5) && out.some(([x]) => x > 6)); o.on = false; out.length = 0; sparks([o], at, (...a) => out.push(a)); assert.equal(out.length, 0);
 });
