@@ -39,7 +39,7 @@ fn fat(t:vec2f,w:vec2f)->vec2f{ let s=floor(t+0.5); return (s+clamp((t-s)/w,vec2
   let wet=smoothstep(0.25,0.62,L.b)*max(n.y,0.35); alb*=1.0-0.28*wet; var o=light(alb,N,i.w,sh,L,occ,D.z*(1.0+wet),0.0);
   if(wet>0.01){ let s=q.xz+q.y*0.4; let t=V.eye.w; let a=noise4(s*0.083+t*vec2f(0.013,0.008)).b; let b=noise4(s*0.079-t*vec2f(0.010,0.014)+0.37).b; let ca=pow(1.0-min(a,b),6.0); o=vec4f(o.rgb+alb*V.sunC.rgb*ca*wet*sh*1.5*max(n.y,0.25),o.a); } // солнечная сетка на дне
   if(C.a>0.004){ var pulse=1.0; if(layer==${TILES.pad[0]}u){ pulse=0.62+0.38*sin(V.eye.w*2.4-length(q.xz-vec2f(V.pad.x+V.pad.y,V.pad.z+V.pad.w)*0.5)*1.6); } o=vec4f(o.rgb+C.rgb*C.a*pulse*1.25*V.zen.w,o.a*(1.0-C.a*0.8)); }
-  if(i.b>=${INK.WIRE}u&&i.b<=${INK.COIL}u){ let v=current(i.w-n*0.6); if(v>0.0){ let p=fract(v/(S*2.4)+V.eye.w*2.6); let hot=0.30+1.7*pow(p,5.0); o=vec4f(o.rgb+vec3f(0.16,0.75,1.35)*hot*(0.35+C.g)*V.zen.w,o.a*0.4); } } // по проводу бегут огоньки от батареи к приёмнику
+  if(i.b>=${INK.WIRE}u&&i.b<=${INK.COIL}u){ let v=current(i.w-n*0.6); if(v>0.0){ let p=fract(v/(S*2.4)+V.eye.w*2.6); let hot=0.30+1.7*pow(p,5.0); o=vec4f(o.rgb+vec3f(0.16,0.75,1.35)*hot*(0.05+1.3*C.g)*V.zen.w,o.a*0.4); } } // по проводу бегут огоньки от батареи к приёмнику
   if(i.b==${INK.WINDOW}u){ let night=smoothstep(1.55,1.85,V.zen.w); let on=step(0.28,f32((i.a>>20u)&255u)/255.0); o=vec4f(o.rgb+vec3f(2.5,1.30,0.42)*night*on*(0.55+0.9*C.b),o.a*(1.0-0.7*night*on)); } // ночью в окнах горит свет
   let low=smoothstep(V.org.w,V.org.w-3.6,q.y); return vec4f(mix(o.rgb,V.deep.rgb*1.4+V.hor.rgb*0.10,low*0.55),o.a*(1.0-low*0.5)); // низ острова тает в дымке
 }`);
@@ -103,7 +103,7 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:ve
   let kind=i.k.x; let L=volAt(i.w+i.n*0.9); let A=volAt(i.w+i.n*1.8); let e=max(abs(i.uv.x),abs(i.uv.y)); let sh=shadowAt(i.w,i.n); let occ=(1.0-0.30*A.a)*(1.0-0.14*smoothstep(0.72,1.0,e));
   let kd=u32(kind+0.5); let metal=metalB(kd); var gloss=glossB(kd); var alb=i.c.rgb*(1.0-0.45*metal); if(kind<0.5){alb=mix(vec3f(dot(alb,vec3f(0.33))),alb,1.12)*0.80;} else if(kind>2.5){ } else if(kind>1.5){ let g=noise4(vec2f(i.l.x+i.l.z,i.l.y*3.0)*0.21).r; alb*=0.80+0.42*g; } else { alb*=0.86+0.28*noise4(i.l.xz*0.17+i.l.y*0.11).r; }
   var o=light(alb,i.n,i.w,sh,L,occ,gloss,select(0.0,0.35,kind>2.5&&kind<3.5)); let v=normalize(V.eye.xyz-i.w);
-  if(metal>0.0){ let r=sky(reflect(-v,i.n)); o=vec4f(o.rgb*(1.0-0.45*metal)+r*vec3f(0.62,0.66,0.72)*occ*(0.35+0.65*L.r)*metal,o.a); }
+  if(metal>0.0){ let m=sky(reflect(-v,i.n)); let r=mix(vec3f(dot(m,vec3f(0.30,0.59,0.11))),m,0.30); /* небо в железе почти серое: иначе над бирюзовым морем железо похоже на лёд */ o=vec4f(o.rgb*(1.0-0.45*metal)+r*vec3f(0.62,0.66,0.72)*occ*(0.35+0.65*L.r)*metal,o.a); }
   if(glowB(kd)>0.0||i.c.a>1500.0){ let on=step(1500.0,i.c.a); return vec4f(o.rgb+i.c.rgb*(0.25+1.9*on)*V.zen.w,o.a*(1.0-0.7*on)); } // кнопка: тлеет, а нажатая светит
   if(kind>2.5&&kind<3.5){ let f=pow(1.0-max(dot(i.n,v),0.0),3.0); o=vec4f(o.rgb+vec3f(0.10,0.34,0.52)*(V.zen.rgb*0.30+V.sunC.rgb*0.10*L.r)+sky(reflect(-v,i.n))*f*0.55+vec3f(0.8,0.95,1.0)*step(0.985,fract(i.k.y*17.3+V.eye.w*0.05))*sh*1.4,o.a*0.8); }
   if(i.c.a>470.0){ o=vec4f(o.rgb+incand(i.c.a)*(0.8+0.4*i.k.y),o.a*(1.0-clamp((i.c.a-470.0)/500.0,0.0,1.0))); }

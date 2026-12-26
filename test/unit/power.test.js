@@ -11,6 +11,8 @@ import { createBus } from '../../src/bus.js';
 import { createBodies } from '../../src/engine/bodies.js';
 import { createMech } from '../../src/play/mech.js';
 import { sparks } from '../../src/play/sparks.js';
+import { facesOf } from '../../src/view/faces.js';
+import { LAYERS, TILES } from '../../src/view/rich/tiles.js';
 import { landOf } from '../../src/engine/land.js';
 import { KINDS, paintOf } from '../../src/objects.js';
 import { T } from '../../src/stages/blocks.js';
@@ -34,4 +36,9 @@ test('железо под током светится, бочка от тока 
 test('дуги от железа под током бьют только в сторону провода, без тока их нет', () => {
   const at = (x, y, z) => y === 0 && z === 4 && x !== 5 ? P.WIRE : y === 0 ? T.STONE : 0, o = { on: true, K: KINDS.iron, rb: { translation: () => ({ x: 5.4, y: 1.5, z: 4.5 }), rotation: () => ({ x: 0, y: 0, z: 0, w: 1 }) } }, out = []; for (let i = 0; i < 60; i++) sparks([null, o, { on: true, K: KINDS.plate }], at, (...a) => out.push(a));
   assert.ok(out.length > 100); assert.ok(out.every(([x, y, z]) => Math.abs(x - 5.4) > .4 && Math.abs(z - 4.5) < .55 && y > .95 && y < 2)); assert.ok(out.some(([x]) => x < 5) && out.some(([x]) => x > 6)); o.on = false; out.length = 0; sparks([o], at, (...a) => out.push(a)); assert.equal(out.length, 0);
+});
+test('провод рисуется полосой: у каждого блока рукава к тем соседям, которые проводят, и до края ямы', () => {
+  const [W, H, D] = [8, 6, 8], map = new Uint8Array(W * H * D), set = (x, y, z, t) => { map[x + W * (y + H * z)] = t; }; for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) set(x, 0, z, T.STONE);
+  for (const [x, z] of [[2, 3], [3, 3], [4, 3], [4, 4], [6, 6]]) set(x, 0, z, P.WIRE); set(5, 0, 4, T.METAL); set(7, 0, 6, 0); const f = facesOf({ map, size: [W, H, D] }), seen = {}; for (let i = 0; i < f.data.length; i += 3) if (f.data[i + 2] === P.WIRE && (f.data[i] >>> 25 & 7) === 2) seen[(f.data[i] & 511) + ',' + (f.data[i] >>> 16 & 511)] = (f.data[i + 1] & 255) - TILES['paint' + P.WIRE][0];
+  assert.deepEqual(seen, { '2,3': 2, '3,3': 3, '4,3': 1 + 8, '4,4': 4 + 2, '6,6': 2 }); assert.equal(TILES['paint' + P.WIRE][1], 16); assert.ok(LAYERS <= 256, `слоёв ${LAYERS}`);
 });

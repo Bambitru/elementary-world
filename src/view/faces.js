@@ -3,6 +3,7 @@
 import { T } from '../stages/blocks.js';
 import { P as INK } from '../world/paint.js';
 import { TILES } from './rich/tiles.js';
+import { WIRES } from '../engine/wgsl/power.js';
 
 export const CHUNK = 16;
 export const FACE_BUF = [{ arrayStride: 12, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'uint32' }, { shaderLocation: 1, offset: 4, format: 'uint32' }, { shaderLocation: 2, offset: 8, format: 'uint32' }] },
@@ -34,12 +35,13 @@ export function sunHeights({ map, size: [W, H, D] }, sun) {
 export function facesOf({ map, size: [W, H, D], sills = null }, [x0, x1, z0, z1] = [0, W, 0, D], shade = null, all = false) { // sills: блоки, у которых верх виден и под стеной: в лабиринте стены перед шаром тают. all: у каждого блока все шесть сторон, кусок сейчас рассыплется
   const lit = (x, y, z, f) => { if (!shade) return 15; if (f === 3) return 0; const u = x + N[f][0], v = z + N[f][2]; if (u < 0 || v < 0 || u >= W || v >= D) return 15; const e = u + W * v; if (shade.high[e] > y + 1.01) return 0; return Math.round(15 * Math.max(0, Math.min(1, (y + (f === 2 ? 1 : .5) - shade.low[e]) / 1.4 + .5))); };
   const clear = new Uint8Array(256); clear[0] = clear[T.GLASS] = 1; clear[INK.WATER] = 2; // 1 не рисуем, 2 рисуем, но сквозь неё видно соседей
+  const arms = (x, y, z) => { const on = (a, c) => a >= 0 && c >= 0 && a < W && c < D && (!map[a + W * (y + H * c)] || WIRES.includes(map[a + W * (y + H * c)])); return (on(x - 1, z) ? 1 : 0) | (on(x + 1, z) ? 2 : 0) | (on(x, z - 1) ? 4 : 0) | (on(x, z + 1) ? 8 : 0); }; // к каким соседям тянется провод: к тем, что проводят, и до края ямы
   const X = W, Y = W * H, solid = (x, y, z) => !all && x >= 0 && y >= 0 && z >= 0 && x < W && y < H && z < D && !clear[map[x + X * y + Y * z]]; let out = new Uint32Array(6000), n = 0, lo = H, hi = 0;
   for (let z = z0; z < z1; z++) for (let y = 0; y < H; y++) for (let x = x0, i = x0 + X * y + Y * z; x < x1; x++, i++) {
     const kind = map[i], lake = kind === INK.WATER; if (clear[kind] === 1) continue;
     for (let f = 0; f < 6; f++) {
       const [a, b, c] = N[f], ux = x + a, uy = y + b, uz = z + c; if (solid(ux, uy, uz) && !(f === 2 && sills && sills[kind]) || lake && ux >= 0 && uz >= 0 && ux < W && uz < D && uy < H && map[ux + X * uy + Y * uz] === INK.WATER) continue; const p = A[f], q = B[f], [first, many] = tileOf(kind, f >> 1, y, solid(x, y + 1, z)), h = dice(x, y, z, f);
-      const l = solid(ux - p[0], uy - p[1], uz - p[2]), r = solid(ux + p[0], uy + p[1], uz + p[2]), d = solid(ux - q[0], uy - q[1], uz - q[2]), u = solid(ux + q[0], uy + q[1], uz + q[2]); let word = first + h % many;
+      const l = solid(ux - p[0], uy - p[1], uz - p[2]), r = solid(ux + p[0], uy + p[1], uz + p[2]), d = solid(ux - q[0], uy - q[1], uz - q[2]), u = solid(ux + q[0], uy + q[1], uz + q[2]); let word = first + (kind === INK.WIRE ? f === 2 ? arms(x, y, z) : 0 : h % many);
       if (!l && !solid(x - p[0], y - p[1], z - p[2])) word |= 256; if (!r && !solid(x + p[0], y + p[1], z + p[2])) word |= 512; if (!d && !solid(x - q[0], y - q[1], z - q[2])) word |= 1024; if (!u && !solid(x + q[0], y + q[1], z + q[2])) word |= 2048;
       const corner = (s, t, i, j) => s && t ? 0 : 3 - s - t - solid(ux + p[0] * i + q[0] * j, uy + p[1] * i + q[1] * j, uz + p[2] * i + q[2] * j); word |= corner(l, d, -1, -1) << 12 | corner(r, d, 1, -1) << 14 | corner(l, u, -1, 1) << 16 | corner(r, u, 1, 1) << 18;
       if (n + 3 > out.length) { const big = new Uint32Array(out.length * 2); big.set(out); out = big; } out[n++] = (x | y << 9 | z << 16 | f << 25 | lit(x, y, z, f) << 28) >>> 0; out[n++] = (word | (h >>> 8 & 255) << 20) >>> 0; out[n++] = kind; if (y < lo) lo = y; if (y + 1 > hi) hi = y + 1;
