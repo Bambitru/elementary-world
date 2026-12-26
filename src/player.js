@@ -15,6 +15,8 @@ import { createTools } from './play/tools.js';
 import { MAZE, SANDBOX } from './stages.js';
 import { readSave } from './score.js';
 import { expose } from './testkit.js';
+import { createEars } from './sound/ears.js';
+import { MODES } from './sound/speaker.js';
 
 // n: какой по счёту игрок; seat: его место на странице; room: общее для всех, что знает main.js
 export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
@@ -26,10 +28,11 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
   const map = createMap(seat, { onGo: p => game.travel.go(p), onPoint: (x, z) => game.travel.go({ x, z, yaw: camera.goal.yaw, pitch: Math.max(.45, camera.goal.pitch), dist: Math.max(24, Math.min(70, camera.goal.dist)) }) });
   const tools = createTools({ cfg, matter, bodies, camera, input, game, screen, bus }), pace = createPace(), rewind = createRewind({ matter, bodies, snap: cfg.snap, meta: { get: game.meta, set: game.setMeta } });
   input.turn = (dx, dy) => game.quest.on ? game.quest.turned(dx, dy) : camera.turn(dx, dy); input.zoom = k => game.quest.on ? game.quest.zoom(k) : camera.zoom(k);
+  const voice = room.speaker.seat(), ears = createEars({ bus, speaker: voice, at: (x, y, z) => game.land.at(Math.floor(x), Math.floor(y), Math.floor(z)) });
   matter.budget = Math.max(FLOOR, Math.min(LIMIT, +query.get('budget') || hw.budget || LIMIT));
 
   // ---------- шаг и кадр ----------
-  const view = { pause: false, slow: false, heat: false }; let mix = 1, holdBack = false;
+  const me = {}, view = { pause: false, slow: false, heat: false }; let mix = 1, holdBack = false;
   game.onLoad = (toolsOnly, found) => { if (!toolsOnly) { if (game.travel.on) map.set(game.land); map.toggle(false); rewind.clear(); tools.reset(); if (FLIGHT && tools.stage !== game.stage && !(game.world && game.world.maze)) camera.intro(); } screen.toolbar(game.tools, game.stage.price, tools.choose); hands(); if (found) { tools.choose(found, true); return; } if (game.tools.length && !(toolsOnly && game.tools.includes(tools.id))) tools.choose(game.tools.includes(tools.id) && !toolsOnly && tools.stage === game.stage ? tools.id : game.tools[0], true); else screen.picked(tools.id); tools.stage = game.stage; };
   const hands = () => { const q = game.quest; fingers.actions({ roll: q.on, fly: game.travel.on, jump: q.on && q.skills.jump }); input.shiftTurns = !q.on; }; // в лабиринте Shift занят разгоном
   function step(now, speed) {
@@ -56,15 +59,24 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
     const v = [0, 0, 0], [a, b] = fingers.stick; for (const k of held) KEY[k].forEach((q, i) => { v[i] += q; }); const go = [Math.sign(v[0]) || a, Math.sign(v[1]) || b, Math.sign(v[2]) || fingers.lift]; if (game.quest.on) { game.quest.want = [go[0], go[1]]; game.quest.spin = -Math.sign(v[2]); return; } if (!go.some(Boolean) || !game.travel.on) return; const fast = held.fast ? 2.4 : 1; if (camera.fly(...go, seconds * fast)) game.travel.free();
   }
 
+  // ---------- что слышно в этом кадре ----------
+  let from = null; const still = { x: 0, y: 0, z: 0, v: 0, on: 0 };
+  function listen(seconds, quiet) {
+    if (quiet || view.pause || !seconds) return ears.hear({ quiet: true }); const q = game.quest, e = camera.eye, b = bodies.ball && bodies.ball.rb, back = rewind.active; let ball = still, wind = 0;
+    if (b && !back) { const t = b.translation(), v = b.linvel(), h = Math.hypot(v.x, v.z), under = h > .25 && bodies.probe([t.x, t.y, t.z], [0, -1, 0], .9); ball = { x: t.x, y: t.y, z: t.z, v: h, on: under ? under.body ? under.body.kind : under.kind : 0 }; wind = Math.min(.7, Math.max(0, (Math.hypot(h, v.y) - 7) / 16)); }
+    if (from && game.travel.on) wind = Math.max(wind, Math.min(.55, Math.hypot(e[0] - from[0], e[1] - from[1], e[2] - from[2]) / seconds / 60)); from = [...e]; if (q.on) wind = Math.max(wind, q.storm());
+    ears.hear({ seconds, eye: e, right: camera.r, slow: view.slow, thin: bodies.pull < 8, ball, matter: back ? null : matter.sounds, tool: back ? null : tools.using(), gate: back ? null : game.mech.gate(), wind, rewind: back });
+  }
+
   let last = 0, acc = 0, fpsAt = 0, frames = 0, begun = 0, drawn = false;
   function loop(now, asleep) { // один кадр браузера. asleep: вкладка скрыта или игра перезапускается
-    draw.beat(now); begun ||= now; if (asleep || now - last > 1000) { last = fpsAt = now; frames = 0; return; } if (matter.busy()) return; // видеокарта не успевает: не копим очередь
+    draw.beat(now); begun ||= now; if (asleep || now - last > 1000) { listen(0, true); last = fpsAt = now; frames = 0; return; } if (matter.busy()) return; // видеокарта не успевает: не копим очередь
     const seconds = Math.min(.1, (now - last) / 1000 || 0); last = now; frames++;
     fly(0); if (undo(seconds) || holdBack && !screen.isWon() && goBack(seconds)) acc = 0; else {
       if (rewind.active) stopBack(); if (view.pause) { acc = 0; input.used(); } else { acc += seconds; let k = 0; while (acc >= DT - .0008 && k < 2) { step(now, view.slow ? .2 : 1); acc -= DT; k++; } if (k === 2) acc = Math.min(acc, DT); }
       mix = view.pause ? 1 : Math.min(1, Math.max(0, acc / DT)); if (!game.quest.on) fly(seconds);
     }
-    frame(now, seconds); if (!drawn) { drawn = true; gpu.dev.queue.onSubmittedWorkDone().then(screen.ready); } // заставка уходит, когда остров уже виден
+    frame(now, seconds); listen(seconds); if (!drawn) { drawn = true; gpu.dev.queue.onSubmittedWorkDone().then(screen.ready); } // заставка уходит, когда остров уже виден
     screen.tick(now); if (map.shown) { const b = bodies.ball.rb.translation(); map.tick(camera, b); } if (now - fpsAt > 500) { const fps = frames * 1000 / (now - fpsAt); fpsAt = now; frames = 0; every(now, fps); }
   }
   let tipped = false, tired = 0;
@@ -79,6 +91,7 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
   // ---------- кнопки и клавиши ----------
   const refused = () => { screen.el('rich').disabled = true; console.warn('красивая графика не подошла:', draw.refused); screen.hint('Красивая графика не подошла этой видеокарте, рисую просто', 7000); };
   async function beauty() { const on = !draw.rich; await draw.choose(on); if (draw.refused) refused(); else remember({ rich: on }); screen.pressed('rich', draw.rich); } // выбор запоминается
+  me.sound = () => { screen.el('sound').textContent = 'Звук: ' + MODES[room.speaker.mode]; }; screen.on('sound', room.sound); me.sound();
   const toggle = (key, id = key) => { view[key] = !view[key]; screen.pressed(id, view[key]); };
   screen.on('maze', () => { screen.panel(false); game.load(MAZE.id); }); screen.on('return', game.returnBall); screen.on('again', game.restart); screen.on('more', () => { map.toggle(false); screen.panel(); }); screen.on('places', () => { screen.panel(false); map.toggle(); }); screen.on('sandbox', () => { screen.panel(false); game.load(SANDBOX.id); }); screen.on('openAll', () => game.openAll(!game.save.all));
   screen.on('pause', () => toggle('pause')); screen.on('slow', () => toggle('slow')); screen.on('heat', () => toggle('heat')); screen.on('rich', beauty); screen.on('next', game.next); screen.on('time', () => game.daytime(1)); screen.on('better', game.restart); screen.gpuTip(gpu.windowsBuiltIn);
@@ -89,13 +102,13 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
     fingers.show(false); held.fast = k.shift; const { code } = k; if (game.quest.on && !screen.isWon()) { if (code === 'Space') { k.stop(); if (!k.repeat) game.quest.leap(true); return; } if (code.startsWith('Shift')) { if (!k.repeat) game.quest.haste(true); return; } } if (KEY[code] && (game.travel.on || game.quest.on)) { held.add(code); k.stop(); return; }
     if (k.repeat) return; const d = /^(?:Digit|Numpad)([1-9])$/.exec(code); if (d && game.tools[d[1] - 1]) return tools.choose(game.tools[d[1] - 1]);
     if (code === 'KeyZ') hold(true); if (screen.isWon()) return; // пока открыт итог, буквы не трогают этап
-    if (code === 'KeyN') game.daytime(1); if (code === 'KeyM' && game.travel.on) { screen.panel(false); map.toggle(); } if (code === 'KeyR') game.restart(); if (code === 'KeyB') game.returnBall(); if (code === 'KeyF') toggle('slow'); if (code === 'KeyT') toggle('heat'); if (code === 'KeyG' && !screen.el('rich').disabled) beauty(); if (code === 'Space' && k.free) { k.stop(); toggle('pause'); } if (code === 'Escape') { screen.panel(false); map.toggle(false); }
+    if (code === 'KeyV') room.sound(); if (code === 'KeyN') game.daytime(1); if (code === 'KeyM' && game.travel.on) { screen.panel(false); map.toggle(); } if (code === 'KeyR') game.restart(); if (code === 'KeyB') game.returnBall(); if (code === 'KeyF') toggle('slow'); if (code === 'KeyT') toggle('heat'); if (code === 'KeyG' && !screen.el('rich').disabled) beauty(); if (code === 'Space' && k.free) { k.stop(); toggle('pause'); } if (code === 'Escape') { screen.panel(false); map.toggle(false); }
   }
   function keyup(k) { if (k.code === 'Space' && game.quest.on) game.quest.leap(false); if (k.code.startsWith('Shift')) game.quest.haste(false); held.fast = k.shift; held.delete(k.code); if (k.code === 'KeyZ') hold(false); }
   const letGo = () => { held.clear(); hold(false); input.release(); game.quest.leap(false); game.quest.haste(null); }; // окно потеряло клавиатуру
 
   game.load(n ? game.first() : query.get('stage') || hw.stage || game.first(), true); camera.update(1.6, LIVE ? 0 : undefined); screen.pressed('rich', draw.rich); if (draw.refused) refused(); if (!LIVE) screen.ready();
-  if (TEST) expose({ store, cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, map, bus, step, frame, goBack, stopBack, undo, view, setMix: v => { mix = v; } }, n ? 'KIT2' : 'KIT');
+  if (TEST) expose({ store, cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, map, bus, ears, listen, speaker: room.speaker, step, frame, goBack, stopBack, undo, view, setMix: v => { mix = v; } }, n ? 'KIT2' : 'KIT');
   if (room.tablet) fingers.show(true); const flip = on => { input.flip = map.flip = fingers.flip = on; }; // вторая половина вверх ногами
-  return { n, seat, screen, game, draw, matter, input, fingers, hands, flip, fly, loop, keydown, keyup, letGo };
+  return Object.assign(me, { n, seat, screen, game, draw, matter, input, fingers, hands, flip, fly, loop, keydown, keyup, letGo, side: k => { ears.side = k; }, leave: () => { ears.leave(); voice.leave(); } });
 }

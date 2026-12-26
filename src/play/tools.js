@@ -59,7 +59,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     }
     if (id === 'hammer' && input.down && now - lastHit > 260) {
       lastHit = now; if (body && (body.isBall || body.fixed || body.kind === 'iron')) screen.hint(body.isBall ? 'Шар молотом не разбить' : body.fixed ? 'Молот здесь не поможет, нужна кнопка' : 'Железо крепче молота', 2500);
-      else if (cursor) { const got = bodies.strike(body ? hp : cursor, game.free ? .42 : .62, .6); if (pick) { act.tool = TOOL.HAMMER; act.power = 7 * S; act.radius = .9 * S; } if (got || pick) game.pay('hammer', 1); if (!got && !body && hit && ht < pt + .5) { const n = hit.normal, r = game.dig.hit([hp.x - n.x * .4, hp.y - n.y * .4, hp.z - n.z * .4], 1.15); if (r.got) bus.emit('crack', { ...hp, power: r.got * 8, kind: 'dig' }); else if (r.hard && !pick) screen.hint('Постройки прочные. Молот берёт землю, скалы, снег, лёд и деревья', 3000); } }
+      else if (cursor) { const got = bodies.strike(body ? hp : cursor, game.free ? .42 : .62, .6); if (pick) { act.tool = TOOL.HAMMER; act.power = 7 * S; act.radius = .9 * S; } if (got || pick) game.pay('hammer', 1); if (!got && !body && hit && ht < pt + .5) { const n = hit.normal, r = game.dig.hit([hp.x - n.x * .4, hp.y - n.y * .4, hp.z - n.z * .4], 1.15); if (r.got) bus.emit('crack', { ...hp, power: r.got * 8, kind: 'dig', what: hit.kind }); else if (r.hard && !pick) screen.hint('Постройки прочные. Молот берёт землю, скалы, снег, лёд и деревья', 3000); } }
     }
     if ((id === 'fire' || id === 'cold') && input.down) {
       if (body && !body.fixed || pick) game.pay(id, dt); if (body) bodies.heat(body, hp, dt, id);
@@ -92,6 +92,6 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     else if (cursor && input.over && !kick) { const c = me.far ? [1, .25, .2, .55] : RING[me.id] || PALE, { r, u, f } = camera; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, p = [cursor.x, cursor.y, cursor.z].map((v, k) => v + (r[k] * Math.cos(a) + u[k] * Math.sin(a)) * .28 - f[k] * .15); put(...p, .036, c); } }
     return out;
   };
-  me.holding = () => hold ? hold.o : null; me.kicking = () => !!kick;
+  me.using = () => input.down && cursor && (me.id === 'fire' || me.id === 'cold') && !me.far ? { id: me.id, ...cursor } : null; /* чем сейчас греют или студят: это слышно */ me.holding = () => hold ? hold.o : null; me.kicking = () => !!kick;
   return me;
 }

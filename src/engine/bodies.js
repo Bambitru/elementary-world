@@ -74,11 +74,11 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     const t = o.rb.translation(); for (const c of [...me.list]) { if (!c || !c.together || me.list[c.slot] !== c) continue; const q = c.rb.translation(); if (Math.hypot(q.x - t.x, q.y - t.y, q.z - t.z) > 1.5) continue; if (how === 'fall') { free(c); continue; } const n = c.dim; chip(c, (x, y, z) => hash3(x * n | 0, y * n | 0, z * n | 0) < .8, { push: [0, .5, 0], dust: Math.max(.86, c.K.dust || 0) }); }
   }
   function strike(p, R, dust) { // молот бьёт по площади: крошит всё хрупкое рядом с местом удара
-    let got = 0; for (const o of [...me.list]) {
-      if (!o || me.list[o.slot] !== o || o.fixed || o.isBall) continue; const l = local(o, p); if (Math.max(...l.map(Math.abs)) > .5 + R) continue;
+    let got = 0, what; for (const o of [...me.list]) {
+      if (!o || me.list[o.slot] !== o || o.fixed || o.isBall) continue; const l = local(o, p); if (Math.max(...l.map(Math.abs)) > .5 + R) continue; what ||= o.kind;
       if (o.K.blast) { if (!o.fuse) o.fuse = .12; got++; continue; } if (o.K.breaks > 1e8) { got += knock(o, l, p); continue; } const q = o.rb.translation(), n = norm3([q.x - p.x, 0, q.z - p.z]); got += chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < R + Math.random() * .14, { push: [n[0] * 2.4, 1.6, n[2] * 2.4], dust: Math.max(dust, o.K.dust || 0) });
     }
-    if (got) bus.emit('crack', { ...p, power: got, kind: 'hammer' }); return got;
+    if (got) bus.emit('crack', { ...p, power: got, kind: 'hammer', what }); return got;
   }
   function knock(o, l, p) { // небьющееся от молота отлетает: в сторону от той грани, по которой попали
     const n = o.dim, lo = [9, 9, 9], hi = [-9, -9, -9]; each(n, (x, y, z, k) => { if (o.vox[k]) [x, y, z].forEach((v, a) => { lo[a] = Math.min(lo[a], v - .5 / n); hi[a] = Math.max(hi[a], v + .5 / n); }); });

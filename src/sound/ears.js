@@ -36,7 +36,7 @@ export function createEars({ bus, speaker, at, side = 0 }) { // speaker: { play(
   };
   const off = Object.entries(HEAR).map(([type, fn]) => bus.on(type, fn));
 
-  const me = { side };
+  const me = { side, get loud() { return Object.fromEntries([...loud].filter(([, g]) => g)); } };
   // Каждый кадр: { seconds, eye, right, quiet, slow, thin, ball { x, y, z, v, on: блок под шаром }, matter { water: { n блоков, x, y, z } … }, tool { id, x, y, z }, gate { v, x, y, z }, hum { n, x, y, z }, wind, rewind }
   me.hear = s => {
     now = s; if (s.quiet) return hush(); clock += s.seconds; speaker.air(s.thin ? .3 : 1); const b = s.ball, m = s.matter || {}, tool = s.tool || {};

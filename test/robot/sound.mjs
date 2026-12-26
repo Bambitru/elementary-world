@@ -1,0 +1,25 @@
+// Звук: что слышит игрок, когда льётся вода, гудит лава и падают ящики. Сам звук проверяют формулы в test/unit/sound.test.js
+import { open, suite, must } from './robot.mjs';
+const FINE = process.argv.includes('--fine'), ROOM = `{ bodies: [], fills: [], ball: [2.8, 4.76, 3.6], ground(g) { g.base(T.GRASS, T.DIRT); g.set(5, 10, 3, 3, 5, 9, T.STONE); g.walls(4, 10, T.STONE); } }`;
+const still = fn => async () => { const g = await open({ s: FINE ? 4 : 3, w: 360, h: 260, q: '&rich=0' }); try { const r = await fn(g, g.ev, g.page); must(!g.errors.length, 'ошибки: ' + g.errors.join(' | ')); must(!await g.ev(() => KIT.error()), 'видеокарта: ' + await g.ev(() => KIT.error())); return r; } finally { await g.close(); } };
+const start = ev => ev(room => { KIT.play(`(T => (${room}))(KIT.T)`); KIT.shots = []; const s = KIT.ears; globalThis.TICK = async n => { for (let i = 0; i < n; i++) { await KIT.run(1); KIT.listen(1 / 60); } return { loud: { ...s.loud }, sounds: JSON.parse(JSON.stringify(KIT.matter.sounds)), turned: [...KIT.matter.turned] }; }; }, ROOM);
+await suite([
+  ['текущая вода слышна там, где она течёт, а стоячая молчит', still(async (g, ev) => {
+    await start(ev); const flow = await ev(async () => { for (let i = 0; i < 30; i++) { for (let k = 0; k < 30; k++) KIT.matter.add((8 + Math.random()) * KIT.cfg.S, 8 * KIT.cfg.S, (7 + Math.random()) * KIT.cfg.S, 0, 0, -3 * KIT.cfg.S, 0, 20); await TICK(1); } return TICK(6); });
+    must(flow.sounds.water.n > .3, 'воды не слышно: ' + JSON.stringify(flow.sounds.water)); must(Math.abs(flow.sounds.water.x - 8.5) < 1.6 && Math.abs(flow.sounds.water.z - 7.5) < 1.6, 'вода слышна не там: ' + JSON.stringify(flow.sounds.water)); must(flow.loud.water > .05, 'петля воды молчит'); const calm = await ev(() => TICK(260)); must((calm.loud.water || 0) < .05, 'стоячая вода шумит: ' + JSON.stringify([calm.loud, calm.sounds.water])); return `течёт ${flow.sounds.water.n.toFixed(2)} блока, громкость ${flow.loud.water.toFixed(2)}, потом ${(calm.loud.water || 0).toFixed(3)}`;
+  })],
+  ['лава гудит, вода на ней шипит, превращения сосчитаны', still(async (g, ev) => {
+    await start(ev); const a = await ev(async () => { KIT.matter.fill([5, 4, 5, 9, 5.4, 9], 1, 1240); return TICK(40); }); must(a.loud.lava > .15, 'лавы не слышно: ' + JSON.stringify(a)); must(!a.turned.some(Boolean), 'превращений ещё не было: ' + a.turned);
+    const b = await ev(async () => { for (let i = 0; i < 50; i++) { for (let k = 0; k < 40; k++) KIT.matter.add((6 + Math.random() * 2) * KIT.cfg.S, 7.5 * KIT.cfg.S, (6 + Math.random() * 2) * KIT.cfg.S, 0, 0, -3 * KIT.cfg.S, 0, 20); await TICK(1); } return TICK(90); }); must(b.turned[0] > 20 && b.turned[2] > 20, 'вода в пар и лава в камень: ' + b.turned); must(b.loud.steam > .02, 'пара не слышно: ' + JSON.stringify(b.loud)); return `пар ${b.turned[0]}, камень ${b.turned[2]}, громкость пара ${b.loud.steam.toFixed(2)}`;
+  })],
+  ['ящики падают: стук слышен, а покой молчит', still(async (g, ev) => {
+    await start(ev); const n = await ev(async () => { const heard = []; KIT.bus.on('hit', e => heard.push([e.a, e.b, +e.power.toFixed(1)])); for (const x of [5.5, 7.5, 9.5]) KIT.bodies.make('crate', x, 8, 6.5); await TICK(80); const fell = heard.length; await TICK(120); return { fell, more: heard.length - fell, first: heard[0] }; }); must(n.fell >= 3, 'ударов не слышно'); must(n.more < 4, 'лежачие ящики стучат: ' + n.more); return `${n.fell} ударов, первый ${n.first}`;
+  })],
+  ['живая игра: звук включается от щелчка, кнопка и клавиша V переключают, выбор помнится', async () => {
+    const g = await open({ live: true, profile: true, w: 480, h: 340, q: '&test=live&smooth=0&rich=0' }), { ev, page } = g; try {
+      const ready = () => page.waitForFunction('document.getElementById("load").hidden && globalThis.KIT', null, { timeout: 60000 }), text = () => ev(() => document.getElementById('sound').textContent); await ready(); must(!await ev(() => KIT.speaker.on), 'звук до касания'); await page.click('#more'); await page.waitForFunction('KIT.speaker.on', null, { timeout: 8000 }); must(await text() === 'Звук: громко', await text());
+      await page.waitForFunction('KIT.matter.frame > 6', null, { timeout: 30000 }); await ev(() => { for (const x of [5.5, 7.5, 9.5]) KIT.bodies.make('crate', x, 9, 6.5); KIT.matter.fill([5, 6, 5, 8, 9, 8], 0, 20); }); await page.waitForFunction('KIT.speaker.count.shots > 0 && KIT.speaker.count.loops > 0', null, { timeout: 40000 }); const n = await ev(() => ({ ...KIT.speaker.count }));
+      await page.click('#sound'); must(await text() === 'Звук: тихо', await text()); await page.keyboard.press('v'); must(await text() === 'Звук: выключен', await text()); await page.waitForFunction('!KIT.speaker.on', null, { timeout: 5000 }); await page.reload(); await ready(); must(await text() === 'Звук: выключен', 'после перезапуска: ' + await text()); await page.click('#more'); await page.waitForTimeout(300); must(!await ev(() => KIT.speaker.on), 'выключенный звук включился'); must(!g.errors.length, g.errors.join(' | ')); return `ударов ${n.shots}, петель ${n.loops}`;
+    } finally { await g.close(); }
+  }]
+]);

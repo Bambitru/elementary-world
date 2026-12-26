@@ -8,6 +8,7 @@ import { createPlayer } from './player.js';
 import { keysOf } from './play/keys.js';
 import { mergeSaves } from './score.js';
 import { openMemory } from './memory.js';
+import { MODES, createSpeaker } from './sound/speaker.js';
 
 const query = new URLSearchParams(location.search), TEST = query.has('test'), LIVE = !TEST || query.get('test') === 'live', FLIGHT = !TEST || query.has('flight'), HARDWARE = 'elementary-world-gpu', SAVES = ['elementary-world', 'elementary-world-2'];
 const TABLET = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches; // главный указатель это палец
@@ -31,13 +32,18 @@ async function start() {
   }
   gpu.dev.lost.then(i => { if (i.reason !== 'destroyed') rescue(i.message || 'видеокарта сбросилась', true); });
 
+  // ---------- звук ----------
+  const speaker = createSpeaker({ mode: hardware().sound }), sound = () => { const list = Object.keys(MODES); speaker.volume(list[(list.indexOf(speaker.mode) + 1) % list.length]); remember({ sound: speaker.mode }); for (const p of players) p.sound(); };
+  const touched = () => { const a = navigator.userActivation; if (!a || a.isActive) speaker.wake(); }; for (const t of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) addEventListener(t, touched, { capture: true, passive: true }); // браузер разрешает звук только после касания
+  document.addEventListener('visibilitychange', () => speaker.hide(document.hidden));
+
   // ---------- кто сидит за столом ----------
-  const room = { query, TEST, LIVE, FLIGHT, tablet: TABLET, saves: SAVES, store, hardware, remember, lighten }; let busy = false;
+  const room = { query, TEST, LIVE, FLIGHT, tablet: TABLET, saves: SAVES, store, hardware, remember, lighten, speaker, sound }; let busy = false;
   async function sit(n) { const seat = n ? table.open() : document, own = n ? createScreen(seat) : screen, lent = gpu.lend(), p = await createPlayer({ n, seat, screen: own, gpu: lent, rapier: RAPIER, room }); p.gpu = lent; players[n] = p; own.on('two', () => two(players.length < 2)); own.on('turn', () => { table.flip(); remember({ facing: table.flipped }); p.flip(table.flipped); own.pressed('turn', table.flipped); }); if (document.fullscreenEnabled) { own.el('full').hidden = false; own.on('full', wide); } return p; }
   const wide = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { }); }; document.addEventListener('fullscreenchange', () => { for (const p of players) p.screen.pressed('full', !!document.fullscreenElement); });
   async function two(on) { // второй игрок садится или уходит. Первый в это время играет дальше
-    if (busy || dead || on === players.length > 1) return; busy = true; const say = () => { for (const p of players) { p.screen.seat(players.length > 1 ? p.n : undefined); p.screen.pressed('two', players.length > 1); p.screen.el('turn').hidden = players.length < 2 || !p.n; } };
-    try { if (on) { if (hardware().facing) table.flip(true); const p = await sit(1); p.flip(table.flipped); p.screen.pressed('turn', table.flipped); } else { const p = players.pop(); p.letGo(); p.gpu.free(); table.close(); } remember({ two: on || undefined }); }
+    if (busy || dead || on === players.length > 1) return; busy = true; const say = () => { for (const p of players) { p.side(players.length > 1 ? p.n ? 1 : -1 : 0); p.screen.seat(players.length > 1 ? p.n : undefined); p.screen.pressed('two', players.length > 1); p.screen.el('turn').hidden = players.length < 2 || !p.n; } };
+    try { if (on) { if (hardware().facing) table.flip(true); const p = await sit(1); p.flip(table.flipped); p.screen.pressed('turn', table.flipped); } else { const p = players.pop(); p.letGo(); p.leave(); p.gpu.free(); table.close(); } remember({ two: on || undefined }); }
     catch (e) { console.error(e); if (players.length > 1) players.pop(); table.close(); players[0].screen.hint('Видеокарта не потянула вторую игру', 7000); gpu.error = ''; } finally { busy = false; say(); }
   }
 

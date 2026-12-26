@@ -82,6 +82,7 @@ export const REACT = c => common(c) + liveFn + propsWGSL() + changesWGSL() + `
 @group(0) @binding(5) var<storage,read> tg:array<f32>;
 @group(0) @binding(6) var<storage,read> pick:array<vec4f>;
 @group(0) @binding(7) var<storage,read_write> cnt:array<atomic<u32>>;
+@group(0) @binding(8) var<storage,read_write> react:array<atomic<i32>>;
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u){
   let i=gid.x; if(i>=atomicLoad(&cnt[0])){return;}
   let P=pos[i]; if(u32(P.w+0.5)>=DEAD||!live(P.xyz)){return;} var m=matOf(P.w); let extra=u32(P.w+0.5)-m;
@@ -98,6 +99,6 @@ export const REACT = c => common(c) + liveFn + propsWGSL() + changesWGSL() + `
   // удар молота рвёт сцепление
   if(U.tool==2u && pick[0].w>0.5){ if(length(x-pick[0].xyz)<U.radius){ bond=0.0; } }
   if(m==DEAD){ pos[i]=vec4f(0.0,-50.0,0.0,f32(DEAD)); vel[i]=vec4f(0.0); let k=atomicAdd(&cnt[1],1u); if(k<MAXP){ atomicStore(&cnt[16u+k],i); } return; }
-  if(m!=was){ str[i*2u]=vec4f(0.0); str[i*2u+1u]=vec4f(0.0); pos[i].w=f32(m+extra); }
+  if(m!=was){ atomicAdd(&react[156u+(q.how>>2u)*16u+(q.how&3u)],i32(numOf(P.w))); /* превращения считаем у предметов 9..11 */ str[i*2u]=vec4f(0.0); str[i*2u+1u]=vec4f(0.0); pos[i].w=f32(m+extra); }
   vel[i].w=T; aff[i*3u].w=phi; aff[i*3u+1u].w=bond; aff[i*3u+2u].w=e;
 }`;

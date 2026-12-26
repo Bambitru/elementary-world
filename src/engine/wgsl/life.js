@@ -57,6 +57,12 @@ export const SHOW = c => common(c) + liveFn + propsWGSL() + `
   if(u32(P.w+0.5)<DEAD){ for(var z=0u;z<3u;z++){ let a=U.zone[z*2u]; if(a.w<0.5||any(P.xyz<a.xyz)||any(P.xyz>U.zone[z*2u+1u].xyz)){continue;}
     let r=z*16u+28u; if(m==STEAM){ atomicAdd(&react[r],i32(numOf(P.w))); } else if(gasOf(m)<0.5){ atomicAdd(&react[r+1u],i32(rhoOf(m)*numOf(P.w)*100.0)); if(shearOf(m)<=0.0){ atomicAdd(&react[r+2u],i32(numOf(P.w))); } } if(vel[i].w>230.0){ atomicAdd(&react[r+3u],i32(numOf(P.w))); }
   } }
+  // что слышно: каждый четвёртый кубик по очереди. Текущая вода, лава, пар, горящее, сыпучее на ходу: сколько и где. Места 4..8
+  if(u32(P.w+0.5)<DEAD&&((i+U.frame)&3u)==0u){
+    let sp=length(vel[i].xyz)/S; let T=vel[i].w; var k=4u; var w=clamp((sp-0.9)*0.3,0.0,1.2);
+    if(m==STEAM){ k=2u; w=1.0; } else if((fuelOf(m)>0.0&&T>fuelOf(m))||(m==SMOKE&&T>480.0)){ k=3u; w=1.0; } else if(m==SMOKE){ w=0.0; } else if(burnsOf(m)>0.5){ k=1u; w=0.35+min(sp*0.4,1.2); } else if(shearOf(m)<=0.0){ k=0u; w=clamp((sp-0.7)*0.35,0.0,1.5); }
+    let q=i32(w*numOf(P.w)*4.0+0.5); if(q>0){ let r=76u+k*16u; atomicAdd(&react[r],q); atomicAdd(&react[r+1u],i32(P.x*f32(q))); atomicAdd(&react[r+2u],i32(P.y*f32(q))); atomicAdd(&react[r+3u],i32(P.z*f32(q))); }
+  }
   let was=dsp[i*2u+1u]; if(u32(P.w+0.5)>=DEAD){ dsp[i*2u]=vec4f(P.xyz,0.0); dsp[i*2u+1u]=P; return; }
   let e=P.xyz-was.xyz; let L=length(e); var now=was.xyz; let fresh=L>4.0||was.w>8000.0||was.w<-0.5;
   if(fresh){ now=P.xyz; } else { now+=e*smoothstep(0.10,0.42,L); }

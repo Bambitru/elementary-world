@@ -42,9 +42,11 @@ const PROPS = {
 export const idsWGSL = (list = MATERIALS) => list.map((m, i) => `const ${ID(m.key)}=${i}u;`).join(' ') + ` const DEAD=${GONE}u;`;
 export const propsWGSL = (list = MATERIALS) => Object.entries(PROPS).map(([name, get]) => `fn ${name}(m:u32)->f32{ var a=array<f32,${list.length}>(${list.map(m => f(get(m))).join(',')}); return a[m]; }`).join('\n') + '\n';
 
-// Превращения. Скрытая теплота копится в e: вода не вскипает и не мёрзнет мгновенно
+// Все превращения по порядку: под этим номером их считает видеокарта, по нему же узнаёт книга открытий
+export const CHANGES = MATERIALS.flatMap(m => [...(m.fuel ? [m.fuel] : []), ...(m.turns || [])].map(t => ({ id: m.key + '-' + t.to, from: m.key, to: t.to, rule: t })));
+// Превращения. Скрытая теплота копится в e: вода не вскипает и не мёрзнет мгновенно. how: номер случившегося превращения
 export function changesWGSL(list = MATERIALS) {
-  const become = t => `m=${ID(t.to)}; e=0.0;` + (t.T !== undefined ? ` T=${f(t.T)};` : '') + (t.bond !== undefined ? ` bond=${f(t.bond)};` : '') + (t.phi !== undefined ? ` phi=${f(t.phi)};` : '');
+  const become = t => `m=${ID(t.to)}; e=0.0; how=${Math.max(0, CHANGES.findIndex(c => c.rule === t))}u;` + (t.T !== undefined ? ` T=${f(t.T)};` : '') + (t.bond !== undefined ? ` bond=${f(t.bond)};` : '') + (t.phi !== undefined ? ` phi=${f(t.phi)};` : '');
   const body = m => {
     const s = []; if (m.cool) s.push(`T=max(T-${f(m.cool)},min(T,20.0));` + (m.life ? '' : ' if(x.y>f32(NY)-5.0){ T-=1.2; }')); if (m.life) s.push(`e+=1.0; if(e>${f(m.life)}){ m=DEAD; }`);
     if (m.fuel) s.push(`if(T>${f(m.fuel.over)}){ T=max(T,min(T+${f(m.fuel.heat)},${f(m.fuel.top || 1700)})); e+=1.0; if(e>${f(m.fuel.steps)}){ ${become(m.fuel)} } } else { e=0.0; }`);
@@ -53,14 +55,14 @@ export function changesWGSL(list = MATERIALS) {
     for (const t of fast) s.push(`if(T${t.over !== undefined ? '>' + f(t.over) : '<' + f(t.under)}${t.spread ? `+${f(t.spread)}*hash(i)` : ''}){ ${become(t)} }`);
     return s.join(' ');
   };
-  return `struct Turn { m:u32, T:f32, e:f32, bond:f32, phi:f32 }
+  return `struct Turn { m:u32, T:f32, e:f32, bond:f32, phi:f32, how:u32 }
 fn turn(m0:u32,T0:f32,e0:f32,bond0:f32,phi0:f32,x:vec3f,i:u32)->Turn{
-  var m=m0; var T=T0; var e=e0; var bond=bond0; var phi=phi0;
+  var m=m0; var T=T0; var e=e0; var bond=bond0; var phi=phi0; var how=0u;
   switch m0 {
 ${list.map((m, i) => `    case ${i}u: { ${body(m)} }`).join('\n')}
     default: {}
   }
-  return Turn(m,T,e,bond,phi);
+  return Turn(m,T,e,bond,phi,how);
 }
 `;
 }

@@ -16,6 +16,9 @@ const PAR = 256, SLOT_MOVE = 11, SLOT_FIELDS = 12, SLOT_TAPE = 13, SLOT_GROUP = 
 export function spotsOf(boxes, org, S) { // места для счёта веществ: в клетках окна, по восемь чисел на место
   const out = new Float32Array(24); boxes.forEach((b, i) => out.set([b[0] - org[0], b[1] - org[1], b[2] - org[2], 1 / S, b[3] - org[0], b[4] - org[1], b[5] - org[2], 0].map(v => v * S), i * 8)); return out;
 }
+const HEARD = ['water', 'lava', 'steam', 'fire', 'sand']; // что слышно: у предметов 4..8 последние четыре числа, сколько и где
+export const soundsOf = (i, steps, S, org) => Object.fromEntries(HEARD.map((key, k) => { const a = (4 + k) * 16 + 12, n = i[a]; return [key, { n: n / steps / 8 / S ** 3, x: (n ? i[a + 1] / n / S : 0) + org[0], y: (n ? i[a + 2] / n / S : 0) + org[1], z: (n ? i[a + 3] / n / S : 0) + org[2] }]; })); // в блоках вещества и в блоках мира
+export const turnsOf = i => Array.from({ length: 12 }, (_, k) => i[(9 + (k >> 2)) * 16 + 12 + (k & 3)]); // сколько мелких кубиков и какие превращения прошли
 export function createMatter(gpu, cfg) {
   const { dev } = gpu, { S, SUB, NX, NY, NZ, NN, NQ, KK, MAXP, MAXB, VSLOT } = cfg, U = GPUBufferUsage, ST = U.STORAGE | U.COPY_DST, OUT = U.COPY_SRC, B = gpu.buffer;
   const buf = {
@@ -44,7 +47,7 @@ export function createMatter(gpu, cfg) {
     group: pass(LIFE.GROUP, 'склейка', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.gv], [5, buf.cnt], [6, buf.blk], [7, buf.order]], true),
     hclear: pass(BINS.CLEAR, 'тепло: очистка', [[0, buf.hg]]), hp2g: pass(HEAT.HP2G, 'тепло: на сетку', [[0, buf.pos], [1, buf.vel], [2, buf.hg], [3, buf.blk], [4, buf.order]]),
     hgrid: pass(HEAT.HGRID, 'тепло: температура', [[1, buf.hg], [2, buf.tg]]), hdiff: pass(HEAT.HDIFF, 'тепло: обмен', [[1, buf.hg], [2, buf.tg], [3, buf.stat], [4, buf.body], [5, buf.react], [6, buf.pick]], true),
-    turn: pass(HEAT.REACT, 'превращения', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.tg], [6, buf.pick], [7, buf.cnt]], true),
+    turn: pass(HEAT.REACT, 'превращения', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.tg], [6, buf.pick], [7, buf.cnt], [8, buf.react]], true),
     clear: pass(BINS.CLEAR, 'сетка: очистка', [[0, buf.grid]]), p2g: pass(FLOW.P2G, 'на сетку', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.grid], [6, buf.blk], [7, buf.order]], true),
     grid: pass(FLOW.GRID, 'узлы', [[1, buf.grid], [2, buf.stat], [3, buf.body], [4, buf.react], [5, buf.pick], [6, buf.gv], [7, buf.ring]], true), catchup: pass(FLOW.CATCHUP, 'предметы: догнать', [[1, buf.body], [2, buf.ring]], true),
     g2p: pass(FLOW.G2P, 'с сетки', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.gv], [6, buf.stat], [7, buf.body], [8, buf.cnt]], true),
@@ -80,7 +83,7 @@ export function createMatter(gpu, cfg) {
 
   // ---------- состояние ----------
   const me = {
-    buf, lightView, add, fill, budget: LIMIT, react: null, pick: null, touch: { burn: 0, grain: 0, wet: 0 }, zones: [], boom: null, time: { sim: 0, draw: 0, known: gpu.timing }, frame: 0, applied: 0, clock: 0, // applied: силы до этого шага процессор уже учёл
+    buf, lightView, add, fill, budget: LIMIT, react: null, pick: null, touch: { burn: 0, grain: 0, wet: 0 }, zones: [], sounds: {}, turned: new Array(12).fill(0), boom: null, time: { sim: 0, draw: 0, known: gpu.timing }, frame: 0, applied: 0, clock: 0, // applied: силы до этого шага процессор уже учёл
     pull: G, alive: () => Math.max(0, seen.n - seen.free), pending: () => reqN + backlog.length,
     origin: org, setGround(l, at = [0, 0, 0]) { land = l; open = l.big; org.splice(0, 3, ...at); nodes(); }, redraw: nodes,
     moveTo(at, forget = 0, west = false) { // окно едет за игроком; forget: дальше скольких блоков забытые кубики исчезают; west: и всё, что западнее окна: лабиринт идёт на восток, а позади всё падает
@@ -93,7 +96,7 @@ export function createMatter(gpu, cfg) {
   const seen = { n: 0, free: 0 }; let epoch = 0, steps = 0, fresh = 3, empty = 0; // empty: сколько шагов подряд в мире нет ни кубика
   me.clear = () => { empty = 0; write(buf.cnt, new Uint32Array(16)); write(buf.args, new Uint32Array(16)); reqN = 0; backlog.length = 0; seen.n = seen.free = 0; }; // комната с начала: веществ нет
   me.reset = () => {
-    epoch++; steps = 0; empty = 0; me.applied = me.frame; me.react = null; me.pick = null; me.zones = []; me.boom = null; me.touch = { burn: 0, grain: 0, wet: 0 }; seen.n = seen.free = 0; reqN = 0; backlog.length = 0; crowd.over = 0; crowd.level = -1; fresh = 3;
+    epoch++; steps = 0; empty = 0; me.applied = me.frame; me.react = null; me.pick = null; me.zones = []; me.sounds = {}; me.boom = null; me.touch = { burn: 0, grain: 0, wet: 0 }; seen.n = seen.free = 0; reqN = 0; backlog.length = 0; crowd.over = 0; crowd.level = -1; fresh = 3;
     write(buf.cnt, new Uint32Array(16)); write(buf.args, new Uint32Array(16)); write(buf.react, new Uint32Array(MAXB * 16)); write(buf.ring, new Uint32Array(MAXB * 128)); write(buf.glow, new Float32Array(NN)); write(buf.hg, new Float32Array(NN * 2));
     write(buf.tg, new Float32Array(NN * 2).fill(20)); write(buf.grid, new Int32Array(NN * 5)); write(buf.lum, new Float32Array(NN * 4)); write(buf.vox, new Uint32Array(MAXB * VSLOT * 2));
   };
@@ -111,7 +114,7 @@ export function createMatter(gpu, cfg) {
   const layout = run => { run(P.qclr, 0, Math.ceil(NQ / 64)); run(P.qcount, 0, 'cubes'); run(P.qsum, 0, 1); run(P.qput, 0, 'cubes'); };
   me.step = ({ dt, bodies, nb, act }) => { // act: { tool, power, radius, dir } у точки под курсором
     if (reqN < REQ - 5000 && backlog.length) for (const a of backlog.splice(0, REQ - 5000 - reqN)) put(...a);
-    write(buf.body, bodies); const e = me.boom; empty = seen.n > seen.free || reqN || e ? 0 : empty + 1; if (empty > 30) { me.frame++; me.applied = me.frame; me.clock += dt; me.time.sim *= .9; return; } // считать нечего: видеокарта отдыхает
+    write(buf.body, bodies); const e = me.boom; empty = seen.n > seen.free || reqN || e ? 0 : empty + 1; if (empty > 30) { me.sounds = {}; me.frame++; me.applied = me.frame; me.clock += dt; me.time.sim *= .9; return; } // считать нечего: видеокарта отдыхает
     const spots = spotsOf(watched, org, S); for (let i = 0; i <= SUB; i++) { const k = i * PAR / 4; parF.set([dt / SUB, i * dt / SUB, me.pull * S, KK, me.clock], k); parU.set([nb, reqN, me.frame, act.tool], k + 5); parF.set([act.power, act.radius], k + 9); parU[k + 11] = i === 0 ? 1 : 0; parU[k + 24] = Math.min(14, me.frame - me.applied); parU[k + 25] = e ? Math.round(e.R * 1.6 * S) : 0; parF.set([...act.dir, 0], k + 12); parF.set(e ? [(e.x - org[0]) * S, (e.y - org[1]) * S, (e.z - org[2]) * S, e.power * 1.5 * S] : ZERO, k + 28); parF.set(spots, k + 32); parF.set([org[0] * S, org[1] * S, org[2] * S, open ? 1 : 0], k + 56); } me.boom = null;
     dev.queue.writeBuffer(buf.par, 0, parF, 0, PAR / 4 * (SUB + 1)); const glue = group(dt);
     if (reqN) dev.queue.writeBuffer(buf.req, 0, reqF, 0, reqN * 8);
@@ -142,7 +145,7 @@ export function createMatter(gpu, cfg) {
   };
   me.restore = (a, b, orgA = org, orgB = orgA) => { // мир становится снимком a, кубики на экране между a и b; сетку пересчитываем для света и курсора. org: где стояло окно
     if (orgA.some((v, i) => v !== org[i])) { org.splice(0, 3, ...orgA); nodes(); fresh = 2; } write(buf.par, new Float32Array([...orgB.map((v, i) => (v - orgA[i]) * S), 0]), SLOT_TAPE * PAR + 112); write(buf.par, new Float32Array(RANGE()), SLOT_TAPE * PAR);
-    epoch++; steps = 0; empty = 0; me.applied = me.frame; me.react = null; me.touch = { burn: 0, grain: 0, wet: 0 }; reqN = 0; backlog.length = 0;
+    epoch++; steps = 0; empty = 0; me.applied = me.frame; me.react = null; me.sounds = {}; me.touch = { burn: 0, grain: 0, wet: 0 }; reqN = 0; backlog.length = 0;
     write(buf.par, new Uint32Array([a, b]), SLOT_TAPE * PAR + 20); quiet();
     write(buf.cnt, new Uint32Array(4)); write(buf.react, new Uint32Array(MAXB * 16)); write(buf.ring, new Uint32Array(MAXB * 128)); const en = dev.createCommandEncoder(); en.copyBufferToBuffer(buf.many, a * 16, buf.cnt, 0, 4);
     const p = en.beginComputePass(), run = runner(p); run(P.restore, SLOT_TAPE, Math.ceil(cfg.snap.cap / 64)); run(P.commit, SLOT_FIELDS, 1); layout(run); fields(run); p.end(); dev.queue.submit([en.finish()]);
@@ -168,7 +171,7 @@ export function createMatter(gpu, cfg) {
     seen.n = n[0]; seen.free = Math.min(n[1], MAXP);
     if (qs) { const t = new BigUint64Array(a, RB + 32, 4), d = (x, y) => { const v = Number(t[y] - t[x]) / 1e6; return v > 0 && v < 5000 ? v : 0; }; if (r.steps) me.time.sim += (d(0, 1) - me.time.sim) * .1; me.time.draw += (d(2, 3) - me.time.draw) * .1; }
   };
-me.takeReact = () => { const r = me.react; if (!r || !r.steps) return null; me.react = null; me.touch = { burn: r.i[12] / r.steps, grain: r.i[13] / r.steps, wet: r.i[14] / r.steps }; me.zones = [0, 1, 2].map(k => { const a = k * 16 + 28, n = r.steps * 8 * S ** 3; return { steam: r.i[a] / n, weight: r.i[a + 1] / 100 / n, liquid: r.i[a + 2] / n, hot: r.i[a + 3] / n }; }); return r; }; // в отмеченных местах: пар, вес в блоках воды, жидкость, раскалённое; // last: после какого шага посчитано
+me.takeReact = () => { const r = me.react; if (!r || !r.steps) return null; me.react = null; me.touch = { burn: r.i[12] / r.steps, grain: r.i[13] / r.steps, wet: r.i[14] / r.steps }; me.sounds = soundsOf(r.i, r.steps, S, org); turnsOf(r.i).forEach((v, k) => { me.turned[k] += v; }); me.zones = [0, 1, 2].map(k => { const a = k * 16 + 28, n = r.steps * 8 * S ** 3; return { steam: r.i[a] / n, weight: r.i[a + 1] / 100 / n, liquid: r.i[a + 2] / n, hot: r.i[a + 3] / n }; }); return r; }; // в отмеченных местах: пар, вес в блоках воды, жидкость, раскалённое; // last: после какого шага посчитано
 
   me.write = write; me.seen = seen;
   return me;

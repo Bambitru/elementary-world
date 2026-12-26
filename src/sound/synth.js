@@ -16,7 +16,8 @@ const hiss = (n, rnd) => { const a = new Float32Array(n); for (let i = 0; i < n;
 const mix = (a, b, k = 1) => { for (let i = 0; i < a.length && i < b.length; i++) a[i] += b[i] * k; return a; };
 const shape = (a, fn) => { const n = a.length; for (let i = 0; i < n; i++) a[i] *= fn(i / n, i); return a; };
 function tone(a, rate, at, { f, to = f, glide = .05, amp, fade, rise = .0008, loop }) { // затухающий тон: частота съезжает от f к to за glide секунд. В петле хвост переходит в начало
-  const n = a.length, s = Math.round(at * rate), len = Math.min(loop ? n : n - s, Math.ceil((fade * 7 + rise) * rate)); let p = 0; for (let i = 0; i < len; i++) { const t = i / rate; p += TAU * (to + (f - to) * exp(-t / glide)) / rate; a[(s + i) % n] += amp * Math.min(1, t / rise) * exp(-t / fade) * sin(p); }
+  const n = a.length, s = Math.round(at * rate), len = Math.min(loop ? n : n - s, Math.ceil((fade * 6 + rise) * rate)), drop = exp(-1 / fade / rate), up = Math.ceil(rise * rate), slides = f !== to; let e = amp, x = 0, c = 1, cw = 1, sw = 0, j = s % n;
+  for (let i = 0; i < len; i++) { if (i === 0 || slides && i % 16 === 0) { const w = TAU * (to + (f - to) * exp(-i / rate / glide)) / rate; cw = Math.cos(w); sw = sin(w); const l = 1 / Math.sqrt(x * x + c * c); x *= l; c *= l; } a[j] += i < up ? e * i / up * x : e * x; e *= drop; const q = x * cw + c * sw; c = c * cw - x * sw; x = q; if (++j === n) j = 0; } // синус и затухание считаем умножением: так вдесятеро быстрее
 }
 function bubble(a, rate, at, r, amp, loop, up = .12) { const f = 3 / r, d = .13 / r + .0072 * r ** -1.5; tone(a, rate, at, { f, to: f * (1 + up * 3), glide: 3 / d, amp, fade: 1 / d, rise: .0012, loop }); } // пузырёк радиуса r метров: частота и затухание как у настоящего
 const waves = (rnd, list) => { const w = list.map(([k, a]) => [k, a, rnd() * TAU]); return p => w.reduce((s, [k, a, q]) => s + a * sin(TAU * k * p + q), 0); }; // медленные качания с целым числом волн на петлю
