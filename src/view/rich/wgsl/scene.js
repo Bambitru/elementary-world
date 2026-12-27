@@ -97,14 +97,14 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:ve
   var o:VO; let b=ii/${c.VSLOT}u; let d=vox[ii]; let bd=B[b]; if((d.x&0x80000000u)==0u||bd.p.w<=0.0){ o.p=vec4f(0.0,0.0,2.0,1.0); return o; }
   let l=(vec3f(f32(d.x&255u),f32((d.x>>8u)&255u),f32((d.x>>16u)&255u))+0.5)*0.5-bd.e.xyz; let iq=qinv(bd.q); let to=qrot(iq,toEye(bd.p.xyz+qrot(bd.q,l))); var n:vec3f; var q:vec3f; var uv:vec2f; corner(vi,to,&n,&q,&uv);
   o.l=l+q*0.2505; o.w=bd.p.xyz+qrot(bd.q,o.l); o.p=proj(o.w); o.uv=uv; let kind=round(max(-bd.e.w,0.0)); // 0 шар, 1 камень, 2 ящик, 3 лёд, 4 железо
-  o.n=qrot(bd.q,select(n,normalize(mix(n,normalize(l),0.55)),kind<0.5)); o.c=vec4f(lin3(vec3f(f32(d.y&255u),f32((d.y>>8u)&255u),f32((d.y>>16u)&255u))/255.0),f32((d.y>>24u)&255u)*6.0); o.k=vec4f(kind,hash(ii),0.0,0.0); return o;
+  o.n=qrot(bd.q,select(n,normalize(mix(n,normalize(l),0.55)),kind<0.5)); o.c=vec4f(lin3(vec3f(f32(d.y&255u),f32((d.y>>8u)&255u),f32((d.y>>16u)&255u))/255.0),f32((d.y>>24u)&255u)*6.0); o.k=vec4f(kind,hash(ii),${shade ? '0.0' : 'f32(lookB(bd.e.w))'},0.0); return o;
 }` + (shade ? '' : `
 @fragment fn fs(i:VO)->@location(0) vec4f{
   let kind=i.k.x; let L=volAt(i.w+i.n*0.9); let A=volAt(i.w+i.n*1.8); let e=max(abs(i.uv.x),abs(i.uv.y)); let sh=shadowAt(i.w,i.n); let occ=(1.0-0.30*A.a)*(1.0-0.14*smoothstep(0.72,1.0,e));
-  let kd=u32(kind+0.5); let metal=metalB(kd); var gloss=glossB(kd); var alb=i.c.rgb*(1.0-0.45*metal); if(kind<0.5){alb=mix(vec3f(dot(alb,vec3f(0.33))),alb,1.12)*0.80;} else if(kind>2.5){ } else if(kind>1.5){ let g=noise4(vec2f(i.l.x+i.l.z,i.l.y*3.0)*0.21).r; alb*=0.80+0.42*g; } else { alb*=0.86+0.28*noise4(i.l.xz*0.17+i.l.y*0.11).r; }
+  let kd=u32(i.k.z+0.5); let metal=metalB(kd); var gloss=glossB(kd); var alb=i.c.rgb*(1.0-0.45*metal); if(kind<0.5){alb=mix(vec3f(dot(alb,vec3f(0.33))),alb,1.12)*0.80;} else if(kind>2.5){ } else if(kind>1.5){ let g=noise4(vec2f(i.l.x+i.l.z,i.l.y*3.0)*0.21).r; alb*=0.80+0.42*g; } else { alb*=0.86+0.28*noise4(i.l.xz*0.17+i.l.y*0.11).r; }
   var o=light(alb,i.n,i.w,sh,L,occ,gloss,select(0.0,0.35,kind>2.5&&kind<3.5)); let v=normalize(V.eye.xyz-i.w);
-  if(metal>0.0){ let m=sky(reflect(-v,i.n)); let r=mix(vec3f(dot(m,vec3f(0.30,0.59,0.11))),m,0.30); /* небо в железе почти серое: иначе над бирюзовым морем железо похоже на лёд */ o=vec4f(o.rgb*(1.0-0.45*metal)+r*vec3f(0.62,0.66,0.72)*occ*(0.35+0.65*L.r)*metal,o.a); }
-  if(glowB(kd)>0.0||i.c.a>1500.0){ let on=step(1500.0,i.c.a); return vec4f(o.rgb+i.c.rgb*(0.25+1.9*on)*V.zen.w,o.a*(1.0-0.7*on)); } // кнопка: тлеет, а нажатая светит
+  if(metal>0.0){ let m=sky(reflect(-v,i.n)); let r=mix(vec3f(dot(m,vec3f(0.30,0.59,0.11))),m,0.30); /* небо в железе почти серое: иначе над бирюзовым морем железо похоже на лёд */ let own=i.c.rgb/max(max(i.c.r,i.c.g),max(i.c.b,0.05)); /* у шара отражение цветное: золото остаётся золотом */ o=vec4f(o.rgb*(1.0-0.45*metal)+r*select(vec3f(0.62,0.66,0.72),own*0.86,kind<0.5)*occ*(0.35+0.65*L.r)*metal,o.a); }
+  if(glowB(kd)>0.0||i.c.a>1500.0){ let on=step(1500.0,i.c.a); return vec4f(o.rgb+i.c.rgb*(0.25*glowB(kd)+1.9*on)*V.zen.w,o.a*(1.0-0.7*on)); } // кнопка: тлеет, а нажатая светит
   if(kind>2.5&&kind<3.5){ let f=pow(1.0-max(dot(i.n,v),0.0),3.0); o=vec4f(o.rgb+vec3f(0.10,0.34,0.52)*(V.zen.rgb*0.30+V.sunC.rgb*0.10*L.r)+sky(reflect(-v,i.n))*f*0.55+vec3f(0.8,0.95,1.0)*step(0.985,fract(i.k.y*17.3+V.eye.w*0.05))*sh*1.4,o.a*0.8); }
   if(i.c.a>470.0){ o=vec4f(o.rgb+incand(i.c.a)*(0.8+0.4*i.k.y),o.a*(1.0-clamp((i.c.a-470.0)/500.0,0.0,1.0))); }
   return o;

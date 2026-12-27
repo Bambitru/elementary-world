@@ -209,3 +209,14 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #raceCount{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:400 96px/1 var(--pix);color:var(--hi);text-shadow:0 6px 0 #0b1522,0 0 24px #0b1522;pointer-events:none;z-index:4}
 #raceEnd{z-index:5}#raceSum{margin:0 0 14px;font-size:16px}#raceSum div{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:2px solid #2b4a69}#raceSum b{font-weight:600;font-variant-numeric:tabular-nums}#raceSum .big b{color:var(--hi);font-size:22px}
 @container(max-width:560px){#raceCount{font-size:60px}}
+
+/* запись лучшей попытки */
+#tape{pointer-events:auto;max-width:min(980px,calc(100cqw - 28px));padding:8px 10px 10px;display:grid;gap:8px;animation:rise .25s ease-out both}
+#tape>div{display:flex;align-items:center;gap:12px;white-space:nowrap}#tapeName{font:400 12px/1 var(--pix);color:var(--hi)}#tapeTime{margin-right:auto;color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums}#tape .btn{height:34px}
+#steps{position:relative;display:flex;gap:4px;margin:0;padding:0 0 4px;list-style:none;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#42698e transparent}
+#steps li{flex:0 0 auto;min-width:78px;padding:6px 7px 7px;background:#223b55;box-shadow:inset 0 -3px 0 #162a3e;display:grid;justify-items:center;gap:4px;font-size:13px;line-height:1.1;opacity:.55}
+#steps small{color:var(--dim);font-variant-numeric:tabular-nums}#steps canvas{width:30px;height:30px;image-rendering:pixelated}#steps b{font-weight:600}#steps span{color:#ffcf8a;font-variant-numeric:tabular-nums}#steps li.was{opacity:1}
+#steps li.now{opacity:1;background:var(--hi);color:var(--hiInk);box-shadow:inset 0 -3px 0 #c79a1d}#steps li.now small,#steps li.now span{color:var(--hiInk)}
+#noSteps{margin:0;color:var(--dim)}.taping #hint{display:none}
+@container(max-width:760px){#tape{padding:7px 8px 8px;gap:6px}#tape>div{gap:8px}#tapeName{font-size:10px}#steps li{min-width:62px;padding:5px;font-size:12px}#steps canvas{width:24px;height:24px}}
+@container(max-height:480px){.taping #bar{display:none}#steps canvas{width:22px;height:22px}#steps li{padding:4px 6px;gap:2px}}

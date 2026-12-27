@@ -2,6 +2,7 @@
 // Каждый предмет это куб из мелких кубиков (vox) со своей температурой в каждом (T). Длины в блоках
 import { DT, G } from '../config.js';
 import { KINDS, paintOf } from '../objects.js';
+import { SKINS, paintSkin, skinIndex } from '../skins.js';
 import { M } from '../materials.js';
 import { P as INK } from '../world/paint.js';
 import { boxesOf } from './boxes.js';
@@ -18,6 +19,8 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   const me = { // newborn: места новых предметов, на видеокарте там ещё записаны силы прежних
     list: new Array(MAXB).fill(null), ball: null, held: null, newborn: [], get world() { return world; },
     origin: [0, 0, 0], pull: G, // начало окна физики: видеокарта считает от него; pull: притяжение, на Луне слабое
+    skin: SKINS[0], // наряд шара
+    lead: null, // показ записи: lead(o) говорит, где предмет должен быть в конце шага: [x, y, z, поворот], или null
   }, gone = [], near = new Map(); let land = null, soon = []; // near: куски земли, которые сейчас есть у Rapier; soon: понадобятся скоро, строим по одному за шаг
 
   // ---------- появление и форма ----------
@@ -41,6 +44,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   const many = o => o.vox.reduce((a, v) => a + v, 0);
   function free(o) { if (!o.pinned) return; o.pinned = false; if (o.together) { const how = o.together; o.together = ''; collapse(o, how); } o.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.mass = o.rb.mass() || 1; o.age = 0; o.used = []; o.now = o.mean = null; me.newborn.push(o.slot); } // отколоть от места
   function move(o, [x, y, z], q) { o.rb.setNextKinematicTranslation({ x, y, z }); if (q) o.rb.setNextKinematicRotation(q); }
+  function dress(s) { me.skin = s; if (me.ball) me.ball.dirty = true; }
   function paint(o, on) { if (o.on !== on) { o.on = on; o.dirty = true; } }
   me.charge = live => { for (const o of me.list) if (o && (o.K.wire || o.K.fuse)) { const on = live[o.slot] > 2; if (o.K.wire) { if (on && !o.on) { const t = o.rb.translation(); bus.emit('change', { id: 'iron-live', x: t.x, y: t.y, z: t.z }); } paint(o, on); } else if (on && !o.fuse) o.fuse = .45; } }; // ток: железо светится, бочка загорается
   me.gravity = g => { me.pull = g; if (world) world.gravity = { x: 0, y: -g, z: 0 }; };
@@ -160,6 +164,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function step(dt) { // возвращает true, если шар улетел с острова
     if (land.big) { roam(); swim(dt); }
     for (const o of me.list) if (o && !o.fixed && !o.pinned) { const f = o.now || o.mean; o.now = null; o.used.unshift(f || DRY); if (o.used.length > 16) o.used.pop(); if (f) { o.rb.applyImpulse({ x: f[0], y: f[1], z: f[2] }, true); o.rb.applyTorqueImpulse({ x: f[3], y: f[4], z: f[5] }, true); } }
+    if (me.lead) for (const o of me.list) if (o && o.led) place(o, o.led); // силы воды могли сдвинуть: возвращаем туда, где предмет стоит в записи
     for (const o of me.list) if (o) { o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); o.v0 = o.rb.linvel(); }
     world.timestep = tick = dt; world.step(events); frame++;
     const best = new Map(); events.drainContactForceEvents(e => {
@@ -171,6 +176,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
       bus.emit('hit', { ...p, power: rel, a: a ? a.kind : 'ground', b: b ? b.kind : 'ground' });
       for (const o of [a, b]) if (o && me.list[o.slot] === o && rel > o.K.breaks && o.K.blast) o.fuse ||= .02; else if (o && me.list[o.slot] === o && rel > o.K.breaks) { const l = local(o, p), r = .16 + (rel - o.K.breaks) * .035, got = chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < r + Math.random() * .1, { push: [0, 1, 0] }); if (got) bus.emit('crack', { ...p, power: got, kind: 'hit', what: o.kind }); }
     }
+    for (const o of [...me.list]) if (o && (me.lead || o.led)) follow(o, dt);
     let lost = false; for (const o of [...me.list]) {
       if (!o || me.list[o.slot] !== o) continue; const p = o.rb.translation();
       if (p.y < (land.big ? -14 : -3) || p.x < -4 || p.z < -4 || p.x > land.size[0] + 4 || p.z > land.size[2] + 4) { if (o.isBall) lost = true; else if (o.back) { const [x, y, z] = o.back; if (me.held === o) me.held = null; o.rb.setTranslation({ x, y: y + .4, z }, true); o.rb.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true); o.rb.setLinvel(ZERO, true); o.rb.setAngvel(ZERO, true); continue; } else { kill(o); continue; } }
@@ -180,6 +186,12 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     for (const o of [...me.list]) if (o && o.fuse > 0) burnDown(o, dt);
     for (const o of me.list) if (o) settle(o); return lost;
   }
+  const place = (o, [x, y, z, a, b, c, w]) => { o.rb.setTranslation({ x, y, z }, true); o.rb.setRotation({ x: a, y: b, z: c, w }, true); };
+  function follow(o, dt) { // показ записи: предмет едет туда, где был тогда, и со скоростью, с которой ехал
+    const v = me.lead && !o.fixed && me.list[o.slot] === o ? me.lead(o) : null; if (!v) { o.led = null; return; } const p = o.p0, d = [v[0] - p.x, v[1] - p.y, v[2] - p.z]; if (o.pinned) { if (Math.hypot(...d) < .03) return; free(o); if (me.list[o.slot] !== o) return; }
+    place(o, v); o.led = v; const q = qmul3([v[3], v[4], v[5], v[6]], o.q0), jump = Math.hypot(...d) > 2; o.rb.setLinvel(jump ? ZERO : { x: d[0] / dt, y: d[1] / dt, z: d[2] / dt }, true); o.rb.setAngvel(jump ? ZERO : { x: q[0] / dt, y: q[1] / dt, z: q[2] / dt }, true);
+  }
+  const qmul3 = ([x, y, z, w], b) => { const s = w * b.w + x * b.x + y * b.y + z * b.z < 0 ? -2 : 2; return [(x * b.w - w * b.x - y * b.z + z * b.y) * s, (y * b.w - w * b.y - z * b.x + x * b.z) * s, (z * b.w - w * b.z - x * b.y + y * b.x) * s]; }; // на какой угол повернулись от b, по осям: угол мал
   // Вода толкает неровно, а видеокарта отвечает с опозданием, поэтому место у процессора дрожит около настоящего. На экран идёт сглаженное место:
   // чем медленнее предмет плывёт, тем плавнее. go: скорость без дрожи; shown: что показали в прошлый раз, если показано другое, предмет переставили
   function smooth(o) {
@@ -199,16 +211,17 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     F.fill(0); let nb = 0; for (const o of me.list) {
       if (!o) continue; nb = Math.max(nb, o.slot + 1); if (mix !== undefined && !o.s1) o.s0 = o.s1 = poseOf(o);
       const k = o.slot * 44, p = mix === undefined ? { t: o.p0, q: o.q0 } : mixPose(o.s0, o.s1, mix), v = o.v1 || ZERO, w = o.spin || o.rb.angvel(), e = o.round ? .75 * S : S / 2; if (mix === undefined) { o.age++; const I = o.mass * (o.round ? .225 : 1 / 6); for (let i = 0; i < behind && i < o.used.length; i++) for (let a = 0; a < 3; a++) { F[k + 36 + a] += o.used[i][a] / o.mass * S; F[k + 40 + a] += o.used[i][a + 3] / I; } }
-      F.set([(p.t.x - me.origin[0]) * S, (p.t.y - me.origin[1]) * S, (p.t.z - me.origin[2]) * S, o.round ? e + 1 : e * 1.74 + .8, p.q.x, p.q.y, p.q.z, p.q.w, v.x * S, v.y * S, v.z * S, o.mass, w.x, w.y, w.z, o.avgT, e, e, e, o.round ? 1 : -KIND_ID.indexOf(o.kind)], k); // последнее: шар больше нуля, у остальных номер вида для раскраски
+      F.set([(p.t.x - me.origin[0]) * S, (p.t.y - me.origin[1]) * S, (p.t.z - me.origin[2]) * S, o.round ? e + 1 : e * 1.74 + .8, p.q.x, p.q.y, p.q.z, p.q.w, v.x * S, v.y * S, v.z * S, o.mass, w.x, w.y, w.z, o.avgT, e, e, e, o.isBall ? 1 + skinIndex(me.skin) : o.round ? 1 : -KIND_ID.indexOf(o.kind)], k); // последнее: у круглых больше нуля, 1 и номер наряда, у остальных номер вида для раскраски
       if (!o.round) { const n = o.dim; for (let i = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) if (o.vox[i]) { const c = x + 8 * (y + 8 * z); W[k + 20 + (c >> 5)] |= 1 << (c & 31); } }
     }
     return { data: F, nb };
   }
+  const ink = c => c[0] | c[1] << 8 | c[2] << 16;
   function skin(o) { // видимые кубики предмета
     const n = o.dim, a = new Uint32Array(VSLOT * 2), has = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < n && y < n && z < n && o.vox[x + n * (y + n * z)]; let c = 0;
     for (let k = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, k++) {
       if (!o.vox[k] || c >= VSLOT || SIX.every(d => has(x + d[0], y + d[1], z + d[2]))) continue;
-      a[c * 2] = (0x80000000 | x | y << 8 | z << 16) >>> 0; a[c * 2 + 1] = (paintOf(o.kind, x, y, z, n, o.on) | (o.on ? 255 : Math.max(0, Math.min(250, o.T[k] / 6 | 0))) << 24) >>> 0; c++;
+      a[c * 2] = (0x80000000 | x | y << 8 | z << 16) >>> 0; a[c * 2 + 1] = ((o.isBall && me.skin !== SKINS[0] ? ink(paintSkin(me.skin, x, y, z, n)) : paintOf(o.kind, x, y, z, n, o.on)) | (o.on ? 255 : Math.max(0, Math.min(250, o.T[k] / 6 | 0))) << 24) >>> 0; c++;
     }
     return a;
   }
@@ -282,5 +295,5 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     const far = land.big ? 400 : 80, h = world.castRayAndGetNormal(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] }), far, true, undefined, undefined, undefined, except && except.rb, c => byCollider.has(c.handle)), g = hitLand(from, dir, h ? h.timeOfImpact : far, skip);
     return g || (h ? { t: h.timeOfImpact, normal: h.normal, body: byCollider.get(h.collider.handle) } : null);
   }
-  return Object.assign(me, { probe, lose, reset, around, park, dug, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, pick, lay, ray, local });
+  return Object.assign(me, { probe, lose, reset, around, park, dug, dress, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, pick, lay, ray, local });
 }

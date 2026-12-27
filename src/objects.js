@@ -4,6 +4,7 @@
 // look: блеск, металл и собственный свет для красивой графики. Последний аргумент paint: включён ли предмет (нажатая кнопка светится)
 import { M } from './materials.js';
 import { hash3 } from './math.js';
+import { SKINS } from './skins.js';
 
 const NEVER = 1e9, rim = (x, y, z, n) => [x, y, z].filter(v => v === 0 || v === n - 1).length >= 2; // ребро предмета
 const HARD = { rho: 5, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .1, friction: .5, soft: 0 }; // не плавится и не бьётся
@@ -34,9 +35,12 @@ export const KINDS = {
     paint(x, y, z, n, h) { const c = n / 2 - .5, k = Math.floor((Math.atan2(z - c, x - c) / Math.PI + 1) * 4) % 2; return y === n - 1 && Math.hypot(x - c, z - c) < 1 ? [255, 226, 150] : y === 1 || y === n - 2 ? [92 + h * 10, 96 + h * 10, 108 + h * 10] : y === n / 2 || y === n / 2 - 1 ? [250, 188, 48] : [(k ? 190 : 164) + h * 16, 48 + h * 10, 38 + h * 8]; } }
 };
 export const paintOf = (kind, x, y, z, n, on) => { const c = KINDS[kind].paint(x, y, z, n, hash3(x, y, z), on); return (c[0] & 255) | (c[1] & 255) << 8 | (c[2] & 255) << 16; };
-// Блеск, металл и собственный свет предметов для шейдеров; номер вида как в KINDS
+// Блеск, металл и собственный свет предметов для шейдеров; номер вида как в KINDS, за ними наряды шара
+export const FIRST_SKIN = Object.keys(KINDS).length;
 const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.0'; }, list = Object.values(KINDS);
-export const bodyLooksWGSL = () => ['gloss', 'metal', 'glow'].map(k => `fn ${k}B(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.look?.[k] ?? (k === 'gloss' ? .22 : 0))).join(',')}); return a[min(k,${list.length - 1}u)]; }`).join('\n') + '\n';
+const looks = [...list, ...SKINS];
+export const bodyLooksWGSL = () => ['gloss', 'metal', 'glow'].map(k => `fn ${k}B(k:u32)->f32{ var a=array<f32,${looks.length}>(${looks.map(K => f(K.look?.[k] ?? (k === 'gloss' ? .22 : 0))).join(',')}); return a[min(k,${looks.length - 1}u)]; }`).join('\n') + `
+fn lookB(w:f32)->u32{ return select(u32(max(-w,0.0)+0.5),u32(${FIRST_SKIN}.0+w-0.5),w>0.5); }\n`; // w: четвёртое число размеров предмета
 // Что делает с предметом ток: 1 проводит, 2 чует и загорается
 export const wireWGSL = () => `fn wireB(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.wire ? 1 : K.fuse ? 2 : 0)).join(',')}); return a[min(k,${list.length - 1}u)]; }\n`;
 export const thawWGSL = () => `fn thawB(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.thaws || 0)).join(',')}); return a[min(k,${list.length - 1}u)]; }\n`; // кого топит соль

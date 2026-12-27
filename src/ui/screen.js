@@ -4,6 +4,7 @@ import { words } from './words.js';
 import { MAZE, STAGES, SANDBOX } from '../stages.js';
 import { KEYS } from '../maze/lands.js';
 import { PAGES } from '../book.js';
+import { KINDS } from '../objects.js';
 import { KICK, START, STAR2, STAR3, WAYS_TOTAL, isOpen, openTools, rating, stars, waysFound } from '../score.js';
 
 export const TOOLS = { // название, подсказка, за что платят
@@ -15,12 +16,15 @@ export const TOOLS = { // название, подсказка, за что пл
 const BY = { water: 'водой', sand: 'песком', hand: 'рукой', hammer: 'молотом', cold: 'морозом', fire: 'огнём', lava: 'лавой', oil: 'маслом', powder: 'порохом', spark: 'током', iron: 'железом', salt: 'солью' };
 const num = v => { v = Math.round(v); return v < 10000 ? String(v) : v.toLocaleString('ru-RU'); };
 const icon = (id, cls = '') => { const c = document.createElement('canvas'); drawIcon(c, id); c.className = cls; return c; };
-const starsText = n => n === 2 ? 'трёх' : 'двух';
+const starsText = n => n === 2 ? 'трёх' : 'двух', many = (n, one, few, lots) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? few : lots}`;
+export const deed = s => { // действие из записи словами: [что, подробность]
+  const secs = Math.max(.1, s.secs).toFixed(1).replace('.', ',') + ' с'; if (s.id === 'kick') return ['Толчок', Math.round((s.power || 0) * 100) + '%']; if (s.id === 'return') return ['Вернул шар', '']; if (s.id === 'hammer') return ['Молот', many(s.times, 'удар', 'удара', 'ударов')]; if (s.id === 'hand') return ['Рука', s.what === 'sweep' ? 'сгрёб' : KINDS[s.what] ? KINDS[s.what].name : secs]; return [TOOLS[s.id] ? TOOLS[s.id][0] : s.id, secs];
+};
 
 const row = (a, b, look = '') => { const d = document.createElement('div'), x = document.createElement('span'), y = document.createElement('b'); x.textContent = a; y.textContent = b; d.append(x, y); d.className = look; return d; }; // строка итога
 export function createScreen(root) { // root: страница или теневое дерево второго игрока
   const me = {}, $ = id => root.getElementById(id); let shown = '', hintUntil = 0, bagShown = null;
-  drawIcon($('back').firstChild, 'back'); drawIcon($('tip').firstChild, 'bulb'); drawIcon($('ghost'), 'hand'); drawIcon($('rewind').firstElementChild, 'back');
+  drawIcon($('back').firstChild, 'back'); drawIcon($('tip').firstChild, 'bulb'); drawIcon($('ghost'), 'hand'); drawIcon($('rewind').firstElementChild, 'back'); drawIcon($('tapePause').firstChild, 'pause');
 
   me.score = (points, kicks) => { const k = points + '/' + kicks; if (k === shown) return; shown = k; $('points').textContent = num(points); $('kicks').textContent = kicks; };
   let said = ''; me.touch = false; me.who = undefined; me.hint = (text, ms = 5200) => { said = text; $('hint').textContent = words(text, me.touch, me.who); hintUntil = performance.now() + ms; $('hint').classList.toggle('on', !!text); };
@@ -31,6 +35,15 @@ export function createScreen(root) { // root: страница или тенев
   me.point = id => { for (const b of $('bar').children) { b.classList.remove('point'); if (b.dataset.tool === id) { void b.offsetWidth; b.classList.add('point'); } } }; // вот этот инструмент
   me.show = on => { $('show').hidden = !on; $('game').classList.toggle('showing', on); };
   me.ghost = (at, down) => { const c = $('ghost'); c.hidden = !at; if (at) { c.style.left = (at.x + 1) * 50 + '%'; c.style.top = (1 - at.y) * 50 + '%'; c.classList.toggle('down', down); } }; // рука робота
+  // ---------- запись лучшей попытки: лента действий ----------
+  let chip = -1; const mmss = n => { const s = Math.floor(n / 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  me.replay = s => { // { points, list, total } или null
+    $('tape').hidden = !s; $('game').classList.toggle('showing', !!s); $('game').classList.toggle('taping', !!s); if (!s) return; chip = -2; me.total = s.total; $('tapeName').textContent = `Лучшая попытка: ${num(s.points)}`; $('noSteps').hidden = !!s.list.length;
+    $('steps').replaceChildren(...s.list.map(a => { const [what, more] = deed(a), li = document.createElement('li'), t = document.createElement('small'), b = document.createElement('b'), i = document.createElement('span'); t.textContent = mmss(a.from); b.textContent = what; i.textContent = more; li.append(t, icon(a.id === 'return' ? 'back' : a.id), b, i); li.setAttribute('aria-label', `${mmss(a.from)}, ${what} ${more}`); return li; })); $('steps').scrollLeft = 0; me.replayAt({ n: 0, i: -1, busy: false });
+  };
+  me.replayAt = q => { // какое действие идёт: оно подсвечено и видно
+    if (!q) return; $('tapeTime').textContent = `${mmss(q.n)} из ${mmss(me.total)}`; const key = q.i * 2 + (q.busy ? 1 : 0); if (key === chip) return; chip = key; const list = [...$('steps').children]; list.forEach((li, k) => { li.className = k < q.i || k === q.i && !q.busy ? 'was' : k === q.i ? 'now' : ''; }); const li = list[Math.max(0, q.i)], box = $('steps'); if (li) box.scrollTo({ left: li.offsetLeft - box.clientWidth / 2 + li.offsetWidth / 2, behavior: 'smooth' });
+  };
   me.undo = sec => { $('undo').hidden = !sec; if (sec) $('undoLeft').textContent = sec; };
   me.pulse = on => $('return').classList.toggle('pulse', on);
   me.pop = (text, at) => { const s = document.createElement('span'); s.textContent = text; s.style.left = (at.x + 1) * 50 + '%'; s.style.top = (1 - at.y) * 50 + '%'; $('fx').append(s); setTimeout(() => s.remove(), 1100); };
@@ -53,11 +66,13 @@ export function createScreen(root) { // root: страница или тенев
       b.setAttribute('aria-label', `Этап ${s.n}, ${s.name}, ${open ? 'звёзд ' + n : 'ещё закрыт'}`); b.append(big, small); b.onclick = () => onPick(s.id); box.append(b);
     }
     const free = stage === SANDBOX, tools = openTools(save); $('sandbox').disabled = !tools.length; $('sandbox').textContent = tools.length ? 'Песочница' : 'Песочница после 1 этапа'; $('sandbox').setAttribute('aria-pressed', free); $('openAll').setAttribute('aria-pressed', save.all);
+    const taped = !free && stage !== MAZE && (save.tapes || {})[stage.id]; $('tapeOpen').hidden = !taped; if (taped) $('tapeOpen').textContent = `Лучшая попытка: ${num(taped)}`;
     $('rating').textContent = `Рейтинг ${num(rating(save))} из ${num((STAGES.length + 1) * START)}\nНайдено способов: ${waysFound(save)} из ${WAYS_TOTAL}`; $('score').hidden = free || stage === MAZE; $('maze').setAttribute('aria-pressed', stage === MAZE); const run = save.maze && save.maze.run, top = save.maze && save.maze.best; $('maze').textContent = 'Лабиринт' + (run && run.part ? ': продолжить' : top ? ` ${'★'.repeat(stars(top.points))}` : '');
     const w = $('ways'), got = save.ways[stage.id] || []; w.textContent = ''; if (!free && stage !== MAZE) for (const t of stage.tools) { const c = icon(t, got.includes(t) ? 'got' : ''); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Способ ${BY[t]}: ${got.includes(t) ? 'найден' : 'не найден'}`); w.append(c); }
   };
 
-  me.won = (r, { stage, spent, kicks }) => { // r: итог из правил счёта
+  me.won = (r, { stage, spent, kicks, tape = 0 }) => { // r: итог из правил счёта; tape: сколько очков у записи, 0: записи нет
+    $('tapeWon').hidden = !tape; $('tapeWon').textContent = tape === r.points ? 'Смотреть запись' : `Смотреть лучшую: ${num(tape)}`;
     [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i < r.stars ? 'got' : ''; });
     const fresh = r.before && r.points > r.before;
     $('sum').replaceChildren(row('Ресурсы', spent >= .5 ? '−' + num(spent) : '0'), row('Толчки: ' + kicks, kicks ? '−' + Math.round((1 - KICK ** kicks) * 100) + '%' : '0%'), row('Очки', num(r.points), 'big'), row(fresh ? 'Новый рекорд, было' : 'Рекорд', num(fresh ? r.before : Math.max(r.before, r.points))));
@@ -99,12 +114,12 @@ export function createScreen(root) { // root: страница или тенев
   me.mazeWon = (r, was, save) => {
     const n = stars(r.points); [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i < n ? 'got' : ''; });
     $('sum').replaceChildren(row('Время', clock(r.time)), row('Откатов времени', r.backs), row('Кристаллы', `${r.gems} из ${r.all}`), row('Очки', num(r.points), 'big'), row(was && r.points > was.points ? 'Новый рекорд, было' : 'Рекорд', num(was ? r.points > was.points ? was.points : was.points : r.points))); $('gift').hidden = true;
-    $('wonText').textContent = `Лабиринт пройден! Каждый откат отнимает полтора процента, кристаллы дают до трети очков. Рейтинг за все этапы: ${num(rating(save))}.`; $('next').textContent = 'В песочницу'; $('won').hidden = false; $('next').focus({ preventScroll: true });
+    $('tapeWon').hidden = true; $('wonText').textContent = `Лабиринт пройден! Каждый откат отнимает полтора процента, кристаллы дают до трети очков. Рейтинг за все этапы: ${num(rating(save))}.`; $('next').textContent = 'В песочницу'; $('won').hidden = false; $('next').focus({ preventScroll: true });
   };
   me.time = name => { $('time').textContent = 'Время суток: ' + name; };
   me.wait = text => { $('load').lastElementChild.textContent = text; $('load').hidden = false; };
   me.panel = open => { const v = open ?? $('panel').hidden; $('panel').hidden = !v; $('more').setAttribute('aria-expanded', v); };
-  me.pressed = (id, on) => $(id).setAttribute('aria-pressed', on);
+  me.pressed = (id, on) => { $(id).setAttribute('aria-pressed', on); if (id === 'pause') { drawIcon($('tapePause').firstChild, on ? 'play' : 'pause'); $('tapePause').setAttribute('aria-label', on ? 'Дальше' : 'Пауза'); } };
   me.rewind = sec => { $('rewind').hidden = sec === null; if (sec !== null) $('rewindTime').textContent = sec.toFixed(1).replace('.', ',') + ' с'; };
   me.canRewind = on => { $('back').disabled = !on; };
   me.fps = v => { $('fps').textContent = Math.round(v); }; me.info = t => { $('info').textContent = t; }; me.gpuTip = on => { $('gpuTip').hidden = !on; };

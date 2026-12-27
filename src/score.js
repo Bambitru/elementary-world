@@ -2,14 +2,16 @@
 import { STAGES } from './stages.js';
 import { readQuest } from './maze/save.js';
 import { readBook } from './book.js';
+import { STAR2, STAR3, stars } from './stars.js';
+import { gemsOf, known } from './skins.js';
+export { STAR2, STAR3, stars };
 
-export const START = 1000, KICK = .9, STAR3 = 600, STAR2 = 400;
+export const START = 1000, KICK = .9;
 export const TOOL_ORDER = ['hand', 'hammer', 'fire', 'cold', 'water', 'sand', 'salt', 'lava', 'steam', 'oil', 'powder', 'spark', 'stone', 'crate', 'ice', 'domino', 'barrel', 'iron'], IRON = 11; // железо за одиннадцать найденных способов
 export const WAYS_TOTAL = STAGES.reduce((a, s) => a + s.tools.length, 0);
 
 export const spentAll = spent => Object.values(spent).reduce((a, v) => a + v, 0);
 export const points = (spent, kicks) => Math.max(1, Math.round(Math.max(0, START - spentAll(spent)) * KICK ** kicks));
-export const stars = p => !p ? 0 : p >= STAR3 ? 3 : p >= STAR2 ? 2 : 1;
 export function mainWay(spent) { let best = null; for (const [k, v] of Object.entries(spent)) if (v > 0 && (!best || v > spent[best])) best = k; return best; }
 
 export const emptySave = () => ({ v: 1, best: {}, ways: {}, all: false });
@@ -35,6 +37,8 @@ export function readSave(text) { // чужое, старое и испорчен
   let d; try { d = JSON.parse(text); } catch { return emptySave(); }
   if (!plain(d) || !plain(d.best) || !plain(d.ways)) return emptySave();
   const s = emptySave(), book = readBook(d.book); s.all = d.all === true; if (book.length) s.book = book; if (plain(d.maze)) { const b = d.maze.best, n = v => Number.isFinite(v) && v >= 0 ? v : 0; s.maze = { run: readQuest(d.maze.run), best: plain(b) && n(b.points) ? { points: Math.min(START, Math.round(b.points)), time: n(b.time), backs: n(b.backs), gems: n(b.gems) } : null }; }
+  if (known(d.skin)) s.skin = d.skin; if (Number.isFinite(d.gems) && d.gems > 0) s.gems = Math.round(d.gems);
+  if (plain(d.tapes)) for (const { id } of STAGES) if (Number.isFinite(d.tapes[id]) && d.tapes[id] > 0) s.tapes = { ...s.tapes, [id]: Math.min(START, Math.round(d.tapes[id])) }; // у каких этапов есть запись и сколько в ней очков
   for (const { id, tools } of STAGES) {
     const p = d.best[id], w = Array.isArray(d.ways[id]) ? d.ways[id].map(t => NOW[id] && NOW[id][t] || t) : null;
     if (Number.isFinite(p) && p > 0) s.best[id] = Math.min(START, Math.round(p));
@@ -44,5 +48,5 @@ export function readSave(text) { // чужое, старое и испорчен
 }
 
 export function mergeSaves(newer, older) { // две копии памяти: рекорды лучшие, способы вместе, настройка из новой
-  const a = readSave(newer), b = readSave(older), book = [...new Set([...(b.book || []), ...(a.book || [])])]; if (book.length) a.book = book; for (const { id } of STAGES) { const p = Math.max(a.best[id] || 0, b.best[id] || 0), w = [...new Set([...(b.ways[id] || []), ...(a.ways[id] || [])])]; if (p) a.best[id] = p; if (w.length) a.ways[id] = w; } if (a.maze || b.maze) { const p = a.maze && a.maze.best, q = b.maze && b.maze.best; a.maze = { run: (a.maze || b.maze).run, best: !p || q && q.points > p.points ? q || null : p }; } return JSON.stringify(a);
+  const a = readSave(newer), b = readSave(older), gems = Math.max(gemsOf(a), gemsOf(b)); if (!a.skin && b.skin) a.skin = b.skin; if (gems) a.gems = gems; const book = [...new Set([...(b.book || []), ...(a.book || [])])]; if (book.length) a.book = book; for (const { id } of STAGES) { const p = Math.max(a.best[id] || 0, b.best[id] || 0), w = [...new Set([...(b.ways[id] || []), ...(a.ways[id] || [])])]; if (p) a.best[id] = p; if (w.length) a.ways[id] = w; } if (a.tapes || b.tapes) { a.tapes = { ...b.tapes, ...a.tapes }; for (const k in b.tapes) a.tapes[k] = Math.max(a.tapes[k], b.tapes[k]); } if (a.maze || b.maze) { const p = a.maze && a.maze.best, q = b.maze && b.maze.best; a.maze = { run: (a.maze || b.maze).run, best: !p || q && q.points > p.points ? q || null : p }; } return JSON.stringify(a);
 }

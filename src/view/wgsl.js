@@ -154,7 +154,7 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @inte
   let ax=vi/4u; let c=vi%4u; var n=vec3f(0.0); n[ax]=sg[ax]; var q=n; q[(ax+1u)%3u]=f32(c&1u)*2.0-1.0; q[(ax+2u)%3u]=f32(c>>1u)*2.0-1.0;
   let w=ctr+qrot(bd.q,l+q*0.2505); o.p=C.vp*vec4f(w,1.0); o.w=w; o.n=qrot(bd.q,n);
   o.c=vec3f(f32(d.y&255u),f32((d.y>>8u)&255u),f32((d.y>>16u)&255u))/255.0;
-  let T=f32((d.y>>24u)&255u)*6.0; o.e=select(incand(T)*(0.85+0.3*hash(ii)),o.c*step(1500.0,T)*0.7,T>1500.0||glowB(u32(max(-bd.e.w,0.0)+0.5))>0.0);
+  let T=f32((d.y>>24u)&255u)*6.0; o.e=select(incand(T)*(0.85+0.3*hash(ii)),o.c*step(1500.0,T)*0.7,T>1500.0||glowB(lookB(bd.e.w))>0.0);
   if(C.view.w>0.5){ o.c=heat(select(T,20.0,T>1500.0)); o.e=vec3f(0.0); }
   return o;
 }
