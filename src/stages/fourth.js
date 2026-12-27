@@ -20,12 +20,12 @@ export const FOURTH = [
     mech: { press: { by: 'weight', zone: [10, 3.9, 3, 11, 6.4, 4], need: 1.5, latch: true, at: [10.5, FLUSH, 3.5], face: 'up' }, moves: GATE, wire: [[10.5, 4.06, 5.2], [10.5, 4.06, 5.6], [9.6, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
   },
   {
-    id: 'dune', n: 22, name: 'Дюна', theme: 0, light: 'desert', tools: ['wind', 'hammer'], price: { wind: 80, hammer: 70 }, gives: ['wind'],
+    id: 'dune', n: 22, name: 'Дюна', theme: 0, light: 'desert', tools: ['wind', 'hammer'], price: { wind: 90, hammer: 45 }, gives: ['wind'],
     hint: 'Пока на кнопке лежит песок, ворота закрыты. Сдуйте его: нажмите ветром у кучи и ведите сквозь неё',
     ball: BALL, pad: PAD, trap: null, cam: { ...VIEW, tz: 6.8 }, kick: KICK, help: () => '',
-    ground(g) { g.base(T.DUNE, T.SANDSTONE); lane(g, T.SANDSTONE); g.set(3, 7, 4, 4, 3, 4, T.SANDSTONE); g.set(3, 4, 4, 4, 3, 4, T.PLANK); },
-    bodies: [], fills: [[[6.05, 5, 3.1, 7.9, 5.5, 4.9], 'sand', 20], [[6.4, 5.5, 3.4, 7.6, 6, 4.6], 'sand', 20], [[6.7, 6, 3.7, 7.3, 6.35, 4.3], 'sand', 20]],
-    mech: { press: { by: 'weight', zone: [6, 5, 3, 8, 8, 5], need: 1.7, tare: .8, off: true, latch: true, at: [7, 5.42, 4], face: 'up' }, moves: GATE, wire: [[7, 5.06, 5.06], [7, 4.06, 5.06], [7, 4.06, 5.9], [7, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
+    ground(g) { g.base(T.DUNE, T.SANDSTONE); g.set(2, 9, 2, 3, 1, 2, T.SANDSTONE); lane(g, T.SANDSTONE); g.set(3, 8, 4, 4, 2, 4, T.SANDSTONE); g.set(3, 4, 4, 4, 2, 4, T.PLANK); g.set(7, 7, 4, 4, 3, 3, 0); }, // стол с кучей, слева дощатая ступенька для ветра
+    bodies: [], fills: [[[6.15, 5, 2.15, 8.85, 5.4, 4.85], 'sand', 20], [[6.5, 5.4, 2.5, 8.5, 5.8, 4.5], 'sand', 20], [[6.9, 5.8, 2.9, 8.1, 6.25, 4.1], 'sand', 20]],
+    mech: { press: { by: 'weight', zone: [6.9, 4.9, 2.9, 8.1, 8, 4.1], need: 1.2, tare: 1, off: true, latch: true, at: [7.5, FLUSH + 1, 3.5], face: 'up' }, moves: GATE, wire: [[7.5, 5.06, 5.06], [7.5, 4.06, 5.06], [7.5, 4.06, 5.9], [7.5, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
   },
   {
     id: 'geyser', n: 23, name: 'Гейзер', theme: 2, light: 'winter', tools: ['wind', 'hand'], price: { wind: 60, hand: 200 }, gives: [],
@@ -37,8 +37,8 @@ export const FOURTH = [
       g.set(3, 6, 7, 7, 2, 5, T.GLASS); g.set(3, 5, 7, 7, 2, 4, P.SILVER); g.set(4, 4, 7, 7, 3, 3, 0); g.set(6, 9, 7, 7, 2, 5, T.GLASS); g.set(7, 8, 7, 7, 3, 4, 0); g.set(6, 9, 8, 8, 2, 5, T.GLASS); // крыша с трубой и колпак повыше
       for (const x of [3, 9]) for (const z of [2, 5]) g.set(x, x, 4, 4, z, z, T.METAL); g.set(4, 4, 4, 4, 3, 3, P.VENT); g.set(1, 2, 4, 4, 3, 4, T.PLANK); /* жерло на кочке: остывший пар стекает водой и не заливает его; слева ступенька для ветра */ g.set(12, 12, 3, 3, 4, 4, 0); g.tree(13, 11, 1, T.SPRUCE);
     },
-    bodies: [['boulder', 12.5, 4.4, 4.5, HOME]], fills: [], gear: [{ kind: 'vent', at: [4.5, 5, 3.5], r: .3, rate: 1.1 }],
-    mech: { press: { by: 'steam', zone: [7, 7, 3, 9, 8, 5], need: .8, latch: true, at: [8, 7.5, 4], face: 'down' }, moves: GATE, wire: [[8.5, 9.06, 4], [8.5, 9.06, 6.06], [8.5, 7.4, 6.06], [8.5, 6.06, 6.5]] }
+    bodies: [['boulder', 12.5, 4.4, 4.5, HOME]], fills: [], gear: [{ kind: 'vent', at: [4.5, 5, 3.5], r: .3, rate: 1.5 }],
+    mech: { press: { by: 'steam', zone: [7, 6, 3, 9, 8, 5], need: .9, latch: true, at: [8, 7.5, 4], face: 'down' }, moves: GATE, wire: [[8.5, 9.06, 4], [8.5, 9.06, 6.06], [8.5, 7.4, 6.06], [8.5, 6.06, 6.5]] }
   },
   {
     id: 'pump', n: 24, name: 'Насос', theme: 0, light: 'noon', power: true, tools: ['magnet', 'salt'], price: { magnet: 80, salt: 260 }, gives: [],
@@ -62,29 +62,30 @@ export const FOURTH = [
       g.base(T.GRASS, T.DIRT); g.set(1, 14, 2, 3, 1, 2, T.STONE); lane(g, T.STONE); line(g, 'bwwowwc', 1, 4); g.set(9, 13, 3, 3, 2, 5, T.METAL); g.set(11, 11, 3, 3, 4, 4, 0); // железный пол у крана скользкий
       g.set(11, 11, 4, 8, 1, 1, P.ORANGE); g.set(11, 11, 8, 8, 1, 4, P.ORANGE); g.set(11, 11, 7, 7, 4, 4, P.RED); g.tree(2, 1, 2, T.LEAF);
     },
-    bodies: [['iron', 11.5, 6.5, 4.5, HOME]], fills: [pit(4, 'brine')], gear: [{ kind: 'magnet', at: [11.5, 7, 4.5], r: 1.25, on: 'twin', born: true }],
+    bodies: [['iron', 11.5, 6.5, 4.5, HOME]], fills: [pit(4, 'brine')], gear: [{ kind: 'magnet', at: [11.5, 7, 4.5], r: 1.25, pull: 44, on: 'twin', born: true }],
     mech: { press: { by: 'weight', zone: [10.8, 3.9, 3.8, 12.2, 5.6, 5.2], need: 3, latch: true, at: [11.5, FLUSH, 4.5], face: 'up' }, moves: GATE, wire: [[11.5, 4.06, 5.4], [11.5, 4.06, 5.9], [11.5, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] },
     twin: { press: coil(7), wire: [[7.5, 5.06, 3.6], [7.5, 5.06, 2.5], [10.6, 5.06, 2.2], [10.6, 8.6, 2.2], [11.5, 9.06, 3.2]] }
   },
   {
-    id: 'gale', n: 26, name: 'Встречный ветер', theme: 0, light: 'lagoon', power: true, tools: ['hand', 'magnet'], price: { hand: 105, magnet: 90 }, gives: [],
-    hint: 'Вентилятор сдувает шар обратно. Заслоните площадку камнями или вытяните магнитом железо из его провода',
+    id: 'gale', n: 26, name: 'Встречный ветер', theme: 0, light: 'lagoon', power: true, tools: ['hand', 'magnet'], price: { hand: 150, magnet: 90 }, gives: [],
+    hint: 'Вентилятор сдувает шар обратно. Поставьте перед ним камень или вытяните магнитом железо из его провода',
     ball: [3.78, 4.76, 9], pad: [10.7, 13, 8, 10], trap: null, cam: { ...VIEW, tz: 7.2 }, kick: KICK, help: () => '',
     ground(g) {
-      g.base(T.GRASS, T.DIRT); g.walls(7, 10, T.STONE); g.set(11, 12, 3, 3, 8, 9, T.PAD); g.set(13, 14, 4, 6, 7, 10, P.SILVER); g.set(13, 13, 4, 5, 8, 9, P.GRATE); // дорожка уже, в конце вентилятор
-      line(g, 'bwwswwwwc', 4, 4); g.set(7, 7, 3, 3, 1, 5, T.STONE); g.set(7, 7, 2, 2, 1, 2, T.STONE); for (const x of [6, 8]) g.set(x, x, 2, 4, 1, 2, T.GLASS); g.set(6, 8, 4, 4, 1, 1, T.GLASS); g.set(6, 8, 5, 5, 1, 3, T.GLASS); g.set(6, 6, 4, 4, 3, 3, T.GLASS); g.set(8, 8, 4, 4, 3, 3, T.GLASS); g.set(6, 8, 5, 5, 4, 4, T.GLASS); g.tree(3, 3, 2, T.LEAF);
+      g.base(T.GRASS, T.DIRT); g.walls(7, 10, T.STONE); g.set(11, 12, 3, 3, 8, 9, T.PAD); g.set(13, 14, 4, 6, 7, 10, P.SILVER); g.set(13, 13, 4, 5, 8, 9, P.GRATE); g.set(3, 12, 4, 4, 10, 10, T.GLASS); // дорожка уже, в конце вентилятор; передняя стенка стеклянная: сквозь неё видно, куда ставить камень
+      line(g, 'bwwswwwwc', 4, 4); g.set(5, 9, 2, 3, 1, 2, T.STONE); for (const x of [5, 9]) g.set(x, x, 4, 5, 1, 3, T.GLASS); g.set(5, 9, 4, 5, 1, 1, T.GLASS); g.set(5, 9, 6, 6, 1, 4, T.GLASS); // железо в проводе под стеклом, за ним есть куда его оттянуть
+      g.tree(3, 3, 2, T.LEAF);
     },
-    bodies: [['iron', 7.5, 4.5, 4.5, HOME], ['stone', 3.2, 4.5, 11.9, HOME], ['stone', 5, 4.5, 12.1, HOME]], fills: [], gear: [{ kind: 'fan', on: 'mech', born: true, at: [12.98, 5, 9], dir: [-1, 0, 0], r: .95, len: 9.5, v: 13 }],
+    bodies: [['iron', 7.5, 4.5, 4.5, HOME], ['stone', 3.2, 4.5, 11.9, HOME], ['stone', 5, 4.5, 12.1, HOME]], fills: [], gear: [{ kind: 'fan', on: 'mech', born: true, at: [12.98, 4.6, 9], face: [12.98, 5, 9], size: .95, dir: [-1, 0, 0], r: .5, len: 9.5, v: 13 }],
     mech: { press: coil(12), wire: [[12.5, 5.06, 5.4], [12.5, 5.06, 6.4], [13.5, 6.4, 6.9]] }
   },
   {
     id: 'updraft', n: 27, name: 'Ветряк', theme: 0, light: 'day', tools: ['wind', 'water'], price: { wind: 45, water: 32 }, gives: [],
     hint: 'Колесо включает вентилятор под шаром, и тот поднимет его на второй этаж. Крутите колесо ветром или водой',
-    ball: [4, 4.76, 9], pad: [10.7, 13, 7, 11], top: 6, trap: null, cam: { yaw: -.30, pitch: .64, dist: 22, tx: 7.6, ty: 5, tz: 7.2 }, kick: { max: 6.6, up: .10 }, pour: { y: 4, top: 9.3, r: .42, x: [9.6, 9.6], z: [3.5, 3.5] }, help: () => '',
+    ball: [4, 4.76, 9], pad: [10.7, 13, 7, 11], top: 6, trap: null, cam: { yaw: -.30, pitch: .64, dist: 22, tx: 7.6, ty: 5, tz: 7.2 }, kick: { max: 7.2, up: .10 }, pour: { y: 4, top: 9.3, r: .42, x: [9.6, 9.6], z: [3.5, 3.5] }, help: () => '',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.set(5, 12, 1, 3, 1, 2, T.STONE); g.set(7, 10, 0, 3, 3, 4, 0); g.set(6, 11, 3, 3, 5, 5, T.STONE); g.set(6, 6, 3, 3, 3, 4, T.STONE); g.set(11, 11, 3, 3, 3, 4, T.STONE); // под колесом сквозной колодец
       g.set(8, 8, 4, 6, 2, 2, T.PLANK); g.set(11, 11, 4, 8, 2, 2, T.PLANK); g.set(10, 11, 9, 9, 2, 2, T.PLANK);
-      g.set(4, 5, 4, 4, 3, 4, T.PLANK); // ступенька: отсюда ветер бьёт по нижним лопастям
+      g.set(4, 5, 4, 6, 3, 4, T.PLANK); // башенка: с неё ветер бьёт по верхним лопастям
       g.set(3, 4, 3, 3, 8, 9, P.GRATE); g.set(2, 5, 4, 7, 7, 7, P.SILVER); g.set(2, 2, 4, 7, 7, 10, P.SILVER); g.set(3, 5, 4, 7, 10, 10, T.GLASS); // шахта с вентилятором
       g.set(5, 13, 5, 5, 6, 11, T.STONE); g.set(5, 5, 4, 4, 7, 10, T.GLASS); g.set(3, 4, 4, 7, 8, 9, 0); g.set(6, 13, 6, 6, 6, 6, T.STONE); g.set(6, 13, 6, 6, 11, 11, T.STONE); g.set(13, 13, 6, 7, 6, 11, T.STONE); g.set(11, 12, 5, 5, 8, 9, T.PAD); for (const x of [6, 9, 13]) for (const z of [7, 10]) g.set(x, x, 4, 4, z, z, T.STONE); g.tree(12, 3, 1, T.LEAF);
     },

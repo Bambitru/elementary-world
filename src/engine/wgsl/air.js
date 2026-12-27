@@ -13,7 +13,7 @@ fn wind(x:vec3f,v0:vec3f,mean:f32,fill:f32)->vec3f{
     let n=u32(clamp(round(u/0.66)+1.0,0.0,2.0))+3u*u32(clamp(round(w/0.66)+1.0,0.0,2.0)); var far=E.x; if(n<8u){ let r=U.air[k+2u+(n>>2u)]; far=r[n&3u]; } if(t>far+0.3*S){continue;}
     let s=max(t,0.0)/E.y; let W=A.w*(1.0-0.55*s*s)*min(1.0,(1.0-s)*6.0); let c=dot(v,D.xyz); if(c>=W){continue;}
     if(mean<0.35){ v=mix(v,D.xyz*W,1.0-exp(-U.dt*9.0)); continue; }
-    let g=W/S; let dry=(mean>1.25)||(mean>0.4&&mean<0.7); let open=1.0-smoothstep(0.55,1.05,fill); let dv=min(g*g*select(0.35,1.5,dry)/mean*open*S*U.dt,W-c);
+    let g=W/S; let dry=(mean>1.25)||(mean>0.4&&mean<0.7); let open=1.0-smoothstep(0.55,1.05,fill); let dv=min(g*g*select(0.35,0.75,dry)/mean*open*S*U.dt,W-c);
     v+=D.xyz*dv; if(dry){ v.y+=dv*0.45*(1.0-abs(D.y)); } // песчинки не ползут, а подлетают
   }
   return v;

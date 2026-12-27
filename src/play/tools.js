@@ -58,7 +58,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
       } else sweep = null;
     }
     if (id === 'hammer' && input.down && now - lastHit > 260) {
-      lastHit = now; if (body && (body.isBall || body.fixed || body.kind === 'iron')) screen.hint(body.isBall ? 'Шар молотом не разбить' : body.fixed ? 'Молот здесь не поможет, нужна кнопка' : 'Железо крепче молота', 2500);
+      lastHit = now; if (body && (body.isBall || body.fixed && !(pick && pt < ht - .03) /* на кнопке что-то лежит: бьём по нему */ || body.kind === 'iron')) screen.hint(body.isBall ? 'Шар молотом не разбить' : body.fixed ? 'Молот здесь не поможет, нужна кнопка' : 'Железо крепче молота', 2500);
       else if (cursor) { const got = bodies.strike(body ? hp : cursor, game.free ? .42 : .62, .6); if (pick) { act.tool = TOOL.HAMMER; act.power = 7 * S; act.radius = .9 * S; } if (got || pick) game.pay('hammer', 1); if (!got && !body && hit && ht < pt + .5) { const n = hit.normal, r = game.dig.hit([hp.x - n.x * .4, hp.y - n.y * .4, hp.z - n.z * .4], 1.15); if (r.got) bus.emit('crack', { ...hp, power: r.got * 8, kind: 'dig', what: hit.kind }); else if (r.hard && !pick) screen.hint('Постройки прочные. Молот берёт землю, скалы, снег, лёд и деревья', 3000); } }
     }
     if ((id === 'fire' || id === 'cold') && input.down) {
@@ -80,8 +80,8 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     const q = plane(o, d, at, gust.p[1]), x = q.x - gust.p[0], z = q.z - gust.p[2], l = Math.hypot(x, z); if (l > .5) gust.dir = [x / l, 0, z / l]; if (!gust.dir) return; if (cursor) game.travel.act(cursor); game.gear.blow({ at: [gust.p[0], gust.p[1] + .72, gust.p[2]], dir: gust.dir }); game.pay('wind', dt);
   }
   function tug(o, d, at, dt) { // железо едет за курсором на своей высоте: сквозь стекло, песок и воду
-    if (!input.down || !cursor) { iron = null; return; } if (iron && bodies.list[iron.slot] !== iron) iron = null; iron ||= game.gear.near([cursor.x, cursor.y, cursor.z]); if (!iron) { if (input.start) screen.hint('Магнит тянет только железо. Нажмите рядом с ним и ведите', 3000); return; }
-    const q = plane(o, d, at, iron.rb.translation().y), p = [q.x, iron.rb.translation().y, q.z]; if (Math.hypot(p[0] - iron.rb.translation().x, p[2] - iron.rb.translation().z) > 3.4) { iron = null; return; } game.travel.act(cursor); game.gear.tug(p); game.pay('magnet', dt);
+    if (!input.down) { iron = null; return; } if (iron && bodies.list[iron.slot] !== iron) iron = null; if (!iron && cursor) iron = game.gear.near([cursor.x, cursor.y, cursor.z]); /* поймали: теперь ведём, даже если курсор ушёл за край острова */ if (!iron) { if (input.start) screen.hint('Магнит тянет только железо. Нажмите рядом с ним и ведите', 3000); return; }
+    const t = iron.rb.translation(), q = plane(o, d, at, t.y), x = q.x - t.x, z = q.z - t.z, k = Math.min(1, 3 / (Math.hypot(x, z) || 1)), p = [t.x + x * k, t.y, t.z + z * k]; /* курсор убежал: железо догоняет */ if (cursor) game.travel.act(cursor); game.gear.tug(p); game.pay('magnet', dt);
   }
   function pour(id, o, d, at, hp, dt) { // широкая спокойная струя с высоты 2,5 блока
     const P = game.stage.pour; if (input.start) pourY = P ? P.y : hp ? hp.y : cursor ? cursor.y : 4; if (!input.down) return;
