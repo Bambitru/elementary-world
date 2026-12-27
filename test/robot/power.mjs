@@ -9,8 +9,8 @@ await suite([
     await P.load('lock'); await P.wait(40); must(await coil(ev) === 0, 'ток есть без железа'); await iron(ev, 6.5, 4.5); const on = await until(ev, true, 90); await P.wait(40); await iron(ev, 6.4, 11.9); const off = await until(ev, false, 120);
     must(on >= 0 && on < 45, `ток дошёл за ${on} шагов`); must(off >= 0 && off < 45, `ток пропал за ${off} шагов`); return `дошёл за ${on} шагов, пропал за ${off}`;
   })],
-  ['вода проводит ровно, ток не мигает', game(async (g, P, ev) => {
-    await P.load('chain'); await ev(() => { for (const x of [5, 7]) KIT.matter.fill([x, 3, 4, x + 1, 3.95, 5], 0, 20); }); const on = await until(ev, true, 260); must(on >= 0, 'ток по воде не дошёл'); await P.wait(30); const r = await ev(async () => { let low = 9, dark = 0; for (let i = 0; i < 240; i++) { await KIT.run(1); const p = KIT.matter.zones[0].power; low = Math.min(low, p); if (p < .1) dark++; } return { low, dark }; }); must(r.dark === 0, `ток пропадал: ${r.dark} шагов из 240`); return `дошёл за ${on} шагов, меньше ${r.low.toFixed(2)} блока под током не было`;
+  ['солёная вода проводит ровно, ток не мигает', game(async (g, P, ev) => {
+    await P.load('gap'); const on = await until(ev, true, 200); must(on >= 0, 'ток по солёной воде не дошёл'); await P.wait(30); const r = await ev(async () => { let low = 9, dark = 0; for (let i = 0; i < 240; i++) { await KIT.run(1); const p = KIT.matter.zones[0].power; low = Math.min(low, p); if (p < .1) dark++; } return { low, dark }; }); must(r.dark === 0, `ток пропадал: ${r.dark} шагов из 240`); return `дошёл за ${on} шагов, меньше ${r.low.toFixed(2)} блока под током не было`;
   })],
   ['железо в сантиметрах мимо щели: ток всё равно идёт, а дальше нет', game(async (g, P, ev) => {
     const out = []; for (const [dx, dz, want] of [[0, 0, true], [.25, 0, true], [-.25, 0, true], [0, .3, true], [0, -.3, true], [0, -1.7, false]]) { await P.load('lock'); await P.wait(10); await iron(ev, 6.5 + dx, 4.5 + dz); await P.wait(60); const p = await coil(ev); must(p > .1 === want, `сдвиг ${dx}, ${dz}: ток ${p.toFixed(2)}`); out.push(p > .1 ? 'да' : 'нет'); } return out.join(' ');

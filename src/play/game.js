@@ -100,7 +100,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
     }
     const trap = g.stage.trap, inside = trap && t.x > trap[0] - .2 && t.x < trap[1] + .2 && t.z > trap[2] - .2 && t.z < trap[3] + .2 && t.y < (g.stage.trapTop ?? 4.6), was = g.stuck;
     g.stuck = inside && sp < .7 && !g.aiming ? g.stuck + dt : Math.max(0, g.stuck - dt * 2);
-    if (g.stuck > STUCK && was <= STUCK) { const h = g.stage.help({ poured: g.poured, wet: b.wet > 1.5, y: t.y, open: mech.on }); if (h) { screen.pulse(!g.stage.back); screen.hint(h, 8000); } } if (g.stuck < .2) screen.pulse(false);
+    if (g.stuck > STUCK && was <= STUCK && !g.showing) { const h = g.stage.help({ poured: g.poured, wet: b.wet > 1.5, y: t.y, open: mech.on }); if (h) { screen.pulse(!g.stage.back); screen.hint(h, 8000); } } if (g.stuck < .2) screen.pulse(false);
     if (!g.free) screen.score(g.points(), g.kicks);
   };
   g.done = () => g.won >= WIN_STEPS;
