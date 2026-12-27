@@ -20,6 +20,7 @@
   <button class="btn icon" id="back" type="button" title="Держите, чтобы перемотать назад (Z)" aria-label="Перемотать назад: держать"><canvas aria-hidden="true"></canvas></button>
   <button class="btn" id="return" type="button" title="B">Вернуть шар</button>
   <button class="btn" id="again" type="button" title="R">Заново</button>
+  <button class="btn icon" id="tip" type="button" title="Подсказка (H)" aria-label="Подсказка"><canvas aria-hidden="true"></canvas></button>
   <button class="btn" id="places" type="button" aria-expanded="false" aria-controls="map" title="M" hidden>Места</button>
   <button class="btn" id="more" type="button" aria-expanded="false" aria-controls="panel">Ещё</button>
 </div>
@@ -30,6 +31,8 @@
   <div id="news" class="box" role="status" hidden><canvas aria-hidden="true"></canvas><div><b id="newsName"></b><p id="newsText"></p></div></div>
 </div>
 <div id="oops" role="status" hidden><b id="oopsText"></b><small>Время идёт назад</small></div>
+<div id="show" class="box" role="status" hidden><b>Робот показывает</b><button class="btn main" id="showStop" type="button">Хватит</button></div>
+<canvas id="ghost" aria-hidden="true" hidden></canvas>
 <div id="rewind" class="box" hidden><canvas aria-hidden="true"></canvas><b id="rewindTime">0,0 с</b></div>
 <div id="panel" class="box" hidden>
   <h1>Элементарный мир</h1>

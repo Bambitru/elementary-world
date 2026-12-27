@@ -35,6 +35,7 @@ Object.assign(ART, { // для книги открытий
   spark: ['......yyyy..', '.....yyyy...', '....yyyy....', '....yyy.....', '...yyyyyyy..', '...wyyyyy...', '.....yyy....', '....yyy.....', '....yy......', '...yy.......', '...y........', '............'],
   livewater: ['.....T......', '....TTT.....', '....TTTy....', '...TTTyy....', '..TTTyyTT...', '..TLyyyyT...', '.TTLTyyTTT..', '.TLLyyTTTT..', '.TLTyTTTTT..', '..TTTTTTT...', '...TTTTT....', '............'],
   salt: ['............', '.....w......', '....www.....', '....wwp.w...', '..w.wpp.....', '...wwwpw....', '..wwpwwpp...', '..wwwwpwp...', '.wwpwwwwpp..', '.wwwwpwwwp..', 'wwpwwwwpwwp.', 'pppppppppp..'],
+  bulb: ['...yyyyy....', '..yywwyyy...', '.yywyyyyyy..', '.yywyyyyyy..', '.yyyyyyyyy..', '.yyyyyyyyy..', '..yyyyyyy...', '...yyyyy....', '...DDDDD....', '...gDgDg....', '...DDDDD....', '....ggg.....'],
   brine: ['.....T......', '....TTT.....', '....TTT.....', '...TTwTT....', '..TTTTTTT...', '..TLTTwTT...', '.TTLTTTTwT..', '.TLLTwTTTT..', '.TLTTTTwTT..', '..TwTTTTT...', '...TTTTT....', '............'],
   liveiron: ['............', '.cccccccccc.', '.cLLLLLyLLc.', '.cLLLLyyLLc.', '.cLLLyyLLLc.', '.cLLyyyyyLc.', '.cLLLLyyLLc.', '.cLLLyyLLLc.', '.cLLLyLLLLc.', '.cLLLLLLLLc.', '.cccccccccc.', '............'],
   book: ['............', '.bbbbb.bbbbb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bbbbbbbbbbb', '......b.....', '............']

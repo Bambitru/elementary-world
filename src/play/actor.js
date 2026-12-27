@@ -1,0 +1,42 @@
+// Робот внутри игры: ведёт курсор, жмёт и ждёт, как человек. Каждое движение это генератор: один yield, один шаг мира.
+// Этими же движениями проверка проходит все этапы. Координаты в блоках
+const GLIDE = 12, ease = k => k * k * (3 - 2 * k), turnBy = ([x, y, z], r) => { const ix = r.w * x + r.y * z - r.z * y, iy = r.w * y + r.z * x - r.x * z, iz = r.w * z + r.x * y - r.y * x, iw = -r.x * x - r.y * y - r.z * z; return [ix * r.w + iw * -r.x + iy * -r.z - iz * -r.y, iy * r.w + iw * -r.y + iz * -r.x - ix * -r.z, iz * r.w + iw * -r.z + ix * -r.y - iy * -r.x]; };
+
+export function createActor({ game, tools, input, camera, bodies, bus }) {
+  const heard = {}, P = { heard }; let spot = null; bus.on('*', e => { heard[e.type] = (heard[e.type] || 0) + 1; });
+  P.track = () => { if (!spot) return; const p = camera.project({ x: spot[0], y: spot[1], z: spot[2] }); input.x = p.x; input.y = p.y; input.over = true; }; // перед каждым шагом: камера могла сдвинуться
+  P.drop = () => { spot = null; input.release(); input.over = false; };
+  P.start = () => { for (const k in heard) delete heard[k]; spot = null; };
+  P.play = function* (way) { P.start(); yield* P.wait(4); yield* way.play(P); };
+  const press = start => { input.down = true; if (start) input.start = true; }, let_ = () => { input.down = false; input.up = true; };
+  P.must = (ok, text) => { if (!ok) throw new Error(text); };
+  P.wait = function* (n) { for (let i = 0; i < n; i++) yield; };
+  P.till = function* (test, most) { for (let i = 0; i < most; i++) { if (test()) return true; yield; } return test(); };
+  P.on = () => game.mech.on; P.twin = () => game.twin; P.done = () => game.done(); P.dammed = () => bodies.list.some(o => o && o.pinned); P.lit = () => !!heard.blast || bodies.list.some(o => o && o.fuse > 0);
+  P.ball = () => { const t = bodies.ball.rb.translation(); return { x: t.x, y: t.y, z: t.z }; };
+  function* glide(to, k = GLIDE) { const from = spot || to; for (let i = 1; i <= k; i++) { spot = to.map((v, a) => from[a] + (v - from[a]) * ease(i / k)); yield; } spot = to; } // курсор едет, а не прыгает: за ним можно уследить
+
+  P.use = function* (id, points, n) { // держать нажатым и вести по точкам, у каждой n шагов
+    if (tools.id !== id) tools.choose(id, true); yield* glide(points[0]); press(false); for (const p of points) { const k = Math.min(6, n >> 1); if (p !== points[0]) yield* glide(p, k); spot = p; yield* P.wait(p === points[0] ? n : n - k); } let_(); yield;
+  };
+  P.put = function* (id, point) { if (tools.id !== id) tools.choose(id, true); yield* glide(point); yield* P.wait(2); press(true); yield* P.wait(2); let_(); yield; }; // один щелчок
+  P.carry = function* (from, via) { if (tools.id !== 'hand') tools.choose('hand', true); yield* glide(from); yield* P.wait(2); press(true); yield; for (const p of via) { yield* glide(p); yield* P.wait(16); } let_(); yield* P.wait(20); };
+  P.kick = function* (dx, dz) { // потянуть шар и отпустить
+    const near = (k, up) => { const b = P.ball(); spot = [b.x + dx * k, b.y + up, b.z + dz * k]; }; const b = P.ball(); yield* glide([b.x, b.y + .3, b.z], 8); near(0, .3); yield; press(true); yield; for (let i = 1; i <= 8; i++) { near(ease(i / 8), 0); yield; } for (let i = 0; i < 4; i++) { near(1, 0); yield; } let_(); yield;
+  };
+  P.roll = function* (gate, z, most) { // к проходу, а за ним к площадке; если шар уже ловится площадкой, ждём
+    const [x0, x1, z0, z1] = game.stage.pad, goal = [(x0 + x1) / 2, (z0 + z1) / 2];
+    for (let i = 0; i < most && !game.done(); i++) { if (game.won > 0) { yield* P.till(game.done, 30); continue; } const b = P.ball(), to = b.x < gate ? [gate + 1.4, z] : goal, d = [to[0] - b.x, to[1] - b.z], l = Math.hypot(...d) || 1; yield* P.kick(d[0] / l * 3.7, d[1] / l * 3.7); yield* P.till(game.done, 58); } yield* P.till(game.done, 40);
+  };
+  P.open = function* (most) { P.must(yield* P.till(() => game.mech.on && (!game.mech.spec.moves || game.mech.open === 1), most), 'механизм не сработал'); };
+
+  // верхний уцелевший кубик самого высокого куска в области [x0, x1, z0, z1]: туда целится человек
+  function top(kind, [x0, x1, z0, z1]) {
+    const best = bodies.list.filter(o => o && o.kind === kind).map(o => ({ o, t: o.rb.translation(), n: o.vox.reduce((a, c) => a + c, 0) })).filter(q => q.t.x > x0 && q.t.x < x1 && q.t.z > z0 && q.t.z < z1 && q.t.y > 3.8).sort((a, c) => (c.t.y - a.t.y) * 900 + c.n - a.n)[0]; if (!best) return null;
+    const { o, t } = best, d = o.dim; let at = null, sc = -1e9; for (let k = 0, z = 0; z < d; z++) for (let y = 0; y < d; y++) for (let x = 0; x < d; x++, k++) if (o.vox[k]) { const l = [(x + .5) / d - .5, (y + .5) / d - .5, (z + .5) / d - .5], v = l[1] * 2 - Math.hypot(l[0], l[2]) * .8; if (v > sc) { sc = v; at = l; } } const r = turnBy(at, o.rb.rotation()); return [t.x + r[0], t.y + r[1], t.z + r[2]];
+  }
+  P.smash = function* (kind, area, most) { if (tools.id !== 'hammer') tools.choose('hammer', true); for (let n = 0; n < most; n++) { const p = top(kind, area); if (!p) return; yield* glide(p, 6); yield; press(true); yield* P.wait(2); let_(); yield* P.wait(12); } };
+  P.melt = function* (kind, area, most) { if (tools.id !== 'fire') tools.choose('fire', true); let n = 0; for (; n < most; n += 5) { const p = top(kind, area); if (!p) break; if (!n) { yield* glide(p); press(false); } spot = p; yield* P.wait(5); } let_(); yield; };
+  P.stones = ([x0, x1, z0, z1]) => bodies.list.filter(o => o && o.kind === 'stone').map(o => { const t = o.rb.translation(); return [t.x, t.y, t.z]; }).filter(t => t[0] > x0 && t[0] < x1 && t[2] > z0 && t[2] < z1).sort((a, c) => (c[1] - a[1]) * 4 + c[2] - a[2]);
+  return P;
+}

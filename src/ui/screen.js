@@ -20,7 +20,7 @@ const starsText = n => n === 2 ? 'трёх' : 'двух';
 const row = (a, b, look = '') => { const d = document.createElement('div'), x = document.createElement('span'), y = document.createElement('b'); x.textContent = a; y.textContent = b; d.append(x, y); d.className = look; return d; }; // строка итога
 export function createScreen(root) { // root: страница или теневое дерево второго игрока
   const me = {}, $ = id => root.getElementById(id); let shown = '', hintUntil = 0, bagShown = null;
-  drawIcon($('back').firstChild, 'back'); drawIcon($('rewind').firstElementChild, 'back');
+  drawIcon($('back').firstChild, 'back'); drawIcon($('tip').firstChild, 'bulb'); drawIcon($('ghost'), 'hand'); drawIcon($('rewind').firstElementChild, 'back');
 
   me.score = (points, kicks) => { const k = points + '/' + kicks; if (k === shown) return; shown = k; $('points').textContent = num(points); $('kicks').textContent = kicks; };
   let said = ''; me.touch = false; me.who = undefined; me.hint = (text, ms = 5200) => { said = text; $('hint').textContent = words(text, me.touch, me.who); hintUntil = performance.now() + ms; $('hint').classList.toggle('on', !!text); };
@@ -28,6 +28,9 @@ export function createScreen(root) { // root: страница или тенев
   me.fingers = on => { me.touch = on; retell(); }; me.seat = who => { if (me.who === who) return; me.who = who; retell(); };
   let foundUntil = 0; me.tick = now => { if (hintUntil && now > hintUntil) { $('hint').classList.remove('on'); hintUntil = 0; } if (foundUntil && now > foundUntil) { foundUntil = 0; $('found').hidden = true; } };
   me.hinting = () => hintUntil > 0;
+  me.point = id => { for (const b of $('bar').children) { b.classList.remove('point'); if (b.dataset.tool === id) { void b.offsetWidth; b.classList.add('point'); } } }; // вот этот инструмент
+  me.show = on => { $('show').hidden = !on; $('game').classList.toggle('showing', on); };
+  me.ghost = (at, down) => { const c = $('ghost'); c.hidden = !at; if (at) { c.style.left = (at.x + 1) * 50 + '%'; c.style.top = (1 - at.y) * 50 + '%'; c.classList.toggle('down', down); } }; // рука робота
   me.undo = sec => { $('undo').hidden = !sec; if (sec) $('undoLeft').textContent = sec; };
   me.pulse = on => $('return').classList.toggle('pulse', on);
   me.pop = (text, at) => { const s = document.createElement('span'); s.textContent = text; s.style.left = (at.x + 1) * 50 + '%'; s.style.top = (1 - at.y) * 50 + '%'; $('fx').append(s); setTimeout(() => s.remove(), 1100); };
@@ -81,7 +84,7 @@ export function createScreen(root) { // root: страница или тенев
   me.openBook = on => { $('book').hidden = !on; $('found').hidden = true; foundUntil = 0; if (on) { $('book').scrollTop = 0; $('bookClose').focus({ preventScroll: true }); } }; me.reading = () => !$('book').hidden;
   me.place = p => me.hint(p.full + '. ' + p.note, 7000);
   me.closeWon = () => { $('won').hidden = true; }; me.isWon = () => !$('won').hidden;
-  me.world = (on, maze = false) => { $('places').hidden = !on; $('howFly').hidden = !on; $('how').hidden = on || maze; $('howRoll').hidden = !maze; $('time').hidden = !on; $('return').textContent = on ? 'Шар сюда' : 'Вернуть шар'; $('return').hidden = maze; $('quest').hidden = !maze; $('news').hidden = true; $('oops').hidden = true; $('won').classList.remove('maze'); $('game').classList.toggle('maze', maze); };
+  me.world = (on, maze = false) => { $('places').hidden = !on; $('howFly').hidden = !on; $('how').hidden = on || maze; $('howRoll').hidden = !maze; $('time').hidden = !on; $('return').textContent = on ? 'Шар сюда' : 'Вернуть шар'; $('return').hidden = maze; $('tip').hidden = on || maze; $('quest').hidden = !maze; $('news').hidden = true; $('oops').hidden = true; $('won').classList.remove('maze'); $('game').classList.toggle('maze', maze); };
   // ---------- лабиринт ----------
   const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; let newsUntil = 0;
   me.land = name => { $('landName').textContent = name; };

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STAGES, SANDBOX, T, stageById, groundOf } from '../../src/stages.js';
 import { WORLD } from '../../src/config.js';
-import { readFileSync } from 'node:fs';
+import { wayOf } from '../../src/play/ways.js';
 
 const { BX, BY, BZ } = WORLD, at = (g, x, y, z) => x < 0 || y < 0 || z < 0 || x >= BX || y >= BY || z >= BZ ? 0 : g[x + BX * (y + BY * z)];
 const cell = v => Math.floor(v + 1e-6);
@@ -37,7 +37,7 @@ for (const s of STAGES) {
   });
 }
 test('каждый способ каждого этапа проходит робот', () => { // этап без проверенных способов в игру не попадает
-  const robot = readFileSync(new URL('../robot/ways.mjs', import.meta.url), 'utf8'); for (const s of STAGES) { assert.ok(s.tools.length >= 2, s.name + ': способ всего один'); for (const t of s.tools) assert.ok(robot.includes(`['${s.id}', '${t}',`), `${s.name}: способ ${t} роботом не проверен`); }
+  for (const s of STAGES) { assert.ok(s.tools.length >= 2, s.name + ': способ всего один'); for (const t of s.tools) assert.ok(wayOf(s.id, t), `${s.name}: способ ${t} роботом не проверен`); }
 });
 test('с дорожки и площадки нельзя скатиться с острова', () => {
   for (const s of STAGES) { const g = groundOf(s), y = s.top ?? 4, seen = new Set(), q = [[11, 8]]; while (q.length) { const [x, z] = q.pop(), k = x + ',' + z; if (seen.has(k) || at(g, x, y, z)) continue; seen.add(k); assert.ok([1, 2, 3, 4, 5].some(d => at(g, x, y - d, z)), `${s.name}: обрыв у ${k}`); q.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]); } assert.ok(seen.size > 5 && seen.size < 60, `${s.name}: дорожка из ${seen.size} клеток`); }
