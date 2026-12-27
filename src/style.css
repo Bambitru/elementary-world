@@ -93,7 +93,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #load b{font:400 clamp(20px,4cqw,38px)/1.3 var(--pix);color:var(--hi);text-align:center}
 #stop{z-index:5}
 @container(max-width:1400px){#how,#howFly{display:none}}
-@container(max-width:1180px){#score{top:72px}#rewind{top:132px}}
+@container(max-width:1275px){#score{top:72px}#rewind{top:132px}}
 @container(max-width:760px){
   #bar:not(.big){display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));width:min(calc(var(--n)*84px + 12px),calc(100cqw - 20px))}
   #low{bottom:10px;gap:12px}
@@ -190,7 +190,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #found b{display:block;font-size:17px;font-weight:600;color:var(--hi)}#found small{font-size:14px;color:var(--dim)}
 /* показ: робот проходит этап, его рука видна поверх мира */
 #show{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;padding:9px 10px 9px 18px;z-index:3;white-space:nowrap}#show b{font:400 12px/1 var(--pix);color:var(--hi)}#show .btn{height:36px}
-@container(max-width:1180px){#show{top:72px}}@container(max-width:760px){#show{top:62px}}.showing #score{display:none}
+@container(max-width:1275px){#show{top:72px}}@container(max-width:760px){#show{top:62px}}.showing #score{display:none}
 #ghost{position:absolute;width:44px;height:44px;margin:-6px 0 0 -16px;image-rendering:pixelated;pointer-events:none;filter:drop-shadow(0 3px 0 #0b152299);transition:transform .08s}#ghost.down{transform:scale(.84)}
 .showing #bar button{pointer-events:none}.showing #undo{display:none}
 #bar .point{animation:point .5s 9 alternate}@keyframes point{from{background:#223b55}to{background:#c98a12;color:#fff}}
