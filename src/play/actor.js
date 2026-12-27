@@ -14,7 +14,7 @@ export function createActor({ game, tools, input, camera, bodies, bus }) {
   P.till = function* (test, most) { for (let i = 0; i < most; i++) { if (test()) return true; yield; } return test(); };
   P.on = () => game.mech.on; P.twin = () => game.twin; P.done = () => game.done(); P.dammed = () => bodies.list.some(o => o && o.pinned); P.lit = () => !!heard.blast || bodies.list.some(o => o && o.fuse > 0);
   P.ball = () => { const t = bodies.ball.rb.translation(); return { x: t.x, y: t.y, z: t.z }; };
-  function* glide(to, k = GLIDE) { const from = spot || to; for (let i = 1; i <= k; i++) { spot = to.map((v, a) => from[a] + (v - from[a]) * ease(i / k)); yield; } spot = to; } // курсор едет, а не прыгает: за ним можно уследить
+  function* glide(to, k = GLIDE) { const from = spot || to; if (spot && Math.hypot(...to.map((v, a) => v - spot[a])) < .05) { yield; return; } /* уже на месте */ for (let i = 1; i <= k; i++) { spot = to.map((v, a) => from[a] + (v - from[a]) * ease(i / k)); yield; } spot = to; } // курсор едет, а не прыгает: за ним можно уследить
 
   P.use = function* (id, points, n) { // держать нажатым и вести по точкам, у каждой n шагов
     if (tools.id !== id) tools.choose(id, true); yield* glide(points[0]); press(false); for (const p of points) { const k = Math.min(6, n >> 1); if (p !== points[0]) yield* glide(p, k); spot = p; yield* P.wait(p === points[0] ? n : n - k); } let_(); yield;
@@ -28,7 +28,11 @@ export function createActor({ game, tools, input, camera, bodies, bus }) {
     const [x0, x1, z0, z1] = game.stage.pad, goal = [(x0 + x1) / 2, (z0 + z1) / 2];
     for (let i = 0; i < most && !game.done(); i++) { if (game.won > 0) { yield* P.till(game.done, 30); continue; } const b = P.ball(), to = b.x < gate ? [gate + 1.4, z] : goal, d = [to[0] - b.x, to[1] - b.z], l = Math.hypot(...d) || 1; yield* P.kick(d[0] / l * 3.7, d[1] / l * 3.7); yield* P.till(game.done, 58); } yield* P.till(game.done, 40);
   };
-  P.open = function* (most) { P.must(yield* P.till(() => game.mech.on && (!game.mech.spec.moves || game.mech.open === 1), most), 'механизм не сработал'); };
+  P.opened = () => game.mech.on && (!game.mech.spec.moves || game.mech.open === 1);
+  P.open = function* (most) { P.must(yield* P.till(P.opened, most), 'механизм не сработал'); };
+  P.work = function* (act, tries, rest = 0) { // повторять дело, пока механизм не сработает до конца: пар мог остыть на полпути, тогда добавляем ещё
+    for (let i = 0; i < tries && !P.opened(); i++) { if (!P.on()) { yield* act(i); yield* P.till(P.on, rest); } if (P.on()) yield* P.till(() => P.opened() || !P.on(), 320); } P.must(P.opened(), 'механизм не сработал');
+  };
 
   // верхний уцелевший кубик самого высокого куска в области [x0, x1, z0, z1]: туда целится человек
   function top(kind, [x0, x1, z0, z1]) {
