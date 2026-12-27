@@ -5,6 +5,8 @@ import { MAZE, STAGES, SANDBOX } from '../stages.js';
 import { KEYS } from '../maze/lands.js';
 import { PAGES } from '../book.js';
 import { KINDS } from '../objects.js';
+import { SKINS, gemsOf, isMine, lack, skinOf, starsOf } from '../skins.js';
+import { drawBall } from './ball.js';
 import { KICK, START, STAR2, STAR3, WAYS_TOTAL, isOpen, openTools, rating, stars, waysFound } from '../score.js';
 
 export const TOOLS = { // название, подсказка, за что платят
@@ -71,6 +73,7 @@ export function createScreen(root) { // root: страница или тенев
     const w = $('ways'), got = save.ways[stage.id] || []; w.textContent = ''; if (!free && stage !== MAZE) for (const t of stage.tools) { const c = icon(t, got.includes(t) ? 'got' : ''); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Способ ${BY[t]}: ${got.includes(t) ? 'найден' : 'не найден'}`); w.append(c); }
   };
 
+  const gift = list => { const text = list.filter(Boolean).join('\n'); $('gift').hidden = !text; $('gift').textContent = text; }, dress = list => { const any = !!(list && list.length); $('tryOn').hidden = !any; return any ? (list.length > 1 ? 'Новые наряды для шара: ' : 'Новый наряд для шара: ') + list.map(s => s.name.toLowerCase()).join(', ') + '.' : ''; };
   me.won = (r, { stage, spent, kicks, tape = 0 }) => { // r: итог из правил счёта; tape: сколько очков у записи, 0: записи нет
     $('tapeWon').hidden = !tape; $('tapeWon').textContent = tape === r.points ? 'Смотреть запись' : `Смотреть лучшую: ${num(tape)}`;
     [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i < r.stars ? 'got' : ''; });
@@ -78,7 +81,7 @@ export function createScreen(root) { // root: страница или тенев
     $('sum').replaceChildren(row('Ресурсы', spent >= .5 ? '−' + num(spent) : '0'), row('Толчки: ' + kicks, kicks ? '−' + Math.round((1 - KICK ** kicks) * 100) + '%' : '0%'), row('Очки', num(r.points), 'big'), row(fresh ? 'Новый рекорд, было' : 'Рекорд', num(fresh ? r.before : Math.max(r.before, r.points))));
     const all = stage.tools.length, got = (r.save.ways[stage.id] || []).length, text = [r.way ? `Пройдено ${BY[r.way]}.` : 'Пройдено без инструментов!', got < all ? `Найдено способов: ${got} из ${all}.` : 'Все способы найдены.'];
     if (r.stars < 3) text.push(`До ${starsText(r.stars)} звёзд не хватило ${num((r.stars === 2 ? STAR3 : STAR2) - r.points)}.`); text.push(`Рейтинг за все этапы: ${num(rating(r.save))}.`);
-    $('gift').hidden = !r.rewards.length; $('gift').textContent = r.rewards.length ? 'В песочнице появилось: ' + r.rewards.map(t => TOOLS[t][0].toLowerCase()).join(', ') + '.' : '';
+    gift([r.rewards.length ? 'В песочнице появилось: ' + r.rewards.map(t => TOOLS[t][0].toLowerCase()).join(', ') + '.' : '', dress(r.skins)]);
     $('wonText').textContent = text.join(' '); $('next').textContent = stage.n < STAGES.length ? 'Дальше' : 'В лабиринт'; $('won').hidden = false; $('next').focus({ preventScroll: true });
   };
   // ---------- гонка вдвоём ----------
@@ -92,11 +95,23 @@ export function createScreen(root) { // root: страница или тенев
   };
   // ---------- книга открытий ----------
   me.pages = list => { // открытые страницы с пояснением, закрытые с загадкой
-    $('bookOpen').textContent = `Книга открытий: ${list.length} из ${PAGES.length}`; $('bookCount').textContent = list.length < PAGES.length ? `Открыто ${list.length} из ${PAGES.length}. Чтобы открыть страницу, сделайте это сами.` : 'Открыты все страницы!'; const box = $('pages'); box.textContent = '';
+    $('bookOpen').textContent = `Книга: ${list.length} из ${PAGES.length}`; $('bookCount').textContent = list.length < PAGES.length ? `Открыто ${list.length} из ${PAGES.length}. Чтобы открыть страницу, сделайте это сами.` : 'Открыты все страницы!'; const box = $('pages'); box.textContent = '';
     for (const p of [...PAGES].sort((a, b) => list.includes(b.id) - list.includes(a.id))) { const got = list.includes(p.id), d = document.createElement('div'), way = document.createElement('div'), name = document.createElement('b'), text = document.createElement('p'), sign = t => { const s = document.createElement('i'); s.textContent = t; return s; }; d.className = 'page' + (got ? '' : ' shut'); way.append(icon(p.from), sign('+'), icon(p.by), sign('='), icon(p.to)); name.textContent = got ? p.name : 'Ещё не открыто'; text.textContent = got ? p.text : p.riddle; d.append(way, name, text); box.append(d); }
   };
-  me.found = (p, n) => { drawIcon($('found').firstElementChild, p.to); $('foundName').textContent = p.name; $('foundCount').textContent = `Новое открытие! ${n} из ${PAGES.length}`; $('found').hidden = false; foundUntil = performance.now() + 6000; };
+  let opens = 'book'; me.foundOpens = () => opens; /* что откроет щелчок по находке */ me.found = (p, n) => { opens = 'book'; $('found').title = 'Открыть книгу'; drawIcon($('found').firstElementChild, p.to); $('foundName').textContent = p.name; $('foundCount').textContent = `Новое открытие! ${n} из ${PAGES.length}`; $('found').hidden = false; foundUntil = performance.now() + 6000; };
   me.openBook = on => { $('book').hidden = !on; $('found').hidden = true; foundUntil = 0; if (on) { $('book').scrollTop = 0; $('bookClose').focus({ preventScroll: true }); } }; me.reading = () => !$('book').hidden;
+  // ---------- примерочная ----------
+  const MANY = { stars: ['звезда', 'звезды', 'звёзд'], gems: ['кристалл', 'кристалла', 'кристаллов'] }, price = s => s.need.stars ? 'stars' : 'gems', quiet = matchMedia('(prefers-reduced-motion:reduce)').matches; let wardrobe = null, seen = null, eyed = null, spun = .5; // что надето, что в зеркале, на что навели
+  const cards = SKINS.map(s => { const b = document.createElement('button'), c = document.createElement('canvas'), name = document.createElement('b'), i = document.createElement('i'); b.type = 'button'; b.className = 'skin'; b.dataset.skin = s.id; name.textContent = s.name; b.append(c, name, i); b.onclick = () => { me.look(s); if (me.onWear) me.onWear(s.id); }; b.onpointerenter = () => { eyed = s; }; b.onpointerleave = () => { if (eyed === s) { eyed = null; drawBall(c, s, .5, { size: 60, shut: b.classList.contains('shut') }); } }; return b; }); $('rack').append(...cards);
+  me.skins = save => { wardrobe = save; $('skinsOpen').title = `На шаре: ${skinOf(save).name.toLowerCase()} (O)`; if (me.fitting()) rack(); };
+  function rack() { // вешалка: свои наряды цветные, остальные тенью и с ценой
+    const on = skinOf(wardrobe); cards.forEach((b, i) => { const s = SKINS[i], mine = isMine(wardrobe, s.id), k = price(s); b.classList.toggle('shut', !mine); b.setAttribute('aria-pressed', s === on); drawBall(b.firstChild, s, .5, { size: 60, shut: !mine }); b.lastChild.textContent = mine ? s === on ? 'Надет' : '' : `Ещё ${lack(wardrobe, s)} ${k === 'stars' ? '★' : '◆'}`; b.setAttribute('aria-label', `${s.name}, ${mine ? s === on ? 'надет' : 'можно надеть' : 'ещё ' + many(lack(wardrobe, s), ...MANY[k])}`); });
+    $('skinsCount').textContent = wardrobe.all ? 'Открыто всё, выбирайте любой' : `У вас ${many(starsOf(wardrobe), ...MANY.stars)} и ${many(gemsOf(wardrobe), ...MANY.gems)}. Они не тратятся`; me.look(seen || on);
+  }
+  me.look = s => { seen = s; const mine = isMine(wardrobe, s.id), k = price(s), [name, about, more] = $('mirror').lastElementChild.children; name.textContent = s.name; about.textContent = s.about; more.textContent = mine ? '' : `Откроется, когда будет ${many(s.need[k], ...MANY[k])}${k === 'gems' ? ' из лабиринта' : ''}. Не хватает ${lack(wardrobe, s)}`; $('mirror').classList.toggle('shut', !mine); drawBall($('mirror').firstElementChild, s, spun, { size: 132 }); };
+  me.openSkins = on => { $('skins').hidden = !on; $('found').hidden = true; foundUntil = 0; if (on) { seen = null; rack(); $('skins').scrollTop = 0; $('skinsClose').focus({ preventScroll: true }); } }; me.fitting = () => !$('skins').hidden;
+  let spunAt = 0; me.spin = now => { if (!me.fitting() || !seen || quiet || now - spunAt < 33) return; spun += Math.min(.1, (now - spunAt) / 1000) * .9; spunAt = now; drawBall($('mirror').firstElementChild, seen, spun, { size: 132 }); if (eyed) { const b = cards[SKINS.indexOf(eyed)]; drawBall(b.firstChild, eyed, spun, { size: 60, shut: b.classList.contains('shut') }); } }; // шар в зеркале поворачивается
+  me.newSkins = list => { opens = 'skins'; $('found').title = 'Открыть примерочную'; drawBall($('found').firstElementChild, list[0], .5, { size: 60 }); $('foundName').textContent = list.map(s => s.name).join(', '); $('foundCount').textContent = 'Новый наряд для шара! Он в примерочной'; $('found').hidden = false; foundUntil = performance.now() + 7000; };
   me.place = p => me.hint(p.full + '. ' + p.note, 7000);
   me.closeWon = () => { $('won').hidden = true; }; me.isWon = () => !$('won').hidden;
   me.world = (on, maze = false) => { $('places').hidden = !on; $('howFly').hidden = !on; $('how').hidden = on || maze; $('howRoll').hidden = !maze; $('time').hidden = !on; $('return').textContent = on ? 'Шар сюда' : 'Вернуть шар'; $('return').hidden = maze; $('tip').hidden = on || maze; $('quest').hidden = !maze; $('news').hidden = true; $('oops').hidden = true; $('won').classList.remove('maze'); $('game').classList.toggle('maze', maze); };
@@ -111,12 +126,12 @@ export function createScreen(root) { // root: страница или тенев
   };
   me.news = (id, { name, kind }, about) => { drawIcon($('news').firstElementChild, id); $('newsName').textContent = (kind === 'element' ? 'Новый элемент: ' : kind === 'skill' ? 'Новое умение: ' : '') + name; $('newsText').textContent = words(about, me.touch, me.who); $('news').hidden = false; newsUntil = performance.now() + 6500; };
   me.oops = why => { $('oops').hidden = !why; $('oopsText').textContent = why; };
-  me.mazeWon = (r, was, save) => {
+  me.mazeWon = (r, was, save, fresh = []) => {
     const n = stars(r.points); [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i < n ? 'got' : ''; });
-    $('sum').replaceChildren(row('Время', clock(r.time)), row('Откатов времени', r.backs), row('Кристаллы', `${r.gems} из ${r.all}`), row('Очки', num(r.points), 'big'), row(was && r.points > was.points ? 'Новый рекорд, было' : 'Рекорд', num(was ? r.points > was.points ? was.points : was.points : r.points))); $('gift').hidden = true;
+    $('sum').replaceChildren(row('Время', clock(r.time)), row('Откатов времени', r.backs), row('Кристаллы', `${r.gems} из ${r.all}`), row('Очки', num(r.points), 'big'), row(was && r.points > was.points ? 'Новый рекорд, было' : 'Рекорд', num(was ? r.points > was.points ? was.points : was.points : r.points))); gift([dress(fresh)]);
     $('tapeWon').hidden = true; $('wonText').textContent = `Лабиринт пройден! Каждый откат отнимает полтора процента, кристаллы дают до трети очков. Рейтинг за все этапы: ${num(rating(save))}.`; $('next').textContent = 'В песочницу'; $('won').hidden = false; $('next').focus({ preventScroll: true });
   };
-  me.time = name => { $('time').textContent = 'Время суток: ' + name; };
+  me.time = name => { $('time').textContent = 'Время: ' + name; };
   me.wait = text => { $('load').lastElementChild.textContent = text; $('load').hidden = false; };
   me.panel = open => { const v = open ?? $('panel').hidden; $('panel').hidden = !v; $('more').setAttribute('aria-expanded', v); };
   me.pressed = (id, on) => { $(id).setAttribute('aria-pressed', on); if (id === 'pause') { drawIcon($('tapePause').firstChild, on ? 'play' : 'pause'); $('tapePause').setAttribute('aria-label', on ? 'Дальше' : 'Пауза'); } };

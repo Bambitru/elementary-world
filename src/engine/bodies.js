@@ -217,7 +217,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     return { data: F, nb };
   }
   const ink = c => c[0] | c[1] << 8 | c[2] << 16;
-  function skin(o) { // видимые кубики предмета
+  function shell(o) { // видимые кубики предмета
     const n = o.dim, a = new Uint32Array(VSLOT * 2), has = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < n && y < n && z < n && o.vox[x + n * (y + n * z)]; let c = 0;
     for (let k = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, k++) {
       if (!o.vox[k] || c >= VSLOT || SIX.every(d => has(x + d[0], y + d[1], z + d[2]))) continue;
@@ -226,7 +226,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     return a;
   }
   function flush(put) { // отдать видеокарте то, что изменилось
-    for (const slot of gone.splice(0)) if (!me.list[slot]) put(slot, new Uint32Array(VSLOT * 2)); for (const o of me.list) if (o && o.dirty) { put(o.slot, skin(o)); o.dirty = false; }
+    for (const slot of gone.splice(0)) if (!me.list[slot]) put(slot, new Uint32Array(VSLOT * 2)); for (const o of me.list) if (o && o.dirty) { put(o.slot, shell(o)); o.dirty = false; }
   }
 
   // ---------- перемотка ----------

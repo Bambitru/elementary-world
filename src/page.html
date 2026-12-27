@@ -41,18 +41,19 @@
   <button class="btn" id="maze" type="button" aria-pressed="false">Лабиринт</button>
   <button class="btn" id="sandbox" type="button" aria-pressed="false">Песочница</button>
   <p id="rating"></p>
-  <button class="btn" id="bookOpen" type="button">Книга открытий</button>
-  <button class="btn" id="openAll" type="button" aria-pressed="false">Открыть всё</button>
-  <button class="btn" id="rich" type="button" aria-pressed="true" title="G">Красивая графика</button>
-  <button class="btn" id="sound" type="button" title="V">Звук: громко</button>
-  <button class="btn" id="time" type="button" title="N" hidden>Время суток: день</button>
-  <button class="btn" id="full" type="button" aria-pressed="false" hidden>На весь экран</button>
-  <button class="btn" id="two" type="button" aria-pressed="false">Два игрока</button>
-  <button class="btn" id="raceOpen" type="button" hidden>Гонка</button>
-  <button class="btn" id="turn" type="button" aria-pressed="false" hidden>Сесть напротив</button>
-  <button class="btn" id="pause" type="button" aria-pressed="false" title="Пробел">Пауза</button>
-  <button class="btn" id="slow" type="button" aria-pressed="false" title="F">Медленно</button>
-  <button class="btn" id="heat" type="button" aria-pressed="false" title="T">Тепло</button>
+  <button class="btn half" id="skinsOpen" type="button" title="O">Примерочная</button>
+  <button class="btn half" id="bookOpen" type="button" title="Книга открытий">Книга</button>
+  <button class="btn half" id="two" type="button" aria-pressed="false">Два игрока</button>
+  <button class="btn half" id="raceOpen" type="button" hidden>Гонка</button>
+  <button class="btn half" id="turn" type="button" aria-pressed="false" hidden>Сесть напротив</button>
+  <button class="btn half" id="full" type="button" aria-pressed="false" hidden>На весь экран</button>
+  <button class="btn half" id="rich" type="button" aria-pressed="true" title="G">Красивая графика</button>
+  <button class="btn half" id="sound" type="button" title="V">Звук: громко</button>
+  <button class="btn half" id="time" type="button" title="N" hidden>Время: день</button>
+  <button class="btn half" id="openAll" type="button" aria-pressed="false">Открыть всё</button>
+  <button class="btn half" id="pause" type="button" aria-pressed="false" title="Пробел">Пауза</button>
+  <button class="btn half" id="slow" type="button" aria-pressed="false" title="F">Медленно</button>
+  <button class="btn half" id="heat" type="button" aria-pressed="false" title="T">Тепло</button>
   <p id="info"></p>
   <p id="gpuTip" hidden>Игра идёт на встроенной видеокарте. Чтобы включить мощную, откройте в Windows «Система», «Дисплей», «Графика», добавьте браузер и выберите «Высокая производительность».</p>
 </div>
@@ -74,7 +75,7 @@
   <div id="sum"></div>
   <p id="gift" hidden></p>
   <p id="wonText"></p>
-  <div class="go"><button class="btn main" id="next" type="button">Дальше</button><button class="btn" id="better" type="button">Улучшить</button><button class="btn" id="tapeWon" type="button" title="P" hidden>Смотреть запись</button></div>
+  <div class="go"><button class="btn main" id="next" type="button">Дальше</button><button class="btn" id="better" type="button">Улучшить</button><button class="btn" id="tapeWon" type="button" title="P" hidden>Смотреть запись</button><button class="btn" id="tryOn" type="button" title="O" hidden>Примерить</button></div>
 </div>
 <div id="race" aria-label="Гонка" hidden><i id="raceOther"></i><i id="raceMe"></i><b id="raceText"></b></div>
 <div id="raceCount" role="status" hidden></div>
@@ -88,6 +89,11 @@
   <p id="bookCount"></p>
   <div id="pages"></div>
   <div class="go"><button class="btn main" id="bookClose" type="button">Закрыть</button></div>
+</div>
+<div id="skins" class="box dlg" role="dialog" aria-labelledby="skinsTitle" hidden>
+  <h2 id="skinsTitle">Примерочная</h2>
+  <div id="fit"><div id="mirror"><canvas aria-hidden="true"></canvas><div role="status"><b></b><p></p><small></small></div></div><div id="rack" role="group" aria-label="Наряды для шара"></div></div>
+  <div class="go"><button class="btn main" id="skinsClose" type="button">Закрыть</button><p id="skinsCount"></p></div>
 </div>
 <div id="load"><b>Элементарный мир</b><span>Собираю остров…</span></div>
 <div id="stop" class="box dlg" role="alert" hidden><h2>Не получилось</h2><p id="stopText"></p></div>
