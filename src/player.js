@@ -88,7 +88,7 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
     draw.beat(now); begun ||= now; if (asleep || now - last > 1000) { listen(0, true); last = fpsAt = now; frames = 0; return; } if (matter.busy()) return; // видеокарта не успевает: не копим очередь
     const seconds = Math.min(.1, (now - last) / 1000 || 0); last = now; frames++;
     fly(0); if (undo(seconds) || holdBack && !tips.on && !screen.isWon() && !view.hold && goBack(seconds)) acc = 0; else {
-      if (rewind.active) stopBack(); if (view.pause || view.hold) { acc = 0; input.used(); } else { acc += seconds; let k = 0; while (acc >= DT - .0008 && k < 2) { step(now, view.slow ? .2 : 1); acc -= DT; k++; } if (k === 2) acc = Math.min(acc, DT); }
+      if (rewind.active) stopBack(); if (view.pause || view.hold) { acc = 0; input.used(); } else { acc += seconds; let k = 0; while (acc >= DT - .0008 && k < 2) { step(now, view.slow && !tips.on ? .2 : 1); /* робот считает шаги, поэтому показывает на обычной скорости */ acc -= DT; k++; } if (k === 2) acc = Math.min(acc, DT); }
       mix = view.pause || view.hold ? 1 : Math.min(1, Math.max(0, acc / DT)); if (!game.quest.on) fly(seconds);
     }
     frame(now, seconds); listen(seconds); if (!drawn) { drawn = true; gpu.dev.queue.onSubmittedWorkDone().then(screen.ready); } // заставка уходит, когда остров уже виден
