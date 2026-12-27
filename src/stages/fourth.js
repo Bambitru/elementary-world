@@ -114,7 +114,7 @@ export const FOURTH = [
   {
     id: 'factory', n: 30, name: 'Завод', theme: 0, light: 'dusk', power: true, tools: ['magnet', 'hand'], price: { magnet: 45, hand: 75 }, gives: [],
     hint: 'Насос поднимет шар, но наверху дует вентилятор. Одно железо держит его ток, а насосу железа как раз не хватает',
-    ball: [5, 4.76, 9], back: [5, 4.76, 9], pad: [10.7, 13, 8, 10], top: 6, trap: null, cam: { yaw: -.30, pitch: .64, dist: 22, tx: 7.6, ty: 4.8, tz: 7.6 }, kick: { max: 7.4, up: .12 }, help: () => '',
+    ball: [5, 4.76, 9], back: [5, 4.76, 9], pad: [10.7, 13, 8, 10], top: 6, trap: null, cam: { yaw: -.30, pitch: .66, dist: 23.5, tx: 7.6, ty: 4.4, tz: 8.7 }, kick: { max: 7.4, up: .12 }, help: () => '',
     ground(g) {
       g.base(P.CONCRETE, P.DARK); g.set(1, 14, 2, 2, 12, 14, P.DARK); g.set(1, 14, 3, 3, 12, 14, P.CONCRETE); g.set(1, 7, 1, 4, 1, 5, P.DARK); g.set(2, 5, 3, 4, 3, 4, 0);
       g.set(2, 5, 4, 4, 5, 5, T.GLASS); g.set(1, 6, 4, 7, 7, 10, T.GLASS); g.set(1, 1, 4, 7, 7, 10, P.SILVER); g.set(2, 2, 4, 7, 8, 9, 0); g.set(4, 5, 4, 7, 8, 9, 0); g.set(3, 3, 4, 4, 8, 9, 0); g.set(6, 6, 6, 7, 8, 9, 0);
