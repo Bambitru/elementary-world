@@ -16,8 +16,9 @@ export function createTips({ game, screen, input, camera, tools, actor, now = ()
   function start(w) { until = 0; const kept = game.startShow(); run = { kept, stage: game.stage, cam: { ...camera.goal }, tool: tools.id, steps: 0, rest: 0, gen: null }; input.lock(true); Object.assign(camera.goal, game.stage.cam); screen.show(true); screen.hint(w.place, 9000); run.gen = actor.play(w); }
   function finish(say) { const { kept, cam, tool } = run; run = null; actor.drop(); game.endShow(kept); Object.assign(camera.goal, cam); tools.choose(tool, true); input.lock(false); screen.show(false); screen.hint(say, 7000); }
   me.stop = () => { if (run) finish('Всё стоит так, как было до показа'); };
+  me.check = () => { if (run && (game.stage !== run.stage || !game.showing)) { run = null; actor.drop(); input.lock(false); screen.show(false); } }; // ушли на другой этап: возвращать нечего
   me.step = () => { // перед каждым шагом мира
-    if (!run) return; if (game.stage !== run.stage || !game.showing) { run = null; actor.drop(); input.lock(false); screen.show(false); return; } // ушли на другой этап: возвращать нечего
+    me.check(); if (!run) return;
     if (game.done()) { if (++run.rest > REST) finish('Вот так. Теперь ваша очередь: всё стоит, как до показа'); return; }
     let end = ++run.steps > LONG; try { end ||= run.gen.next().done && !game.done(); } catch (e) { console.warn('показ:', e.message); end = true; } if (end) return finish('У робота в этот раз не вышло. Попробуйте сами: ' + me.way.place[0].toLowerCase() + me.way.place.slice(1)); actor.track();
   };

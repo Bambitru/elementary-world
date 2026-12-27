@@ -49,8 +49,8 @@ fn posAt(uv:vec2f,z:f32)->vec3f{ return V.eye.xyz+rayAt(uv)*z; }
     let t=V.eye.w; let w2=(P.xz/S); let rip=(noise4(w2*0.11+t*vec2f(0.012,0.009)).rg+noise4(w2*0.23-t*vec2f(0.010,0.016)).rg-1.0)*0.16*max(N.y,0.0); N=normalize(N+vec3f(rip.x,0.0,rip.y));
     let ray=rayAt(uv); let len=length(ray); let d=ray/len; let v=-d; let behind=textureLoad(lin,p,0).r; let chord=textureSampleLevel(wt,smp,uv,0.0).r; let th=clamp(min((behind-z)*len,chord*0.62+0.25)/S,0.0,4.0);
     let off=vec2f(dot(N,V.r.xyz)/V.r.w,-dot(N,V.u.xyz)/V.u.w)*(0.055+0.10*min(th,1.5))*S/z*0.8; var ub=clamp(uv+off,e,1.0-e); if(textureLoad(lin,vec2i(ub*V.size.xy),0).r<z-0.1){ ub=uv; }
-    let L=volAt(P+N*1.2); let sh=shadowAt(P,N)*(0.35+0.65*L.r); let T=exp(-mix(mix(vec3f(1.75,0.46,0.20),vec3f(1.80,0.20,0.50),sea),vec3f(0.42,1.15,3.6),oil)*th*1.5); let amb=mix(V.hor.rgb,V.zen.rgb,0.5)*(0.35+0.65*L.r);
-    let glow=vec3f(1.0,0.30,0.055)*L.g*L.g*3.0*V.zen.w; let deepC=mix(mix(vec3f(0.006,0.150,0.330),vec3f(0.012,0.310,0.245),sea),vec3f(0.42,0.17,0.012),oil); let inner=deepC*(amb*0.95+V.sunC.rgb*sh*(0.30+0.40*max(dot(N,V.sun.xyz),0.0)))+glow*0.12;
+    let L=volAt(P+N*1.2); let sh=shadowAt(P,N)*(0.35+0.65*L.r); let T=exp(-mix(mix(vec3f(1.75,0.46,0.20),vec3f(1.90,0.20,0.85),sea),vec3f(0.42,1.15,3.6),oil)*th*1.5); let amb=mix(V.hor.rgb,V.zen.rgb,0.5)*(0.35+0.65*L.r);
+    let glow=vec3f(1.0,0.30,0.055)*L.g*L.g*3.0*V.zen.w; let deepC=mix(mix(vec3f(0.006,0.150,0.330),vec3f(0.020,0.330,0.130),sea),vec3f(0.42,0.17,0.012),oil); let inner=deepC*(amb*0.95+V.sunC.rgb*sh*(0.30+0.40*max(dot(N,V.sun.xyz),0.0)))+glow*0.12;
     var c=sceneAt(ub)*T+inner*(1.0-T)*1.55; let F=0.025+0.975*pow(1.0-max(dot(N,v),0.0),5.0); var R=reflect(d,N); if(R.y<0.0){ R.y=-R.y*0.4; } c=mix(c,sky(normalize(R))*(0.30+0.70*L.r)+glow*0.4,F*0.92);
     let h=normalize(V.sun.xyz+v); let nh=max(dot(N,h),0.0); let hb=max(dot(nB,h),0.0); c+=V.sunC.rgb*sh*(pow(nh,260.0)*3.4+pow(hb,70.0)*(0.05+0.55*lone)+pow(nh,22.0)*0.05);
     let edge=pow(1.0-max(dot(nB,v),0.0),2.5); c+=(amb+V.sunC.rgb*sh*0.35)*mix(vec3f(0.35,0.62,0.72),vec3f(0.90,0.62,0.22),oil)*edge*(0.03+0.24*lone); // светлый ободок шарика
