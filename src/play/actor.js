@@ -19,6 +19,9 @@ export function createActor({ game, tools, input, camera, bodies, bus }) {
   P.use = function* (id, points, n) { // держать нажатым и вести по точкам, у каждой n шагов
     if (tools.id !== id) tools.choose(id, true); yield* glide(points[0]); press(false); for (const p of points) { const k = Math.min(6, n >> 1); if (p !== points[0]) yield* glide(p, k); spot = p; yield* P.wait(p === points[0] ? n : n - k); } let_(); yield;
   };
+  P.blow = function* (from, to, test, most) { // ветер: нажать там, откуда дуть, повести и держать, пока не сработает
+    if (tools.id !== 'wind') tools.choose('wind', true); yield* glide(from); press(true); yield; yield* glide(to); for (let i = 0; i < most && !test(); i++) yield; let_(); yield;
+  };
   P.put = function* (id, point) { if (tools.id !== id) tools.choose(id, true); yield* glide(point); yield* P.wait(2); press(true); yield* P.wait(2); let_(); yield; }; // один щелчок
   P.carry = function* (from, via) { if (tools.id !== 'hand') tools.choose('hand', true); yield* glide(from); yield* P.wait(2); press(true); yield; for (const p of via) { yield* glide(p); yield* P.wait(16); } let_(); yield* P.wait(20); };
   P.kick = function* (dx, dz) { // потянуть шар и отпустить

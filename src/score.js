@@ -7,7 +7,7 @@ import { gemsOf, known } from './skins.js';
 export { STAR2, STAR3, stars };
 
 export const START = 1000, KICK = .9;
-export const TOOL_ORDER = ['hand', 'hammer', 'fire', 'cold', 'water', 'sand', 'salt', 'lava', 'steam', 'oil', 'powder', 'spark', 'stone', 'crate', 'ice', 'domino', 'barrel', 'iron'], IRON = 11; // железо за одиннадцать найденных способов
+export const TOOL_ORDER = ['hand', 'hammer', 'fire', 'cold', 'water', 'sand', 'salt', 'lava', 'steam', 'oil', 'powder', 'spark', 'magnet', 'wind', 'stone', 'crate', 'ice', 'domino', 'barrel', 'iron'], IRON = 11; // железо за одиннадцать найденных способов
 export const WAYS_TOTAL = STAGES.reduce((a, s) => a + s.tools.length, 0);
 
 export const spentAll = spent => Object.values(spent).reduce((a, v) => a + v, 0);

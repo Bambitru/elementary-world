@@ -9,6 +9,8 @@ import * as POWER from './wgsl/power.js';
 import * as SALT from './wgsl/salt.js';
 import * as TAPE from './wgsl/rewind.js';
 import * as WINDOW from './wgsl/window.js';
+import { PUMP } from './wgsl/air.js';
+import { JETS, airOf } from '../play/gear.js';
 import * as VIEW from '../view/wgsl.js';
 import { groundNodes } from './ground.js';
 import { LIVE, M } from '../materials.js';
@@ -16,7 +18,7 @@ import { pack, rescale, unpack } from '../play/afar.js';
 import { decode } from '../play/keepsake.js';
 
 export const TOOL = { NONE: 0, SWEEP: 1, HAMMER: 2, FIRE: 3, COLD: 4, SPARK: 5 };
-const MARKS = 2, PAR = 256, SLOT_MOVE = 11, SLOT_FIELDS = 12, SLOT_TAPE = 13, SLOT_GROUP = 14, SLOT_VIEW = 15, REQ = 65536; // параметры: 0..SUB дробные шаги, потом перемотка, склейка, свет с курсором
+const MARKS = 2, PAR = 768, SLOT_MOVE = 11, SLOT_FIELDS = 12, SLOT_TAPE = 13, SLOT_GROUP = 14, SLOT_VIEW = 15, REQ = 65536; // параметры: 0..SUB дробные шаги, потом перемотка, склейка, свет с курсором
 
 export function spotsOf(boxes, org, S) { // места для счёта веществ: в клетках окна, по восемь чисел на место
   const out = new Float32Array(24); boxes.forEach((b, i) => out.set([b[0] - org[0], b[1] - org[1], b[2] - org[2], 1 / S, b[3] - org[0], b[4] - org[1], b[5] - org[2], 0].map(v => v * S), i * 8)); return out;
@@ -61,6 +63,7 @@ export function createMatter(gpu, cfg) {
     clear: pass(BINS.CLEAR, 'сетка: очистка', [[0, buf.grid]]), p2g: pass(FLOW.P2G, 'на сетку', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.grid], [6, buf.blk], [7, buf.order]], true),
     grid: pass(FLOW.GRID, 'узлы', [[1, buf.grid], [2, buf.stat], [3, buf.body], [4, buf.react], [5, buf.pick], [6, buf.gv], [7, buf.ring]], true), catchup: pass(FLOW.CATCHUP, 'предметы: догнать', [[1, buf.body], [2, buf.ring]], true),
     g2p: pass(FLOW.G2P, 'с сетки', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.gv], [6, buf.stat], [7, buf.body], [8, buf.cnt]], true),
+    pump: pass(PUMP, 'насос', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.cnt], [6, buf.dsp]], true),
     show: pass(LIFE.SHOW, 'показ', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.cnt], [5, buf.dsp], [6, buf.body], [7, buf.react], [8, buf.elec]], true),
     snap: pass(TAPE.SNAP, 'снимок', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.cnt], [6, buf.tape]], true),
     restore: pass(TAPE.RESTORE, 'возврат', [[1, buf.tape], [2, buf.many], [3, buf.pos], [4, buf.vel], [5, buf.aff], [6, buf.str], [7, buf.dsp], [8, buf.cnt]], true),
@@ -96,7 +99,7 @@ export function createMatter(gpu, cfg) {
 
   // ---------- состояние ----------
   const me = {
-    buf, lightView, add, fill, budget: LIMIT, react: null, pick: null, touch: { burn: 0, grain: 0, wet: 0 }, zones: [], sounds: {}, power: false, zap: 0, charged: null, stale: false, blind: 0, /* blind: после перемотки ответы видеокарты ещё не пришли, верить местам рано */ /* power: на этапе есть батарея; zap: сколько шагов ещё считать ток после удара инструментом */ salty: false, /* есть ли в мире соль: без неё её проходы не работают */ turned: new Array(LIVE + 1).fill(0), boom: null, time: { sim: 0, draw: 0, known: gpu.timing }, frame: 0, applied: 0, clock: 0, // applied: силы до этого шага процессор уже учёл
+    buf, lightView, add, fill, budget: LIMIT, react: null, pick: null, touch: { burn: 0, grain: 0, wet: 0 }, air: [], pumps: [], /* струи ветра и насосы этого шага */ zones: [], sounds: {}, power: false, zap: 0, charged: null, stale: false, blind: 0, /* blind: после перемотки ответы видеокарты ещё не пришли, верить местам рано */ /* power: на этапе есть батарея; zap: сколько шагов ещё считать ток после удара инструментом */ salty: false, /* есть ли в мире соль: без неё её проходы не работают */ turned: new Array(LIVE + 1).fill(0), boom: null, time: { sim: 0, draw: 0, known: gpu.timing }, frame: 0, applied: 0, clock: 0, // applied: силы до этого шага процессор уже учёл
     pull: G, alive: () => Math.max(0, seen.n - seen.free), pending: () => reqN + backlog.length,
     origin: org, setGround(l, at = [0, 0, 0]) { land = l; open = l.big; org.splice(0, 3, ...at); nodes(); }, redraw: nodes,
     moveTo(at, forget = 0, west = false, keep = null) { // окно едет за игроком; forget: дальше скольких блоков забытые кубики исчезают; keep: кому их отдать, чтобы вернуть потом; west: и всё, что западнее окна: лабиринт идёт на восток, а позади всё падает
@@ -134,13 +137,13 @@ export function createMatter(gpu, cfg) {
   me.step = ({ dt, bodies, nb, act }) => { // act: { tool, power, radius, dir } у точки под курсором
     if (reqN < REQ - 5000 && backlog.length) for (const a of backlog.splice(0, REQ - 5000 - reqN)) put(...a);
     if (me.blind) me.blind--; write(buf.body, bodies); const e = me.boom, live = me.power || me.zap > 0; if (me.zap > 0 && --me.zap === 0 && !me.power) { write(buf.elec, new Uint32Array(NN)); me.charged = NONE; } empty = seen.n > seen.free || reqN || e ? 0 : empty + 1; const idle = empty > 30; if (idle && !live) { me.sounds = {}; me.frame++; me.applied = me.frame; me.clock += dt; me.time.sim *= .9; return; } // считать нечего: видеокарта отдыхает
-    const spots = spotsOf(watched, org, S); for (let i = 0; i <= SUB; i++) { const k = i * PAR / 4; parF.set([dt / SUB, i * dt / SUB, me.pull * S, KK, me.clock], k); parU.set([nb, reqN, me.frame, act.tool], k + 5); parF.set([act.power, act.radius], k + 9); parU[k + 11] = i === 0 ? 1 : 0; parU[k + 24] = Math.min(14, me.frame - me.applied); parU[k + 25] = e ? Math.round(e.R * 1.6 * S) : 0; parF.set([...act.dir, 0], k + 12); parF.set(e ? [(e.x - org[0]) * S, (e.y - org[1]) * S, (e.z - org[2]) * S, e.power * 1.5 * S] : ZERO, k + 28); parF.set(spots, k + 32); parF.set([org[0] * S, org[1] * S, org[2] * S, open ? 1 : 0], k + 56); } me.boom = null;
+    const spots = spotsOf(watched, org, S), air = airOf(me.air, me.pumps, org, S); if (me.pumps.length) write(buf.cnt, new Uint32Array(4), 16); for (let i = 0; i <= SUB; i++) { const k = i * PAR / 4; parF.set([dt / SUB, i * dt / SUB, me.pull * S, KK, me.clock], k); parU.set([nb, reqN, me.frame, act.tool], k + 5); parF.set([act.power, act.radius], k + 9); parU[k + 11] = i === 0 ? 1 : 0; parU[k + 24] = Math.min(14, me.frame - me.applied); parU[k + 25] = e ? Math.round(e.R * 1.6 * S) : 0; parF.set([...act.dir, 0], k + 12); parF.set(e ? [(e.x - org[0]) * S, (e.y - org[1]) * S, (e.z - org[2]) * S, e.power * 1.5 * S] : ZERO, k + 28); parF.set(spots, k + 32); parF.set([org[0] * S, org[1] * S, org[2] * S, open ? 1 : 0], k + 56); parU[k + 26] = Math.min(JETS, me.air.length); parF.set(air, k + 64); } me.boom = null;
     dev.queue.writeBuffer(buf.par, 0, parF, 0, PAR / 4 * (SUB + 1)); const glue = group(dt);
     if (reqN) dev.queue.writeBuffer(buf.req, 0, reqF, 0, reqN * 8);
     const en = dev.createCommandEncoder(), p = en.beginComputePass(stamp(0, 1)), run = runner(p), current = (n = S) => { run(P.charge, 0, NODES); run(P.wet, 0, 'cubes'); for (let i = 0; i < n; i++) run(P.spread, 0, NODES); }; if (live && me.stale) { me.stale = false; write(buf.elec, new Uint32Array(NN)); current(NX + NZ); } /* после перемотки цепь уже другая: ток сразу встаёт по местам */
     if (idle) { current(); p.end(); dev.queue.submit([en.finish()]); me.frame++; me.applied = me.frame; me.clock += dt; steps++; return; } // веществ нет, но ток идёт по железу и проводу
     run(P.catchup, 0, Math.ceil(MAXB / 16)); if (reqN) run(P.spawn, 0, Math.ceil(reqN / 64)); run(P.commit, 0, 1); layout(run); if (glue) run(P.group, SLOT_GROUP, 'blocks'); if (live) current();
-    if (me.salty) { run(P.dry, 0, NODES); run(P.soak, 0, 'cubes'); run(P.salty, 0, 'cubes'); }
+    if (me.pumps.length) run(P.pump, 0, 'cubes'); if (me.salty) { run(P.dry, 0, NODES); run(P.soak, 0, 'cubes'); run(P.salty, 0, 'cubes'); }
     run(P.hclear, 0, Math.ceil(NN * 2 / 4 / 64)); run(P.hp2g, 0, 'blocks'); run(P.hgrid, 0, NODES); run(P.hdiff, 0, NODES); run(P.turn, 0, 'cubes');
     for (let i = 0; i < SUB; i++) { run(P.clear, 0, Math.ceil(NN * 5 / 4 / 64)); run(P.p2g, i, 'blocks'); run(P.grid, i, NODES); run(P.g2p, i, 'cubes'); }
     run(P.show, 0, 'cubes'); p.end(); dev.queue.submit([en.finish()]);

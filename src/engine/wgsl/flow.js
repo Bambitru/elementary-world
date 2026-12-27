@@ -1,5 +1,6 @@
 // Движение веществ, метод MLS-MPM: кубики отдают массу и импульс сетке, сетка считает силы, кубики забирают скорость обратно
 import { common, bodyFns, liveFn } from './common.js';
+import { windFn } from './air.js';
 import { propsWGSL } from '../../materials.js';
 import { P as INK } from '../../world/paint.js';
 
@@ -102,7 +103,7 @@ export const GRID = c => common(c) + `
 @group(0) @binding(5) var<storage,read> pick:array<vec4f>;
 @group(0) @binding(6) var<storage,read_write> gv:array<vec4f>;
 @group(0) @binding(7) var<storage,read_write> ring:array<atomic<i32>>;
-` + bodyFns + roomFn + `
+` + bodyFns + roomFn + windFn + `
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u,@builtin(num_workgroups) nw:vec3u){
   let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;}
   let n=i32(ni); let g=n*5;
@@ -118,7 +119,7 @@ export const GRID = c => common(c) + `
     }
   }
   if(U.blast.w>0.0 && U.first==1u){ let d=x-U.blast.xyz; let R=f32(U.late.y); let k=1.0-smoothstep(R*0.35,R,length(d)); if(k>0.0){ v+=normalize(d+vec3f(0.0,1.0,0.0))*k*U.blast.w; } }
-  var vol=f32(grid[g+4])/SM; let s=stat[n]; var room=1.0-f32((s>>16u)&255u)/255.0;
+  var vol=f32(grid[g+4])/SM; if(U.late.z>0u){ v=wind(x,v,m/max(vol,0.00001),vol); } let s=stat[n]; var room=1.0-f32((s>>16u)&255u)/255.0;
   // большие предметы: вещество упирается в них, а они получают ответный толчок
   for(var b=0u;b<U.nb;b++){
     let bp=B[b].p; if(bp.w<=0.0){continue;}

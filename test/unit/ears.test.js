@@ -42,3 +42,7 @@ test('перемотка, огонь, мороз, ворота и ветер з�
   hold({ tool: { id: 'fire', x: 0, y: 5, z: 0 } }); assert.ok(r.gain('fire') > .05); hold({ tool: { id: 'cold', x: 0, y: 5, z: 0 } }); assert.ok(r.gain('frost') > .05 && r.gain('fire') < .01); hold({ gate: { v: .8, x: 0, y: 5, z: 0 } }); assert.ok(r.gain('grind') > .05); hold({ wind: 1 }); assert.ok(r.gain('wind') > .1 && r.gain('grind') < .01);
 });
 test('ушёл: всё умолкает и больше ничего не слышно', () => { const r = room(); for (let i = 0; i < 30; i++) r.hear({ wind: 1 }); r.ears.leave(); assert.equal(r.gain('wind'), 0); r.bus.emit('hit', hit()); assert.equal(r.shots.length, 0); });
+test('приборы: ветер, насос и магнит звучат своими петлями, у каждого своё место, после выключения стихают', () => {
+  const loops = {}, bus = createBus(), ears = createEars({ bus, speaker: { play() { }, loop(slot, name, o) { loops[slot] = [name, o.gain]; }, air() { } }, at: () => 0 }), base = { seconds: .1, eye: [0, 0, 0], right: [1, 0, 0], ball: { x: 0, y: 0, z: 0, v: 0, on: 0 } }, gear = { wind: null, fans: [{ at: [90, 0, 0], k: 1 }, { at: [3, 0, 0], k: .8 }], pumps: [{ at: [0, 0, 4], k: 1 }], magnets: [] };
+  for (let i = 0; i < 20; i++) ears.hear({ ...base, gear }); assert.equal(loops.breeze[0], 'wind'); assert.ok(loops.breeze[1] > .35, 'дальний вентилятор заслонил ближний'); assert.equal(loops.pump[0], 'hum'); assert.ok(loops.pump[1] > .2); assert.equal(loops.pole, undefined); for (let i = 0; i < 40; i++) ears.hear(base); assert.equal(loops.breeze[1], 0); assert.equal(loops.pump[1], 0);
+});

@@ -5,11 +5,11 @@ import { BALL, GATE, PAD, lane } from './second.js';
 
 const VIEW = { yaw: -.30, pitch: .74, dist: 20.5, tx: 7.9, ty: 4.0, tz: 6.9 };
 const LINE = { b: P.WIRE, w: P.WIRE, c: P.WIRE, s: T.STONE, o: 0 }; // b батарея на проводе, w провод, o ямка, s камень вместо провода, c приёмник на проводе
-const line = (g, text, x0 = 2, z = 4) => { g.set(x0, x0 + text.length - 1, 3, 3, z - 1, z + 1, T.STONE); [...text].forEach((c, i) => { const x = x0 + i; g.set(x, x, 2, 2, z, z, T.STONE); g.set(x, x, 3, 3, z, z, LINE[c]); if (c === 'b') g.set(x, x, 4, 4, z, z, P.BATTERY); if (c === 'c') g.set(x, x, 4, 4, z, z, P.COIL); }); };
-const coil = (x, more = {}, z = 4) => ({ by: 'power', zone: [x, 4, z, x + 1, 5, z + 1], need: .3, lamp: [x + .5, 4.5, z + .5], ...more }); // приёмник стоит в клетке x, z
+export const line = (g, text, x0 = 2, z = 4) => { g.set(x0, x0 + text.length - 1, 3, 3, z - 1, z + 1, T.STONE); [...text].forEach((c, i) => { const x = x0 + i; g.set(x, x, 2, 2, z, z, T.STONE); g.set(x, x, 3, 3, z, z, LINE[c]); if (c === 'b') g.set(x, x, 4, 4, z, z, P.BATTERY); if (c === 'c') g.set(x, x, 4, 4, z, z, P.COIL); }); };
+export const coil = (x, more = {}, z = 4) => ({ by: 'power', zone: [x, 4, z, x + 1, 5, z + 1], need: .3, lamp: [x + .5, 4.5, z + .5], ...more }); // приёмник стоит в клетке x, z
 const wire = (x, to = 8.5) => [[x + .5, 5.06, 4.5], [x + .5, 5.06, 5.4], [x + .5, 5.06, 6.4], [to, 5.06, 6.4], [to, 6.06, 6.4], [to, 6.06, 6.9]];
-const HOME = { back: true }; // упавшее с острова железо возвращается: без него этап не пройти
-const pit = (x, what, top = 3.95) => [[x, 3, 4, x + 1, top, 5], what, 20]; // разрыв в проводе, до краёв полный
+export const HOME = { back: true }; // упавшее с острова железо возвращается: без него этап не пройти
+export const pit = (x, what, top = 3.95, z = 4) => [[x, 3, z, x + 1, top, z + 1], what, 20]; // разрыв в проводе, до краёв полный
 
 export const THIRD = [
   {

@@ -81,7 +81,7 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
     if (quiet || view.pause || view.hold || !seconds) return ears.hear({ quiet: true }); const q = game.quest, e = camera.eye, b = bodies.ball && bodies.ball.rb, back = rewind.active; let ball = still, wind = 0;
     if (b && !back) { const t = b.translation(), v = b.linvel(), h = Math.hypot(v.x, v.z), under = h > .25 && bodies.probe([t.x, t.y, t.z], [0, -1, 0], .9); ball = { x: t.x, y: t.y, z: t.z, v: h, on: under ? under.body ? under.body.kind : under.kind : 0 }; wind = Math.min(.7, Math.max(0, (Math.hypot(h, v.y) - 7) / 16)); }
     if (from && game.travel.on) wind = Math.max(wind, Math.min(.55, Math.hypot(e[0] - from[0], e[1] - from[1], e[2] - from[2]) / seconds / 60)); from = [...e]; if (q.on) wind = Math.max(wind, q.storm());
-    if (!back) sizzle(); ears.hear({ seconds, eye: e, right: camera.r, slow: view.slow, thin: bodies.pull < 8, ball, matter: back ? null : matter.sounds, tool: back ? null : tools.using(), gate: back ? null : game.mech.gate(), rumble: back ? null : q.noise(), hum: back ? null : matter.sounds.hum, wind, rewind: back });
+    if (!back) sizzle(); ears.hear({ seconds, eye: e, right: camera.r, slow: view.slow, thin: bodies.pull < 8, ball, matter: back ? null : matter.sounds, tool: back ? null : tools.using(), gear: back ? null : game.gear.noise(), gate: back ? null : game.mech.gate(), rumble: back ? null : q.noise(), hum: back ? null : matter.sounds.hum, wind, rewind: back });
   }
 
   let last = 0, acc = 0, fpsAt = 0, frames = 0, begun = 0, drawn = false;

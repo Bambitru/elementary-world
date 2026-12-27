@@ -7,6 +7,7 @@ import { createBus } from '../../src/bus.js';
 import { createBodies } from '../../src/engine/bodies.js';
 import { createMech } from '../../src/play/mech.js';
 import { landOf } from '../../src/engine/land.js';
+import { createGear } from '../../src/play/gear.js';
 import { STAGES, groundOf } from '../../src/stages.js';
 
 before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; });
@@ -49,3 +50,12 @@ test('показ записи: ворота, кнопка и колесо сто
   const w = world(steam); w.m.lead = { open: .5, fill: .7, on: false, angle: 0, turned: 0, spin: 0 }; w.run(3); assert.ok(Math.abs(w.y(0) - (4.5 - 2.06 * .5)) < .01, 'ворота на ' + w.y(0)); assert.equal(w.m.fill, .7); w.m.lead = { ...w.m.lead, open: 1, fill: 1, on: true }; w.run(5); assert.ok(w.m.on && Math.abs(w.y(0) - 2.44) < .01); assert.equal(w.heard.filter(t => t === 'press').length, 1); w.m.lead = null; w.run(60); assert.ok(w.m.on, 'отпустили, а защёлка не держит');
   const mill = { wheel: { at: [8, 7, 3], r: 1.2, n: 6, turns: .5, dir: -1 }, moves: { ...GATE, follow: true } }, v = world(mill); v.m.lead = { open: .3, fill: .3, on: false, angle: .9, turned: 1.2, spin: -2 }; v.run(3); assert.equal(v.m.angle, .9); const t = v.bodies.list[v.m.parts.wheel[0].slot].rb.translation(); assert.ok(Math.hypot(t.x - (8 + Math.cos(.9) * 1.2), t.y - (7 + Math.sin(.9) * 1.2)) < .01, 'лопасть не там');
 });
+test('у второго механизма своё место: первый смотрит на своё, второй на своё', () => {
+  const w = world(weight), twin = createMech({ cfg: makeConfig(3), matter: w.matter, bodies: w.bodies, bus: createBus() }); twin.reset({ ball: [4, 5, 8], mech: { press: { by: 'power', zone: [1, 4, 4, 2, 5, 5], need: .3 } } }, true); twin.slot = 1; w.matter.zones = [{ weight: 0, power: 0 }, { weight: 0, power: 2 }]; for (let i = 0; i < 60; i++) { w.m.step(1 / 60); twin.step(1 / 60); } assert.ok(twin.on && !w.m.on); w.matter.zones = [{ weight: 9, power: 0 }, { weight: 0, power: 0 }]; for (let i = 0; i < 60; i++) { w.m.step(1 / 60); twin.step(1 / 60); } assert.ok(!twin.on && w.m.on); twin.reset({}, true); assert.equal(twin.slot, 0);
+});
+test('кнопка наоборот с запасом: горстка песка не мешает, а пока лежит куча, ворота закрыты', () => {
+  const w = world({ press: { ...weight.press, off: true, latch: true, need: 2, tare: 1 }, moves: GATE }); w.matter.zones = [{ weight: 5 }]; w.run(90); assert.ok(!w.m.on && w.m.open === 0); w.matter.zones = [{ weight: 2 }]; w.run(90); assert.ok(!w.m.on, 'открылась раньше времени'); w.matter.zones = [{ weight: .8 }]; w.run(90); assert.ok(w.m.on && w.m.open === 1); w.matter.zones = [{ weight: 5 }]; w.run(90); assert.ok(w.m.on, 'защёлка не держит');
+});
+test('ветер крутит колесо, если дуть на верхние лопасти, а по середине не крутит', () => {
+  const spin = y => { const w = world({ wheel: { at: [6.5, 7.4, 3.5], r: 1.2, n: 6, turns: .8, dir: -1 }, moves: GATE }), gear = createGear({ cfg: makeConfig(3), matter: w.matter, bodies: w.bodies, bus: createBus() }); for (let i = 0; i < 420; i++) { gear.blow({ at: [3.6, y, 3.5], dir: [1, 0, 0] }); gear.step(1 / 60, { mech: w.m, twin: {} }); w.m.step(1 / 60); w.bodies.step(1 / 60); } return w.m; };
+  const top = spin(8.4), mid = spin(7.4); assert.ok(top.on, 'повернулось на ' + top.turned.toFixed(2)); assert.ok(!mid.on, 'закрутилось и от середины'); });

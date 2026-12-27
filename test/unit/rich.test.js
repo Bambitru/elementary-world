@@ -25,7 +25,7 @@ import { decorOf } from '../../src/view/rich/decor.js';
 test('украшения: повторяются от запуска к запуску, вокруг дорожки высокие, на дорожке короткие, числа целые', () => {
   for (const s of all) {
     const map = landOf(groundOf(s), [16, 11, 16]), a = decorOf(s, map), b = decorOf(s, map), few = decorOf(s, map, .5); assert.deepEqual(a.data, b.data, s.id); assert.equal(a.data.length, (a.still + a.blades) * 16); assert.ok(a.data.every(Number.isFinite)); assert.ok(a.still + a.blades < 12000, `${s.id}: ${a.still + a.blades}`); if (a.blades) assert.ok(few.blades < a.blades * .7);
-    if (s.pad && !['vessels', 'lift', 'cannon'].includes(s.id)) for (let i = a.still; i < a.still + a.blades; i++) { const o = i * 16, [x, y, z] = a.data.subarray(o, o + 3); if (x > 3 && x < 13 && z > 6 && z < 9 && y === 4) assert.ok(a.data[o + 9] * 2 < .14, `${s.id}: высокая трава на дорожке`); }
+    if (s.pad && !(s.top > 4) && s.id !== 'cannon') for (let i = a.still; i < a.still + a.blades; i++) { const o = i * 16, [x, y, z] = a.data.subarray(o, o + 3); if (x > 3 && x < 13 && z > Math.max(6, s.pad[2] >= 8 ? 8 : 6) && z < 9 && y === 4) assert.ok(a.data[o + 9] * 2 < .14, `${s.id}: высокая трава на дорожке`); }
   }
 });
 test('далёкая тень: за башней темно, перед ней светло, под навесом темно', () => {
