@@ -44,6 +44,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   const many = o => o.vox.reduce((a, v) => a + v, 0);
   function free(o) { if (!o.pinned) return; o.pinned = false; if (o.together) { const how = o.together; o.together = ''; collapse(o, how); } o.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.mass = o.rb.mass() || 1; o.age = 0; o.used = []; o.now = o.mean = null; me.newborn.push(o.slot); } // отколоть от места
   function move(o, [x, y, z], q) { o.rb.setNextKinematicTranslation({ x, y, z }); if (q) o.rb.setNextKinematicRotation(q); }
+  function slick(o, on) { if (!!o.slick === on || me.list[o.slot] !== o) return; o.slick = on; for (let i = 0; i < o.rb.numColliders(); i++) { const c = o.rb.collider(i); c.setFriction(on ? .05 : o.K.friction); c.setFrictionCombineRule(on ? RAPIER.CoefficientCombineRule.Min : RAPIER.CoefficientCombineRule.Average); } } // под магнитом железо скользит, а не цепляется
   function dress(s) { me.skin = s; if (me.ball) me.ball.dirty = true; }
   function paint(o, on) { if (o.on !== on) { o.on = on; o.dirty = true; } }
   me.charge = live => { for (const o of me.list) if (o && (o.K.wire || o.K.fuse)) { const on = live[o.slot] > 2; if (o.K.wire) { if (on && !o.on) { const t = o.rb.translation(); bus.emit('change', { id: 'iron-live', x: t.x, y: t.y, z: t.z }); } paint(o, on); } else if (on && !o.fuse) o.fuse = .45; } }; // ток: железо светится, бочка загорается
@@ -298,5 +299,5 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     const far = land.big ? 400 : 80, h = world.castRayAndGetNormal(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] }), far, true, undefined, undefined, undefined, except && except.rb, c => byCollider.has(c.handle)), g = hitLand(from, dir, h ? h.timeOfImpact : far, skip);
     return g || (h ? { t: h.timeOfImpact, normal: h.normal, body: byCollider.get(h.collider.handle) } : null);
   }
-  return Object.assign(me, { probe, reach, lose, reset, around, park, dug, dress, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, pick, lay, ray, local });
+  return Object.assign(me, { probe, reach, slick, lose, reset, around, park, dug, dress, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, pick, lay, ray, local });
 }

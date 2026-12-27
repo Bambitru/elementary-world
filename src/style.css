@@ -31,7 +31,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 #fx span{position:absolute;transform:translate(-50%,-50%);font:400 20px/1 var(--pix);color:#ffb35c;text-shadow:0 2px 0 #0b1522,0 0 6px #0b1522;animation:up 1.1s ease-out both}
 @keyframes up{from{margin-top:-30px;opacity:1}70%{opacity:1}to{margin-top:-86px;opacity:0}}
-#stages{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+#stages{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
 .st{height:46px;padding:7px 0 5px;background:#2b4a69;box-shadow:inset 0 -3px 0 #1a3048,inset 0 3px 0 #42698e;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
 .st b{font:400 12px/1 var(--pix)}.st i{font:400 9px/1 system-ui,sans-serif;color:var(--hi);letter-spacing:1px}
 .st[aria-pressed=true]{background:#4a7096}.st:disabled{opacity:.4;cursor:default}
