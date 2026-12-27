@@ -3,13 +3,14 @@
 // grav доля притяжения (меньше нуля: поднимается); cond как быстро выравнивает температуру; rest сжатие, при котором нет давления;
 // visc вязкость; thick { at, per } чем холоднее, тем дольше держит форму; grip цепляется за землю; gas газ; burns сжигает шар;
 // look: цвет между a и b, shape капля или облачко, glow светится раскалённым, gloss блеск, loose как вразнобой лежит, flow течёт огненными реками, amber янтарная жидкость;
+// у жидкостей bond это солёность капли: 0 пресная, 1 рассол из только что растворённой крупинки, см. engine/wgsl/salt.js; leaves что остаётся вместо пара, с вероятностью солёности;
 // cool теряет градусов за шаг; life живёт столько шагов; fuel { over загорается, heat греется за шаг, top не жарче, steps горит шагов } горит; turns превращения: over/under порог, latent скрытая теплота, to во что.
 export const GONE = 9000; // номер пустого места в списке кубиков
 
 export const MATERIALS = [
   { key: 'water', name: 'Вода', rho: 1.00, grav: 1, cond: .10, rest: .93, visc: .70,
     look: { a: [.07, .38, .80], b: [.18, .56, .94], shape: 'drop', foam: 1 },
-    turns: [{ over: 100, latent: 330, to: 'steam', T: 135, phi: 1.3 }, { under: 0, latent: 60, to: 'ice', T: -8, bond: 1, phi: 1 }] },
+    turns: [{ over: 100, latent: 330, to: 'steam', T: 135, phi: 1.3, bond: 0 }, { under: 0, latent: 60, to: 'ice', T: -8, bond: 1, phi: 1 }] },
   { key: 'lava', name: 'Лава', rho: 2.30, shear: .22, coh: .60, bond: 1, grav: 1, cond: .10, grip: 1, burns: 1, thick: { at: 1150, per: 85 },
     look: { a: [.16, .09, .08], b: [.26, .143, .13], glow: 1, flow: 1, gloss: .3 }, turns: [{ under: 880, to: 'rock', bond: 1, phi: 1 }] },
   { key: 'sand', name: 'Песок', rho: 1.60, shear: .40, mu: .80, grav: 1, cond: .04, grip: 1,
@@ -17,9 +18,9 @@ export const MATERIALS = [
   { key: 'rock', name: 'Каменная крошка', rho: 2.30, shear: .45, mu: .95, coh: .28, grav: 1, cond: .06, grip: 1,
     look: { a: [.33, .32, .36], b: [.50, .49, .53], glow: 1, loose: .9, gloss: .2 }, turns: [{ over: 1120, to: 'lava', bond: 1 }] },
   { key: 'ice', name: 'Ледяная крошка', rho: .92, shear: .45, mu: .45, coh: .30, bond: 1, grav: 1, cond: .08,
-    look: { a: [.62, .85, .97], b: [.86, .96, 1], loose: .8, gloss: .85 }, turns: [{ over: 0, latent: 60, to: 'water', T: 2, phi: 1 }] },
+    look: { a: [.62, .85, .97], b: [.86, .96, 1], loose: .8, gloss: .85 }, turns: [{ over: 0, latent: 60, to: 'water', T: 2, phi: 1, bond: 0 }] },
   { key: 'steam', name: 'Пар', rho: .10, grav: -.35, cond: .12, rest: .6, gas: 1, cool: .14,
-    look: { a: [.83, .865, .892], b: [.918, .959, .989], shape: 'puff' }, turns: [{ under: 44, spread: 36, to: 'water', T: 36 }] },
+    look: { a: [.83, .865, .892], b: [.918, .959, .989], shape: 'puff' }, turns: [{ under: 44, spread: 36, to: 'water', T: 36, bond: 0 }] },
   { key: 'smoke', name: 'Дым', rho: .08, grav: -.45, cond: .02, rest: .6, gas: 1, cool: 5, life: 150, look: { a: [.192, .184, .192], b: [.288, .276, .288], shape: 'fade', glow: 1 } },
   { key: 'chips', name: 'Щепки', rho: .55, shear: .35, mu: .80, grav: 1, cond: .05,
     look: { a: [.55, .38, .20], b: [.74, .55, .33], glow: 1, loose: 1.4 }, fuel: { over: 300, heat: 9, steps: 70, to: 'smoke', T: 900 } },
@@ -28,7 +29,14 @@ export const MATERIALS = [
   { key: 'oil', name: 'Масло', rho: .80, grav: 1, cond: .06, rest: .93, visc: 1.4,
     look: { a: [.56, .33, .04], b: [.72, .47, .08], shape: 'drop', amber: 1, glow: 1 }, fuel: { over: 230, heat: 30, top: 1100, steps: 200, to: 'smoke', T: 950 } },
   { key: 'soil', name: 'Земля', rho: 1.50, shear: .40, mu: .85, coh: .10, grav: 1, cond: .04, grip: 1,
-    look: { a: [.30, .19, .11], b: [.47, .32, .20], glow: 1, loose: .7 }, turns: [{ over: 1400, to: 'lava', T: 1200, bond: 1 }] }
+    look: { a: [.30, .19, .11], b: [.47, .32, .20], glow: 1, loose: .7 }, turns: [{ over: 1400, to: 'lava', T: 1200, bond: 1 }] },
+  { key: 'salt', name: 'Соль', rho: 1.70, shear: .40, mu: .80, grav: 1, cond: .05, grip: 1,
+    look: { a: [.86, .87, .92], b: [1, .99, .98], glow: 1, loose: .5, gloss: .45 } },
+  { key: 'brine', name: 'Солёная вода', rho: 1.08, bond: .35, grav: 1, cond: .10, rest: .93, visc: .70,
+    look: { a: [.05, .50, .54], b: [.20, .74, .70], shape: 'drop', foam: 1 },
+    turns: [{ over: 104, latent: 330, to: 'steam', T: 135, phi: 1.3, bond: 0, leaves: 'salt' }, { under: -20, latent: 60, to: 'saltice', T: -28, bond: 1, phi: 1 }] },
+  { key: 'saltice', name: 'Солёный лёд', rho: .94, shear: .45, mu: .45, coh: .30, bond: 1, grav: 1, cond: .08,
+    look: { a: [.60, .88, .90], b: [.84, .98, .98], loose: .8, gloss: .8 }, turns: [{ over: -12, latent: 60, to: 'brine', T: -8, phi: 1, bond: .35 }] }
 ];
 export const M = Object.fromEntries(MATERIALS.map((m, i) => [m.key, i]));
 
@@ -43,10 +51,15 @@ export const idsWGSL = (list = MATERIALS) => list.map((m, i) => `const ${ID(m.ke
 export const propsWGSL = (list = MATERIALS) => Object.entries(PROPS).map(([name, get]) => `fn ${name}(m:u32)->f32{ var a=array<f32,${list.length}>(${list.map(m => f(get(m))).join(',')}); return a[m]; }`).join('\n') + '\n';
 
 // Все превращения по порядку: под этим номером их считает видеокарта, по нему же узнаёт книга открытий
-export const CHANGES = MATERIALS.flatMap(m => [...(m.fuel ? [m.fuel] : []), ...(m.turns || [])].map(t => ({ id: m.key + '-' + t.to, from: m.key, to: t.to, rule: t })));
+export const CHANGES = [...MATERIALS.flatMap(m => [...(m.fuel ? [m.fuel] : []), ...(m.turns || [])].flatMap(t => [t.to, ...(t.leaves ? [t.leaves] : [])].map(to => ({ id: m.key + '-' + to, from: m.key, to, rule: t })))),
+  ...[['salt', 'brine'], ['ice', 'brine']].map(([from, to]) => ({ id: from + '-' + to, from, to }))]; // два последних делает соль, см. engine/wgsl/salt.js
+export const LIVE = 19; // последнее место в счёте превращений: солёная вода под током
+export const turnAtWGSL = `fn turnAt(k:u32)->u32{ return select(156u+(k>>2u)*16u,460u+((k-12u)>>2u)*16u,k>=12u)+(k&3u); } // где в ответе процессору счёт превращения k: у предметов 9..11 и 28..29
+`;
 // Превращения. Скрытая теплота копится в e: вода не вскипает и не мёрзнет мгновенно. how: номер случившегося превращения
 export function changesWGSL(list = MATERIALS) {
-  const become = t => `m=${ID(t.to)}; e=0.0; how=${Math.max(0, CHANGES.findIndex(c => c.rule === t))}u;` + (t.T !== undefined ? ` T=${f(t.T)};` : '') + (t.bond !== undefined ? ` bond=${f(t.bond)};` : '') + (t.phi !== undefined ? ` phi=${f(t.phi)};` : '');
+  const num = (t, to) => Math.max(0, CHANGES.findIndex(c => c.rule === t && c.to === to)), dry = t => t.leaves ? `if(hash(i*13u+u32(abs(x.x*517.0)+abs(x.z*911.0)))<bond0){ m=${ID(t.leaves)}; e=0.0; how=${num(t, t.leaves)}u; bond=0.0; phi=1.0; } else { ${plain(t)} }` : plain(t);
+  const become = t => dry(t), plain = t => `m=${ID(t.to)}; e=0.0; how=${num(t, t.to)}u;` + (t.T !== undefined ? ` T=${f(t.T)};` : '') + (t.bond !== undefined ? ` bond=${f(t.bond)};` : '') + (t.phi !== undefined ? ` phi=${f(t.phi)};` : '');
   const body = m => {
     const s = []; if (m.cool) s.push(`T=max(T-${f(m.cool)},min(T,20.0));` + (m.life ? '' : ' if(x.y>f32(NY)-5.0){ T-=1.2; }')); if (m.life) s.push(`e+=1.0; if(e>${f(m.life)}){ m=DEAD; }`);
     if (m.fuel) s.push(`if(T>${f(m.fuel.over)}){ T=max(T,min(T+${f(m.fuel.heat)},${f(m.fuel.top || 1700)})); e+=1.0; if(e>${f(m.fuel.steps)}){ ${become(m.fuel)} } } else { e=0.0; }`);
@@ -55,7 +68,7 @@ export function changesWGSL(list = MATERIALS) {
     for (const t of fast) s.push(`if(T${t.over !== undefined ? '>' + f(t.over) : '<' + f(t.under)}${t.spread ? `+${f(t.spread)}*hash(i)` : ''}){ ${become(t)} }`);
     return s.join(' ');
   };
-  return `struct Turn { m:u32, T:f32, e:f32, bond:f32, phi:f32, how:u32 }
+  return turnAtWGSL + `struct Turn { m:u32, T:f32, e:f32, bond:f32, phi:f32, how:u32 }
 fn turn(m0:u32,T0:f32,e0:f32,bond0:f32,phi0:f32,x:vec3f,i:u32)->Turn{
   var m=m0; var T=T0; var e=e0; var bond=bond0; var phi=phi0; var how=0u;
   switch m0 {

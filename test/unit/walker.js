@@ -5,7 +5,7 @@ import { gearAt } from '../../src/maze/save.js';
 const any = () => new Proxy({}, { get: (o, k) => k in o ? o[k] : () => { }, set: (o, k, v) => { o[k] = v; return true; } });
 
 export function walker({ RAPIER, makeConfig, createBus, createBodies, createCamera, createGame, DT }) {
-  const cfg = makeConfig(3), bus = createBus(), camera = createCamera(), matter = { zones: [], touch: { burn: 0, grain: 0, wet: 0 }, origin: [0, 0, 0], pull: 20, reset() { }, clear() { }, fill() { }, add() { }, watch() { }, redraw() { }, alive: () => 0, setGround(l, at) { this.origin.splice(0, 3, ...at || [0, 0, 0]); }, moveTo(at) { if (at.every((v, i) => v === this.origin[i])) return false; this.origin.splice(0, 3, ...at); return true; } };
+  const cfg = makeConfig(3), bus = createBus(), camera = createCamera(), matter = { zones: [], touch: { burn: 0, grain: 0, wet: 0 }, origin: [0, 0, 0], pull: 20, reset() { }, clear() { }, fill() { }, add() { }, watch() { }, redraw() { }, alive: () => 0, drop() { }, keep(slot) { return { slot, org: [...this.origin] }; }, recall(m) { this.recalled = m; this.origin.splice(0, 3, ...m.org); }, async dump(m) { return { S: 3, n: 0, cubes: new Uint8Array(0), org: m.org, salty: false, wait: new Float32Array(0) }; }, shelve: (k, slot) => ({ slot, org: k.org }), setGround(l, at) { this.origin.splice(0, 3, ...at || [0, 0, 0]); }, moveTo(at) { if (at.every((v, i) => v === this.origin[i])) return false; this.origin.splice(0, 3, ...at); return true; } };
   const bodies = createBodies({ RAPIER, cfg, bus, spit() { } }); bodies.origin = matter.origin; const said = [], screen = any(); screen.hint = t => { if (t) said.push(t); };
   const game = createGame({ cfg, matter, bodies, draw: any(), camera, screen, bus, save: { best: {}, ways: {}, all: true } }), q = game.quest, log = []; let stuck = '', fails = 0;
   const t = () => bodies.ball.rb.translation(), v = () => bodies.ball.rb.linvel(), at = (x, y, z) => game.land.at(Math.floor(x), Math.floor(y), Math.floor(z));
@@ -47,7 +47,7 @@ export function walker({ RAPIER, makeConfig, createBus, createBodies, createCame
     if (!stuck && p.port) { go(p.org[0] + 4.6, p.entry[2]); go(...p.port.at, { until: () => q.state === 'flight' }); } if (!stuck && q.state === 'flight') { for (let i = 0; i < 600 && q.state === 'flight'; i++) step(); } else if (!stuck && q.state !== 'done') { go(p.exit[0] + 3.4, p.exit[2], { until: () => q.part > k, limit: 14, brake: false }); }
     const ok = !stuck && (q.part === k + 1 || q.state === 'done'); if (!ok) stuck ||= `${p.land} ${p.room}: следующий отрезок не начался, шар у ${[t().x, t().y, t().z].map(a => a.toFixed(1))}`; if (globalThis.process?.env.SAY) console.log(ok ? "ок" : "СТОП", k, p.land, p.room, (q.time - t0).toFixed(1)); log.push(`${ok ? 'ок    ' : 'СТОП  '} ${k} ${p.land} ${p.room} ${(q.time - t0).toFixed(1)} с`); return ok;
   }
-  return { bodies, game, q, camera, own, step, go, wait, hop, part, get stuck() { return stuck; }, said, load(run) { game.save = { best: {}, ways: {}, all: true, maze: run ? { run, best: null } : undefined }; game.load('maze'); stuck = ''; },
+  return { bodies, matter, game, q, camera, own, step, go, wait, hop, part, get stuck() { return stuck; }, said, load(run) { game.save = { best: {}, ways: {}, all: true, maze: run ? { run, best: null } : undefined }; game.load('maze'); stuck = ''; },
     all(W, from = 0) { this.load(); for (let k = from; k < W.parts.length; k++) if (!part(k)) break; return { stuck, log, time: q.time, q }; } };
 }
 

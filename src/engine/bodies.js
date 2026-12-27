@@ -22,12 +22,14 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
 
   // ---------- появление и форма ----------
   const freeSlot = () => me.list.findIndex(o => !o);
+  function whole(K, dim, round) { // какие кубики есть у целого предмета
+    const vox = new Uint8Array(dim ** 3).fill(1); if (K.shape) for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) vox[k] = K.shape(a, b, c, dim) ? 1 : 0;
+    if (round) { const r = dim / 2; for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) vox[k] = Math.hypot(a + .5 - r, b + .5 - r, c + .5 - r) <= r ? 1 : 0; } return vox;
+  }
   function make(kind, x, y, z, { vox, rot, pinned = false, together = '', back = false, T = KINDS[kind].born ?? AIR } = {}) { // pinned: приколот к месту, пока цел; together: если тронуть один, остальные рядом треснут ('crack') или упадут ('fall'); back: упав с острова, вернётся на место; T: температура
     const slot = freeSlot(); if (slot < 0) return null; const K = KINDS[kind], isBall = kind === 'ball', round = isBall || !!K.round, dim = round ? 3 * S : VB, D = RAPIER.RigidBodyDesc; // шар: полтора блока в поперечнике
     const d = (K.fixed ? D.kinematicPositionBased() : pinned ? D.fixed() : D.dynamic()).setTranslation(x, y, z).setCanSleep(true).setCcdEnabled(true).setLinearDamping(.05).setAngularDamping(round ? .35 : .25); if (rot) d.setRotation(rot);
-    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, round, vox: vox || new Uint8Array(dim ** 3).fill(1), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, together, back: back && [x, y, z], on: false, fuse: 0, force: null };
-    if (K.shape && !vox) for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) o.vox[k] = K.shape(a, b, c, dim) ? 1 : 0;
-    if (round && !vox) { const r = dim / 2; for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) o.vox[k] = Math.hypot(a + .5 - r, b + .5 - r, c + .5 - r) <= r ? 1 : 0; }
+    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, round, vox: vox || whole(K, dim, round), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, together, back: back && [x, y, z], on: false, fuse: 0, force: null };
     o.full = many(o); o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); me.list[slot] = o; me.newborn.push(slot); if (isBall) me.ball = o; shape(o); return o;
   }
   function shape(o) { // форма столкновений по уцелевшим кубикам
@@ -220,6 +222,16 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     me.ball = me.list[0]; me.gravity(me.pull);
   }
 
+  // ---------- память страны: предметы простым списком, он переживает и закрытую игру ----------
+  const pick = list => list.map(o => {
+    const t = o.rb.translation(), q = o.rb.rotation(), all = whole(o.K, o.dim, o.round), here = [t.x, t.y, t.z].every((v, i) => v > me.origin[i] + 1 && v < me.origin[i] + [BX, BY, BZ][i] - 1);
+    return { kind: o.kind, p: [t.x, t.y, t.z], q: [q.x, q.y, q.z, q.w], T: Math.round(o.avgT), vox: o.vox.every((v, i) => v === all[i]) ? null : o.vox.slice(), pinned: o.pinned, together: o.together, yard: o.yard || '', parked: !!o.parked || !here && !o.pinned && o.wet > .01 }; // parked: держала вода, которая сейчас далеко
+  });
+  const fit = (vox, dim) => { const n = Math.round(Math.cbrt(vox.length)), out = new Uint8Array(dim ** 3), at = v => Math.min(n - 1, Math.floor((v + .5) * n / dim)); if (n === dim) return Uint8Array.from(vox); for (let k = 0, z = 0; z < dim; z++) for (let y = 0; y < dim; y++) for (let x = 0; x < dim; x++, k++) out[k] = vox[at(x) + n * (at(y) + n * at(z))]; return out; }; // сетка другая: кубиков у предмета больше или меньше
+  function lay(list) {
+    for (const s of list) { const K = KINDS[s.kind]; if (!K || K.fixed || s.kind === 'ball') continue; const [x, y, z, w] = s.q, o = make(s.kind, ...s.p, { rot: { x, y, z, w }, vox: s.vox ? fit(s.vox, K.round ? 3 * S : VB) : undefined, pinned: !!s.pinned, together: s.together || '', T: Number.isFinite(s.T) ? s.T : undefined }); if (!o) return; o.hot = Math.abs(o.avgT - AIR) > 4; if (s.yard) o.yard = s.yard; if (s.parked) { o.parked = true; o.rb.setEnabled(false); } }
+  }
+
   function reset(l) { // l: карта блоков
     land = l;
     if (world) world.free(); world = new RAPIER.World({ x: 0, y: -me.pull, z: 0 }); events ||= new RAPIER.EventQueue(true); byCollider = new Map(); me.list.forEach((o, i) => { if (o) gone.push(i); }); me.list = new Array(MAXB).fill(null); me.ball = null; me.held = null;
@@ -263,5 +275,5 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     const far = land.big ? 400 : 80, h = world.castRayAndGetNormal(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] }), far, true, undefined, undefined, undefined, except && except.rb, c => byCollider.has(c.handle)), g = hitLand(from, dir, h ? h.timeOfImpact : far, skip);
     return g || (h ? { t: h.timeOfImpact, normal: h.normal, body: byCollider.get(h.collider.handle) } : null);
   }
-  return Object.assign(me, { probe, lose, reset, around, park, dug, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, ray, local });
+  return Object.assign(me, { probe, lose, reset, around, park, dug, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, pick, lay, ray, local });
 }

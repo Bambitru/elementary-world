@@ -1,15 +1,15 @@
 // Электричество. Ток бежит по узлам сетки: у источника 255, у каждого следующего узла на единицу меньше. Соседа с большим числом нет,
 // значит цепь разорвана: узел начинает сомневаться, сомнение бежит дальше по цепи, и через PATIENCE проходов узел гаснет. Запас нужен воде: её капли
-// то и дело переходят из узла в узел. Работает только там, где ток нужен: на обычном этапе эти проходы не запускаются
+// то и дело переходят из узла в узел. Пресная вода ток не пускает, только солёная. Работает только там, где ток нужен: на обычном этапе эти проходы не запускаются
 import { common, bodyFns } from './common.js';
 import { propsWGSL } from '../../materials.js';
 import { wireWGSL } from '../../objects.js';
 import { T } from '../../stages/blocks.js';
 import { P } from '../../world/paint.js';
 
-export const ACT = { VALUE: 255, WET: 256, FUEL: 512, WIRE: 1024, HEAD: 2048, SPARK: 4096, DOUBT: 15 << 13 }; // младший байт: сколько тока; вода; горючее; железо и провод; источник; горючее, до которого достал ток; сколько проходов узел без опоры
+export const ACT = { VALUE: 255, WET: 256, FUEL: 512, WIRE: 1024, HEAD: 2048, SPARK: 4096, DOUBT: 15 << 13 }; // младший байт: сколько тока; солёная вода; горючее; железо и провод; источник; горючее, до которого достал ток; сколько проходов узел без опоры
 const PATIENCE = 14;
-export const WIRES = [T.METAL, P.WIRE, P.BATTERY, P.COIL, P.WATER];
+export const WIRES = [T.METAL, P.WIRE, P.BATTERY, P.COIL];
 const REACH = .6, f1 = v => v.toFixed(3); // железный куб достаёт на треть блока вокруг себя: класть его точно в точку не нужно
 const node = `let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;} let n=i32(ni);`;
 
@@ -34,13 +34,13 @@ fn lead(q:vec3i)->u32{ if(any(q<vec3i(0))||any(q>=vec3i(BX,BY,BZ))){return 0u;} 
   atomicStore(&E[n],old|f);
 }`;
 
-// Где сейчас вода и где горючее
+// Где сейчас солёная вода и где горючее
 export const MARK = c => common(c) + propsWGSL() + `
 @group(0) @binding(0) var<storage,read> pos:array<vec4f>;
 @group(0) @binding(1) var<storage,read_write> E:array<atomic<u32>>;
 @group(0) @binding(2) var<storage,read> cnt:array<u32>;
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){
-  let i=g.x; if(i>=cnt[0]){return;} let P=pos[i]; if(u32(P.w+0.5)>=DEAD||!inside(P.xyz,0.0)){return;} let m=matOf(P.w); var f=0u; if(m==WATER){ f=${ACT.WET}u; } else if(fuelOf(m)>0.0){ f=${ACT.FUEL}u; } else { return; }
+  let i=g.x; if(i>=cnt[0]){return;} let P=pos[i]; if(u32(P.w+0.5)>=DEAD||!inside(P.xyz,0.0)){return;} let m=matOf(P.w); var f=0u; if(m==BRINE){ f=${ACT.WET}u; } else if(fuelOf(m)>0.0){ f=${ACT.FUEL}u; } else { return; }
   let q=vec3i(round(P.xyz)); atomicOr(&E[nid(q.x,q.y,q.z)],f);
 }`;
 

@@ -5,8 +5,8 @@ import { TOOL } from '../engine/matter.js';
 import { dot, jitter, mixPose } from '../math.js';
 
 // что льётся: вещество, температура, радиус струи и скорость в блоках
-const POUR = { water: [M.water, 20, .8, 3.4], sand: [M.sand, 20, .8, 3.4], lava: [M.lava, 1250, .8, 3.4], oil: [M.oil, 20, .5, 3], powder: [M.powder, 20, .3, 2.4], steam: [M.steam, 135, .5, 2.4] }, PLACE = { stone: 'stone', crate: 'crate', ice: 'ice', iron: 'iron', domino: 'domino', barrel: 'barrel' };
-const RING = { hand: [1, 1, 1, .8], hammer: [1, 1, 1, .9], fire: [1, .55, .1, .95], cold: [.55, .9, 1, .95], water: [.4, .75, 1, .9], sand: [1, .88, .55, .9], lava: [1, .5, .15, .9], oil: [1, .75, .2, .9], powder: [.55, .55, .62, .9], steam: [.95, .97, 1, .9], spark: [.55, .95, 1, .95] }, PALE = [.85, .85, .9, .9];
+const POUR = { water: [M.water, 20, .8, 3.4], sand: [M.sand, 20, .8, 3.4], lava: [M.lava, 1250, .8, 3.4], oil: [M.oil, 20, .5, 3], powder: [M.powder, 20, .3, 2.4], salt: [M.salt, 20, .3, 2.4], steam: [M.steam, 135, .5, 2.4] }, PLACE = { stone: 'stone', crate: 'crate', ice: 'ice', iron: 'iron', domino: 'domino', barrel: 'barrel' };
+const RING = { hand: [1, 1, 1, .8], hammer: [1, 1, 1, .9], fire: [1, .55, .1, .95], cold: [.55, .9, 1, .95], water: [.4, .75, 1, .9], sand: [1, .88, .55, .9], lava: [1, .5, .15, .9], oil: [1, .75, .2, .9], powder: [.55, .55, .62, .9], salt: [.96, .97, 1, .95], steam: [.95, .97, 1, .9], spark: [.55, .95, 1, .95] }, PALE = [.85, .85, .9, .9];
 const PULL = 3.4, MIN_PULL = .45; // на сколько блоков тянут для полного толчка и меньше чего толчок не считается
 
 export function createTools({ cfg, matter, bodies, camera, input, game, screen, bus }) {
@@ -36,7 +36,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
         const deep = ball.wet > 1.2, grain = game.poured.sand > game.poured.water || matter.touch.grain > 6, { max, up } = game.stage.kick, m = ball.rb.mass(), w = ball.rb.linvel();
         const v = max * (.3 + .7 * Math.min(1, kick.pull / PULL)) * (grain ? 1.15 : deep ? 1.1 : 1), lift = Math.max(up, grain ? (deep ? .75 : .38) : deep ? .5 : 0); // из песка и воды шар подпрыгивает
         ball.rb.setLinvel({ x: w.x * .3, y: Math.min(w.y, 0) * .3, z: w.z * .3 }, true); ball.rb.applyImpulse({ x: kick.dir[0] * v * m, y: lift * v * m, z: kick.dir[1] * v * m }, true);
-        game.kicks++; game.stuck = 0; bus.emit('kick', { ...b, power: v }); game.travel.kicked(); if (!game.free) screen.pop('-10%', camera.project(b));
+        game.kicks++; game.stir(); game.stuck = 0; bus.emit('kick', { ...b, power: v }); game.travel.kicked(); if (!game.free) screen.pop('-10%', camera.project(b));
       } else screen.hint('Потяните шар в сторону, куда он должен покатиться, и отпустите', 4000);
       kick = null;
     } else if (!input.down) kick = null;
@@ -52,7 +52,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
 
     const id = me.id, hp = hit ? at(ht) : null; me.far = false; if (game.quest.on) { if (!game.quest.may(id, cursor, dt, input.down)) { me.far = true; input.used(); return; } if (input.down && hit && hit.block && ht < pt + .3) game.quest.scorch(id, hit, dt); } if (input.down && cursor && (POUR[id] || id === 'fire' || id === 'cold' || id === 'spark' || id === 'hammer' || id === 'hand' && !hold)) game.travel.act(cursor); // окно физики едет к месту работы
     if (id === 'hand') {
-      if (input.start && body && !body.fixed) { if (!body.isBall) game.pay('hand', 1); bodies.free(body); hold = { o: body, h: body.K.stand ? .5 : 1.1, y: hp.y + 1, at: null, p: hp, since: now }; bodies.held = body; body.rb.setAngularDamping(6); }
+      if (input.start && body && !body.fixed) { if (!body.isBall) game.pay('hand', 1); bodies.free(body); game.stir(); hold = { o: body, h: body.K.stand ? .5 : 1.1, y: hp.y + 1, at: null, p: hp, since: now }; bodies.held = body; body.rb.setAngularDamping(6); }
       if (input.down && !hold && !body) { // рука гребёт вещество
         act.tool = TOOL.SWEEP; act.radius = 1.1 * S; if (pick && sweep) { let v = pick.map((p, i) => (p - sweep[i]) / Math.max(dt, .004)); const l = Math.hypot(...v), top = 14 * S; if (l > top) v = v.map(q => q * top / l); act.dir = v; } sweep = pick && [...pick];
       } else sweep = null;
@@ -70,7 +70,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
       act.tool = TOOL.SPARK; matter.zap = 100; act.radius = .8 * S; act.dir = [cursor.x, cursor.y, cursor.z].map((v, i) => (v - matter.origin[i]) * S); game.pay('spark', dt); if (now - lastZap > 260) { lastZap = now; bus.emit('zap', { ...cursor, power: .55 }); }
     }
     if (POUR[id]) pour(id, o, d, at, hp, dt);
-    if (PLACE[id] && input.start && hp) { const n = hit.normal; game.travel.act(hp); const made = bodies.make(PLACE[id], hp.x + n.x * .55, hp.y + n.y * .55 + .05, hp.z + n.z * .55); if (!made) screen.hint('Больше 48 предметов не помещается', 2500); else if (game.quest.on) game.quest.placed(made); }
+    if (PLACE[id] && input.start && hp) { const n = hit.normal; game.travel.act(hp); game.stir(); const made = bodies.make(PLACE[id], hp.x + n.x * .55, hp.y + n.y * .55 + .05, hp.z + n.z * .55); if (!made) screen.hint('Больше 48 предметов не помещается', 2500); else if (game.quest.on) game.quest.placed(made); }
     input.used();
   };
   function pour(id, o, d, at, hp, dt) { // широкая спокойная струя с высоты 2,5 блока

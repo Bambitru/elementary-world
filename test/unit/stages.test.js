@@ -46,3 +46,9 @@ test('вода, с которой этап начинается, не касае
   for (const s of STAGES) { const g = groundOf(s); for (const [[x0, y0, z0, x1, y1, z1], kind] of s.fills) { if (kind !== 'water') continue; for (let x = cell(x0) - 1; x <= Math.ceil(x1); x++) for (let y = cell(y0) - 1; y <= Math.ceil(y1); y++) for (let z = cell(z0) - 1; z <= Math.ceil(z1); z++) assert.notEqual(at(g, x, y, z), T.MAGMA, `${s.name}: раскалённый камень ${x},${y},${z} рядом с водой`); } }
 });
 test('в песочнице нет ни площадки, ни цен', () => { assert.equal(SANDBOX.pad, null); assert.deepEqual(SANDBOX.price, {}); assert.equal(SANDBOX.world, 'russia'); });
+test('ток и соль: чистая вода цепь не замыкает, поэтому в разрывах или рассол, или есть чем посолить', () => {
+  const s = id => STAGES.find(q => q.id === id), fills = id => s(id).fills.map(f => f[1]);
+  assert.deepEqual(s('chain').tools, ['salt', 'hand']); assert.deepEqual(fills('chain'), ['water', 'water']); assert.deepEqual(s('chain').gives, ['salt'], 'соль появляется в песочнице');
+  assert.deepEqual(fills('gap'), ['brine']); assert.deepEqual(fills('lock'), ['brine']); assert.deepEqual(s('fuse').tools, ['water', 'spark']); assert.deepEqual(fills('fuse'), ['salt']); assert.deepEqual(s('thaw').tools, ['salt', 'hand']);
+  for (const id of ['chain', 'gap', 'fuse', 'thaw', 'lock']) assert.doesNotMatch(s(id).hint, /[Вв]ода и железо проводят|в воду или/, id);
+});

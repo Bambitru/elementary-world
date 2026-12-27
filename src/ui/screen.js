@@ -9,10 +9,10 @@ import { KICK, START, STAR2, STAR3, WAYS_TOTAL, isOpen, openTools, rating, stars
 export const TOOLS = { // название, подсказка, за что платят
   hand: ['Рука', 'Хватайте предметы и переносите', 'Каждый поднятый предмет стоит'], hammer: ['Молот', 'Крошит камень и лёд', 'Удар стоит'],
   fire: ['Огонь', 'Плавит камень, кипятит воду, жжёт дерево', 'Секунда огня стоит'], cold: ['Мороз', 'Вода станет льдом, лава камнем', 'Секунда мороза стоит'],
-  water: ['Вода', 'Держите нажатым, чтобы лить', 'Блок воды стоит'], sand: ['Песок', 'Держите нажатым, чтобы сыпать', 'Блок песка стоит'], lava: ['Лава', 'Осторожно, горячо', 'Блок лавы стоит'], steam: ['Пар', 'Поднимается, остывает и капает водой', ''], oil: ['Масло', 'Плавает на воде и долго горит', 'Блок масла стоит'], powder: ['Порох', 'Горит дорожкой и поджигает бочки', 'Блок пороха стоит'], spark: ['Ток', 'Бежит по воде и железу, зажигает порох', 'Секунда тока стоит'],
+  water: ['Вода', 'Держите нажатым, чтобы лить', 'Блок воды стоит'], sand: ['Песок', 'Держите нажатым, чтобы сыпать', 'Блок песка стоит'], salt: ['Соль', 'Растворяется в воде, и та проводит ток. Топит лёд', 'Блок соли стоит'], lava: ['Лава', 'Осторожно, горячо', 'Блок лавы стоит'], steam: ['Пар', 'Поднимается, остывает и капает водой', ''], oil: ['Масло', 'Плавает на воде и долго горит', 'Блок масла стоит'], powder: ['Порох', 'Горит дорожкой и поджигает бочки', 'Блок пороха стоит'], spark: ['Ток', 'Бежит по железу и солёной воде, зажигает порох', 'Секунда тока стоит'],
   stone: ['Камень', 'Поставить каменный блок', ''], crate: ['Ящик', 'Поставить деревянный ящик: плавает и горит', ''], ice: ['Лёд', 'Поставить глыбу льда', ''], iron: ['Железо', 'Поставить железный блок: тяжёлый и не ломается', ''], domino: ['Домино', 'Поставить костяшку: толкните первую', ''], barrel: ['Бочка', 'Поставить бочку с порохом: огонь и удар взрывают', '']
 };
-const BY = { water: 'водой', sand: 'песком', hand: 'рукой', hammer: 'молотом', cold: 'морозом', fire: 'огнём', lava: 'лавой', oil: 'маслом', powder: 'порохом', spark: 'током', iron: 'железом' };
+const BY = { water: 'водой', sand: 'песком', hand: 'рукой', hammer: 'молотом', cold: 'морозом', fire: 'огнём', lava: 'лавой', oil: 'маслом', powder: 'порохом', spark: 'током', iron: 'железом', salt: 'солью' };
 const num = v => { v = Math.round(v); return v < 10000 ? String(v) : v.toLocaleString('ru-RU'); };
 const icon = (id, cls = '') => { const c = document.createElement('canvas'); drawIcon(c, id); c.className = cls; return c; };
 const starsText = n => n === 2 ? 'трёх' : 'двух';
@@ -28,6 +28,7 @@ export function createScreen(root) { // root: страница или тенев
   me.fingers = on => { me.touch = on; retell(); }; me.seat = who => { if (me.who === who) return; me.who = who; retell(); };
   let foundUntil = 0; me.tick = now => { if (hintUntil && now > hintUntil) { $('hint').classList.remove('on'); hintUntil = 0; } if (foundUntil && now > foundUntil) { foundUntil = 0; $('found').hidden = true; } };
   me.hinting = () => hintUntil > 0;
+  me.undo = sec => { $('undo').hidden = !sec; if (sec) $('undoLeft').textContent = sec; };
   me.pulse = on => $('return').classList.toggle('pulse', on);
   me.pop = (text, at) => { const s = document.createElement('span'); s.textContent = text; s.style.left = (at.x + 1) * 50 + '%'; s.style.top = (1 - at.y) * 50 + '%'; $('fx').append(s); setTimeout(() => s.remove(), 1100); };
   me.toolPrice = (id, price) => TOOLS[id][1] + (price ? `. ${TOOLS[id][2]} ${price}` : '');

@@ -7,7 +7,7 @@ import { createTable } from './ui/table.js';
 import { createPlayer } from './player.js';
 import { keysOf } from './play/keys.js';
 import { mergeSaves } from './score.js';
-import { openMemory } from './memory.js';
+import { openMemory, openVault } from './memory.js';
 import { MODES, createSpeaker } from './sound/speaker.js';
 import { createRace } from './race.js';
 
@@ -29,17 +29,17 @@ async function start() {
     for (const s of players.length ? players.map(q => q.screen) : [screen]) if (again || !store.lasting) s.fail('Игра ' + (again ? 'дважды подряд ' : '') + 'не выдержала. Обновите страницу, а если повторится, пришлите мне этот текст: ' + why); else s.fail(lighter ? 'Видеокарта не справилась. Перезапускаю игру полегче…' : 'Игра споткнулась. Перезапускаю…', 'Минутку'); if (!again && store.lasting) reload(1300);
   }
   function lighten() { // мелкая сетка не по силам: та же игра на крупной. Если запомнить негде, не перезапускаем по кругу
-    remember({ coarse: true, stage: stage() }); if (!store.lasting) return; dead = true; for (const p of players) p.screen.fail('Делаю физику полегче, чтобы игра шла плавно…', 'Минутку'); reload(900);
+    for (const p of players) p.hide(); remember({ coarse: true, stage: stage() }); if (!store.lasting) return; dead = true; for (const p of players) p.screen.fail('Делаю физику полегче, чтобы игра шла плавно…', 'Минутку'); reload(900);
   }
   gpu.dev.lost.then(i => { if (i.reason !== 'destroyed') rescue(i.message || 'видеокарта сбросилась', true); });
 
   // ---------- звук ----------
   const speaker = createSpeaker({ mode: hardware().sound }), sound = () => { const list = Object.keys(MODES); speaker.volume(list[(list.indexOf(speaker.mode) + 1) % list.length]); remember({ sound: speaker.mode }); for (const p of players) p.sound(); };
   const touched = () => { const a = navigator.userActivation; if (!a || a.isActive) speaker.wake(); }; for (const t of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) addEventListener(t, touched, { capture: true, passive: true }); // браузер разрешает звук только после касания
-  document.addEventListener('visibilitychange', () => speaker.hide(document.hidden));
+  document.addEventListener('visibilitychange', () => { speaker.hide(document.hidden); if (document.hidden && !dead) for (const p of players) p.hide(); });
 
   // ---------- кто сидит за столом ----------
-  const room = { query, TEST, LIVE, FLIGHT, tablet: TABLET, saves: SAVES, store, hardware, remember, lighten, speaker, sound }; let busy = false;
+  const room = { query, TEST, LIVE, FLIGHT, tablet: TABLET, saves: SAVES, vault: openVault(), store, hardware, remember, lighten, speaker, sound }; let busy = false;
   async function sit(n) { const seat = n ? table.open() : document, own = n ? createScreen(seat) : screen, lent = gpu.lend(), p = await createPlayer({ n, seat, screen: own, gpu: lent, rapier: RAPIER, room }); p.gpu = lent; players[n] = p; own.on('two', () => two(players.length < 2)); own.on('raceOpen', () => { if (players.length > 1) { race.finish(); race.start(p.game.goal(), performance.now()); } }); own.on('raceAgain', () => race.again(performance.now())); own.on('raceStop', race.finish); own.on('turn', () => { table.flip(); remember({ facing: table.flipped }); p.flip(table.flipped); own.pressed('turn', table.flipped); }); if (document.fullscreenEnabled) { own.el('full').hidden = false; own.on('full', wide); } return p; }
   const wide = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => { }); }; document.addEventListener('fullscreenchange', () => { for (const p of players) p.screen.pressed('full', !!document.fullscreenElement); });
   async function two(on) { // второй игрок садится или уходит. Первый в это время играет дальше

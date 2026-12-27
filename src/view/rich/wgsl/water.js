@@ -7,7 +7,7 @@ struct VO { @builtin(position) p:vec4f, @location(0) u:vec2f, @location(1) @inte
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->VO{
   var o:VO; let P=dsp[ii*2u+1u]; if(u32(P.w+0.5)>=DEAD||dropOf(matOf(P.w))<0.5){ o.p=vec4f(0.0,0.0,2.0,1.0); return o; }
   let Q=dsp[ii*2u]; let ctr=mix(Q.xyz,P.xyz,V.f.w)+(vec3f(hash(ii*3u+5u),hash(ii*3u+6u),hash(ii*3u+7u))-0.5)*vec3f(0.34,0.16,0.34); let r=(0.45+0.05*hash(ii))*pow(numOf(P.w),0.3333); let a=f32(vi)*0.5235988; o.u=vec2f(cos(a),sin(a))*1.035;
-  o.p=V.vp*vec4f(ctr+(V.r.xyz*o.u.x+V.u.xyz*o.u.y)*r,1.0); o.c=vec4f(ctr,r); o.foam=select(Q.w,1.0,amberOf(matOf(P.w))>0.5); return o; // единица вместо пены значит масло
+  o.p=V.vp*vec4f(ctr+(V.r.xyz*o.u.x+V.u.xyz*o.u.y)*r,1.0); o.c=vec4f(ctr,r); let k=matOf(P.w); o.foam=select(select(Q.w,0.80,k==BRINE&&Q.w<0.85),1.0,amberOf(k)>0.5); return o; // вместо пены: единица это масло, 0.9 вода под током, 0.8 солёная вода
 }`;
 // Ближняя поверхность: глубина, наклон, пена
 export const FRONT = c => ball(c) + `
@@ -41,7 +41,7 @@ fn posAt(uv:vec2f,z:f32)->vec3f{ return V.eye.xyz+rayAt(uv)*z; }
   if(z>0.0){
     let P=posAt(uv,z); let e=V.size.zw; let zl=textureLoad(ws,clamp(p-vec2i(1,0),vec2i(0),top),0).r; let zr=textureLoad(ws,clamp(p+vec2i(1,0),vec2i(0),top),0).r; let zu=textureLoad(ws,clamp(p-vec2i(0,1),vec2i(0),top),0).r; let zd=textureLoad(ws,clamp(p+vec2i(0,1),vec2i(0),top),0).r;
     let fl=select(1e3,abs(z-zl),zl>0.0); let fr=select(1e3,abs(zr-z),zr>0.0); let fu=select(1e3,abs(z-zu),zu>0.0); let fd=select(1e3,abs(zd-z),zd>0.0);
-    var nb=textureLoad(wn,p,0); let oil=step(0.95,nb.w); let zap=step(0.84,nb.w)*(1.0-oil); nb.w*=1.0-max(oil,zap); let nB=normalize(nb.xyz*2.0-1.0); var N=nB; var lone=1.0;
+    var nb=textureLoad(wn,p,0); let oil=step(0.95,nb.w); let zap=step(0.84,nb.w)*(1.0-oil); let sea=step(0.77,nb.w)*(1.0-oil); nb.w*=1.0-max(oil,sea); let nB=normalize(nb.xyz*2.0-1.0); var N=nB; var lone=1.0;
     if(min(fl,fr)<1.2&&min(fu,fd)<1.2){
       var X=posAt(uv+vec2f(e.x,0.0),zr)-P; if(fl<fr){ X=P-posAt(uv-vec2f(e.x,0.0),zl); } var Y=posAt(uv+vec2f(0.0,e.y),zd)-P; if(fu<fd){ Y=P-posAt(uv-vec2f(0.0,e.y),zu); }
       var s=normalize(cross(X,Y)); if(dot(s,V.f.xyz)>0.0){ s=-s; } lone=nb.w; N=normalize(mix(s,nB,0.10+0.50*lone)); // спокойная вода почти гладкая, в брызгах видны шарики
@@ -49,8 +49,8 @@ fn posAt(uv:vec2f,z:f32)->vec3f{ return V.eye.xyz+rayAt(uv)*z; }
     let t=V.eye.w; let w2=(P.xz/S); let rip=(noise4(w2*0.11+t*vec2f(0.012,0.009)).rg+noise4(w2*0.23-t*vec2f(0.010,0.016)).rg-1.0)*0.16*max(N.y,0.0); N=normalize(N+vec3f(rip.x,0.0,rip.y));
     let ray=rayAt(uv); let len=length(ray); let d=ray/len; let v=-d; let behind=textureLoad(lin,p,0).r; let chord=textureSampleLevel(wt,smp,uv,0.0).r; let th=clamp(min((behind-z)*len,chord*0.62+0.25)/S,0.0,4.0);
     let off=vec2f(dot(N,V.r.xyz)/V.r.w,-dot(N,V.u.xyz)/V.u.w)*(0.055+0.10*min(th,1.5))*S/z*0.8; var ub=clamp(uv+off,e,1.0-e); if(textureLoad(lin,vec2i(ub*V.size.xy),0).r<z-0.1){ ub=uv; }
-    let L=volAt(P+N*1.2); let sh=shadowAt(P,N)*(0.35+0.65*L.r); let T=exp(-mix(vec3f(1.75,0.46,0.20),vec3f(0.42,1.15,3.6),oil)*th*1.5); let amb=mix(V.hor.rgb,V.zen.rgb,0.5)*(0.35+0.65*L.r);
-    let glow=vec3f(1.0,0.30,0.055)*L.g*L.g*3.0*V.zen.w; let deepC=mix(vec3f(0.006,0.150,0.330),vec3f(0.42,0.17,0.012),oil); let inner=deepC*(amb*0.95+V.sunC.rgb*sh*(0.30+0.40*max(dot(N,V.sun.xyz),0.0)))+glow*0.12;
+    let L=volAt(P+N*1.2); let sh=shadowAt(P,N)*(0.35+0.65*L.r); let T=exp(-mix(mix(vec3f(1.75,0.46,0.20),vec3f(1.80,0.20,0.50),sea),vec3f(0.42,1.15,3.6),oil)*th*1.5); let amb=mix(V.hor.rgb,V.zen.rgb,0.5)*(0.35+0.65*L.r);
+    let glow=vec3f(1.0,0.30,0.055)*L.g*L.g*3.0*V.zen.w; let deepC=mix(mix(vec3f(0.006,0.150,0.330),vec3f(0.012,0.310,0.245),sea),vec3f(0.42,0.17,0.012),oil); let inner=deepC*(amb*0.95+V.sunC.rgb*sh*(0.30+0.40*max(dot(N,V.sun.xyz),0.0)))+glow*0.12;
     var c=sceneAt(ub)*T+inner*(1.0-T)*1.55; let F=0.025+0.975*pow(1.0-max(dot(N,v),0.0),5.0); var R=reflect(d,N); if(R.y<0.0){ R.y=-R.y*0.4; } c=mix(c,sky(normalize(R))*(0.30+0.70*L.r)+glow*0.4,F*0.92);
     let h=normalize(V.sun.xyz+v); let nh=max(dot(N,h),0.0); let hb=max(dot(nB,h),0.0); c+=V.sunC.rgb*sh*(pow(nh,260.0)*3.4+pow(hb,70.0)*(0.05+0.55*lone)+pow(nh,22.0)*0.05);
     let edge=pow(1.0-max(dot(nB,v),0.0),2.5); c+=(amb+V.sunC.rgb*sh*0.35)*mix(vec3f(0.35,0.62,0.72),vec3f(0.90,0.62,0.22),oil)*edge*(0.03+0.24*lone); // светлый ободок шарика

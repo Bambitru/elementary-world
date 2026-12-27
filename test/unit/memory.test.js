@@ -45,3 +45,8 @@ test('некуда записать: игра знает об этом и не �
   assert.equal(await lasting(shut, box({}, { dead: true })), false); assert.equal(await lasting(shut, box()), true); const l = shelf(); assert.equal(await lasting(() => l, box({}, { dead: true })), true); assert.equal(l.m.size, 0, 'проба осталась лежать');
   assert.equal(await lasting(() => ({ getItem: () => null, setItem() { }, removeItem() { } }), box({}, { dead: true })), false, 'хранилище молча ничего не помнит');
 });
+import { openVault } from '../../src/memory.js';
+test('ящик для больших записей: хранит как есть, а закрытая или молчащая база игру не останавливает', async () => {
+  const base = box(), v = openVault({ base }), r = { v: 1, cubes: new Uint8Array([1, 2, 3]) }; await v.set('страна', r); assert.deepEqual((await openVault({ base }).get('страна')).cubes, r.cubes); assert.equal(await v.get('нет'), null);
+  assert.equal(await openVault({ base: box({}, { dead: true }) }).get('страна'), null); assert.equal(await openVault({ base: box({}, { silent: true }), wait: 20 }).get('страна'), null); await assert.rejects(openVault({ base: box({}, { dead: true }) }).set('страна', r));
+});

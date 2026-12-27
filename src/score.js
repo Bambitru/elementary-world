@@ -4,7 +4,7 @@ import { readQuest } from './maze/save.js';
 import { readBook } from './book.js';
 
 export const START = 1000, KICK = .9, STAR3 = 600, STAR2 = 400;
-export const TOOL_ORDER = ['hand', 'hammer', 'fire', 'cold', 'water', 'sand', 'lava', 'steam', 'oil', 'powder', 'spark', 'stone', 'crate', 'ice', 'domino', 'barrel', 'iron'], IRON = 11; // железо за одиннадцать найденных способов
+export const TOOL_ORDER = ['hand', 'hammer', 'fire', 'cold', 'water', 'sand', 'salt', 'lava', 'steam', 'oil', 'powder', 'spark', 'stone', 'crate', 'ice', 'domino', 'barrel', 'iron'], IRON = 11; // железо за одиннадцать найденных способов
 export const WAYS_TOTAL = STAGES.reduce((a, s) => a + s.tools.length, 0);
 
 export const spentAll = spent => Object.values(spent).reduce((a, v) => a + v, 0);
@@ -29,15 +29,16 @@ export function finish(save, id, spent, kicks) {
   return { save: next, points: p, stars: stars(p), way, before, rewards: openTools(next).filter(t => !had.includes(t)) };
 }
 
+const NOW = { chain: { water: 'salt' }, thaw: { fire: 'salt' } }; // раньше ток вела любая вода, теперь только солёная: найденный тогда способ засчитан как способ солью
 const plain = o => o && typeof o === 'object' && !Array.isArray(o);
 export function readSave(text) { // чужое, старое и испорченное молча превращается в чистое
   let d; try { d = JSON.parse(text); } catch { return emptySave(); }
   if (!plain(d) || !plain(d.best) || !plain(d.ways)) return emptySave();
   const s = emptySave(), book = readBook(d.book); s.all = d.all === true; if (book.length) s.book = book; if (plain(d.maze)) { const b = d.maze.best, n = v => Number.isFinite(v) && v >= 0 ? v : 0; s.maze = { run: readQuest(d.maze.run), best: plain(b) && n(b.points) ? { points: Math.min(START, Math.round(b.points)), time: n(b.time), backs: n(b.backs), gems: n(b.gems) } : null }; }
   for (const { id, tools } of STAGES) {
-    const p = d.best[id], w = d.ways[id];
+    const p = d.best[id], w = Array.isArray(d.ways[id]) ? d.ways[id].map(t => NOW[id] && NOW[id][t] || t) : null;
     if (Number.isFinite(p) && p > 0) s.best[id] = Math.min(START, Math.round(p));
-    if (Array.isArray(w)) { const ok = tools.filter(t => w.includes(t)); if (ok.length) s.ways[id] = w.filter((t, i) => ok.includes(t) && w.indexOf(t) === i); }
+    if (w) { const ok = tools.filter(t => w.includes(t)); if (ok.length) s.ways[id] = w.filter((t, i) => ok.includes(t) && w.indexOf(t) === i); }
   }
   return s;
 }

@@ -14,6 +14,7 @@ import { createGame } from './play/game.js';
 import { createTools } from './play/tools.js';
 import { MAZE, SANDBOX } from './stages.js';
 import { readSave } from './score.js';
+import { readKeep } from './play/keepsake.js';
 import { expose } from './testkit.js';
 import { createEars } from './sound/ears.js';
 import { MODES } from './sound/speaker.js';
@@ -27,6 +28,7 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
   const matter = await gpu.attempt(() => createMatter(gpu, cfg)), draw = await createDraw(gpu, cfg, matter, canvas, { offscreen: !LIVE, smooth, rich, bus });
   const bodies = createBodies({ RAPIER: rapier, cfg, spit: matter.add, bus }); bodies.origin = matter.origin; const input = createInput(canvas, camera);
   const game = createGame({ cfg, matter, bodies, draw, camera, screen, bus, save: LIVE ? readSave(store.get(SAVE)) : undefined, onSave: s => { if (LIVE) store.set(SAVE, JSON.stringify(s)); }, defer: LIVE ? build => { screen.wait(game.building || 'Строю страну…'); requestAnimationFrame(() => setTimeout(() => { build(); requestAnimationFrame(() => setTimeout(screen.ready, 60)); }, 40)); } : null });
+  const COUNTRY = SAVE + '-country'; if (LIVE) { game.country = readKeep(await room.vault.get(COUNTRY)); game.onKeep = r => room.vault.set(COUNTRY, r); } // страна помнит постройку
   const map = createMap(seat, { onGo: p => game.travel.go(p), onPoint: (x, z) => game.travel.go({ x, z, yaw: camera.goal.yaw, pitch: Math.max(.45, camera.goal.pitch), dist: Math.max(24, Math.min(70, camera.goal.dist)) }) });
   const tools = createTools({ cfg, matter, bodies, camera, input, game, screen, bus }), pace = createPace(), rewind = createRewind({ matter, bodies, snap: cfg.snap, meta: { get: game.meta, set: game.setMeta } });
   input.turn = (dx, dy) => game.quest.on ? game.quest.turned(dx, dy) : camera.turn(dx, dy); input.zoom = k => game.quest.on ? game.quest.zoom(k) : camera.zoom(k);
@@ -36,6 +38,7 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
   // ---------- шаг и кадр ----------
   const me = {}, view = { pause: false, slow: false, heat: false, hold: false }; let mix = 1, holdBack = false;
   game.onLoad = (toolsOnly, found) => { if (!toolsOnly) { if (game.travel.on) map.set(game.land); map.toggle(false); rewind.clear(); tools.reset(); if (FLIGHT && tools.stage !== game.stage && !(game.world && game.world.maze)) camera.intro(); } screen.toolbar(game.tools, game.stage.price, tools.choose); hands(); if (found) { tools.choose(found, true); return; } if (game.tools.length && !(toolsOnly && game.tools.includes(tools.id))) tools.choose(game.tools.includes(tools.id) && !toolsOnly && tools.stage === game.stage ? tools.id : game.tools[0], true); else screen.picked(tools.id); tools.stage = game.stage; };
+  game.onBack = () => { rewind.clear(); tools.reset(); input.release(); mix = 1; acc = 0; }; // мир вернули к закладке: лента про другое прошлое
   const hands = () => { const q = game.quest; fingers.actions({ roll: q.on, fly: game.travel.on, jump: q.on && q.skills.jump }); input.shiftTurns = !q.on; }; // в лабиринте Shift занят разгоном
   function step(now, speed) {
     const dt = DT * speed, react = matter.takeReact(); if (react) { react.behind = matter.frame - react.last; bodies.push(react); matter.applied = react.last; if (matter.charged) bodies.charge(matter.charged); } tools.step(now, dt); game.machines(dt); game.quest.drive(dt);
@@ -82,11 +85,11 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
       mix = view.pause || view.hold ? 1 : Math.min(1, Math.max(0, acc / DT)); if (!game.quest.on) fly(seconds);
     }
     frame(now, seconds); listen(seconds); if (!drawn) { drawn = true; gpu.dev.queue.onSubmittedWorkDone().then(screen.ready); } // заставка уходит, когда остров уже виден
-    screen.tick(now); if (map.shown) { const b = bodies.ball.rb.translation(); map.tick(camera, b); } if (now - fpsAt > 500) { const fps = frames * 1000 / (now - fpsAt); fpsAt = now; frames = 0; every(now, fps); }
+    screen.tick(now); if (!view.pause && !view.hold) game.tickUndo(seconds); game.tickCountry(seconds); if (map.shown) { const b = bodies.ball.rb.translation(); map.tick(camera, b); } if (now - fpsAt > 500) { const fps = frames * 1000 / (now - fpsAt); fpsAt = now; frames = 0; every(now, fps); }
   }
   let tipped = false, tired = 0;
   function every(now, fps) { // дважды в секунду
-    hands(); screen.fps(fps); draw.tune(fps); screen.canRewind(rewind.length > 1 || rewind.active); const t = matter.time;
+    hands(); screen.fps(fps); draw.tune(fps); screen.canRewind(rewind.length > 1 || rewind.active || fresh()); const t = matter.time;
     if (!view.pause && !view.slow && !rewind.active && now - begun > 6000) { const p = pace.tick({ fps, alive: matter.alive(), budget: matter.budget, ms: t.known && t.sim + Math.min(t.draw, 4) }); if (p.budget !== matter.budget) { matter.budget = p.budget; remember({ budget: Math.round(p.budget) }); } if (p.coarse && S > 3) room.lighten(); if (p.roomy && hardware().coarse) remember({ coarse: undefined }); }
     const n = v => Math.round(v).toLocaleString('ru-RU'); screen.info(gpu.error && !draw.refused ? 'Ошибка: ' + gpu.error.slice(0, 120) : `Кубиков: ${n(matter.alive())} из ${n(matter.budget)}\nПредметов: ${bodies.list.filter(Boolean).length}\n${t.known ? `Физика ${t.sim.toFixed(1)} мс, картинка ${t.draw.toFixed(1)} мс\n` : ''}Видеокарта: ${gpu.name}`);
     tired = draw.strained() && fps < 28 && !view.pause ? tired + 1 : 0; if (tired === 16) screen.hint('Красивая графика тяжела для этой видеокарты. Выключить её можно в меню «Ещё»', 10000);
@@ -97,12 +100,12 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
   const refused = () => { screen.el('rich').disabled = true; console.warn('красивая графика не подошла:', draw.refused); screen.hint('Красивая графика не подошла этой видеокарте, рисую просто', 7000); };
   async function beauty() { const on = !draw.rich; await draw.choose(on); if (draw.refused) refused(); else remember({ rich: on }); screen.pressed('rich', draw.rich); } // выбор запоминается
   let halted = false; const read = on => { if (on === screen.reading()) return; screen.panel(false); map.toggle(false); if (on) { halted = !view.pause; if (halted) toggle('pause'); } else if (halted && view.pause) toggle('pause'); screen.openBook(on); }; for (const id of ['bookOpen', 'found']) screen.on(id, () => read(true)); screen.on('bookClose', () => read(false)); // пока читают, игра стоит
-  me.race = { ready: goal => { read(false); screen.panel(false); map.toggle(false); if (view.pause) toggle('pause'); game.race(goal); }, progress: () => game.raced().at, done: () => game.raced().done, same: () => game.raced().same, hold: on => { view.hold = on; letGo(); }, show: screen.race, tell: e => { if (e === 'stop') screen.hint('Гонка прервана: игроки на разных этапах', 5000); else bus.emit(e, {}); }, leave: () => { const maze = game.stage === MAZE; if (maze) { game.racing = null; game.load(MAZE.id, true); } else { game.racing = null; game.restart(); } } };
+  me.race = { ready: goal => { read(false); screen.panel(false); map.toggle(false); if (view.pause) toggle('pause'); game.race(goal); }, progress: () => game.raced().at, done: () => game.raced().done, same: () => game.raced().same, hold: on => { view.hold = on; letGo(); }, show: screen.race, tell: e => { if (e === 'stop') screen.hint('Гонка прервана: игроки на разных этапах', 5000); else bus.emit(e, {}); }, leave: () => { const maze = game.stage === MAZE; if (maze) { game.racing = null; game.load(MAZE.id, true); } else { game.racing = null; game.touched = false; game.restart(); } } };
   me.sound = () => { screen.el('sound').textContent = 'Звук: ' + MODES[room.speaker.mode]; }; screen.on('sound', room.sound); me.sound();
   const toggle = (key, id = key) => { view[key] = !view[key]; screen.pressed(id, view[key]); };
   screen.on('maze', () => { screen.panel(false); game.load(MAZE.id); }); screen.on('return', game.returnBall); screen.on('again', game.restart); screen.on('more', () => { map.toggle(false); screen.panel(); }); screen.on('places', () => { screen.panel(false); map.toggle(); }); screen.on('sandbox', () => { screen.panel(false); game.load(SANDBOX.id); }); screen.on('openAll', () => game.openAll(!game.save.all));
   screen.on('pause', () => toggle('pause')); screen.on('slow', () => toggle('slow')); screen.on('heat', () => toggle('heat')); screen.on('rich', beauty); screen.on('next', game.next); screen.on('time', () => game.daytime(1)); screen.on('better', game.restart); screen.gpuTip(gpu.windowsBuiltIn);
-  const back = screen.el('back'), hold = on => { holdBack = on; }; back.addEventListener('pointerdown', e => { back.setPointerCapture(e.pointerId); hold(true); }); for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) back.addEventListener(e, () => hold(false));
+  const back = screen.el('back'), fresh = () => !!game.undo && !game.touched, hold = on => { if (on && fresh()) { game.undoRestart(); return; } holdBack = on; }; /* сразу после «Заново» перемотка возвращает стёртое */ screen.on('undo', game.undoRestart); back.addEventListener('pointerdown', e => { back.setPointerCapture(e.pointerId); hold(true); }); for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) back.addEventListener(e, () => hold(false));
   back.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); hold(true); } }); back.addEventListener('keyup', () => hold(false)); back.addEventListener('contextmenu', e => e.preventDefault());
   // Клавиша уже переведена на язык первого игрока: { code, shift, repeat, free, stop }. free: не занята ли она кнопкой на экране
   function keydown(k) {
@@ -117,5 +120,5 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
   game.load(n ? game.first() : query.get('stage') || hw.stage || game.first(), true); camera.update(1.6, LIVE ? 0 : undefined); screen.pressed('rich', draw.rich); if (draw.refused) refused(); if (!LIVE) screen.ready();
   if (TEST) expose({ store, cfg, gpu, matter, bodies, draw, camera, input, game, tools, rewind, screen, map, bus, ears, listen, speaker: room.speaker, step, frame, goBack, stopBack, undo, view, setMix: v => { mix = v; } }, n ? 'KIT2' : 'KIT');
   if (room.tablet) fingers.show(true); const flip = on => { input.flip = map.flip = fingers.flip = on; }; // вторая половина вверх ногами
-  return Object.assign(me, { n, seat, screen, game, draw, matter, input, fingers, hands, flip, fly, loop, keydown, keyup, letGo, side: k => { ears.side = k; }, leave: () => { ears.leave(); voice.leave(); } });
+  return Object.assign(me, { n, seat, screen, game, draw, matter, input, fingers, hands, flip, fly, loop, keydown, keyup, letGo, side: k => { ears.side = k; }, hide: () => { game.saveCountry(); }, leave: () => { game.saveCountry(); ears.leave(); voice.leave(); } });
 }

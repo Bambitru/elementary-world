@@ -100,8 +100,8 @@ export const REACT = c => common(c) + liveFn + propsWGSL() + changesWGSL() + `
   T=clamp(T,-200.0,1700.0);
   let was=m; let q=turn(m,T,e,bond,phi,x,i); m=q.m; T=q.T; e=q.e; bond=q.bond; phi=q.phi;
   // удар молота рвёт сцепление
-  if(U.tool==2u && pick[0].w>0.5){ if(length(x-pick[0].xyz)<U.radius){ bond=0.0; } }
+  if(U.tool==2u && pick[0].w>0.5){ if(shearOf(m)>0.0&&length(x-pick[0].xyz)<U.radius){ bond=0.0; } } // у жидкости здесь солёность, её молот не трогает
   if(m==DEAD){ pos[i]=vec4f(0.0,-50.0,0.0,f32(DEAD)); vel[i]=vec4f(0.0); let k=atomicAdd(&cnt[1],1u); if(k<MAXP){ atomicStore(&cnt[16u+k],i); } return; }
-  if(m!=was){ atomicAdd(&react[156u+(q.how>>2u)*16u+(q.how&3u)],i32(numOf(P.w))); /* превращения считаем у предметов 9..11 */ str[i*2u]=vec4f(0.0); str[i*2u+1u]=vec4f(0.0); pos[i].w=f32(m+extra); }
+  if(m!=was){ atomicAdd(&react[turnAt(q.how)],i32(numOf(P.w))); str[i*2u]=vec4f(0.0); str[i*2u+1u]=vec4f(0.0); pos[i].w=f32(m+extra); }
   vel[i].w=T; aff[i*3u].w=phi; aff[i*3u+1u].w=bond; aff[i*3u+2u].w=e;
 }`;

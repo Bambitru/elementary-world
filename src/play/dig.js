@@ -26,6 +26,10 @@ export function createDig({ cfg, matter, bodies, draw }) {
   };
   me.at = (x, y, z) => land ? land.at(x, y, z) : 0; me.edit = list => { for (const [x, y, z, t] of list) { const i = id(x, y, z); log.push([i, land.map[i]]); land.map[i] = t; } tell(list.map(p => p.slice(0, 3))); }; me.forget = () => { log.length = 0; }; // двери, колючки, плиты моста
   me.meta = () => log.length; me.setMeta = n => { if (!land || log.length <= n) return; const list = []; while (log.length > n) { const [i, was] = log.pop(); land.map[i] = was; list.push(spot(i)); } tell(list); };
+  me.save = () => land ? { log: log.map(e => [...e]), now: [...new Set(log.map(e => e[0]))].map(i => [i, land.map[i]]) } : null; // закладка: журнал и то, что стоит на его местах сейчас
+  me.load = k => { if (!land || !k) return; me.setMeta(0); for (const e of k.log) log.push([...e]); for (const [i, v] of k.now) land.map[i] = v; if (k.now.length) tell(k.now.map(([i]) => spot(i))); };
+  me.changes = () => { const first = new Map(); for (const [i, was] of log) if (!first.has(i)) first.set(i, was); const out = []; for (const [i, was] of first) if (land.map[i] !== was) out.push(i, was, land.map[i]); return Int32Array.from(out); }; // для памяти страны: блок, что в нём было и что стало
+  me.apply = list => { if (!land) return; const out = []; for (let k = 0; k < list.length; k += 3) { const [i, was, now] = list.subarray(k, k + 3); if (land.map[i] !== was) continue; log.push([i, was]); land.map[i] = now; out.push(spot(i)); } if (out.length) tell(out); }; // карта могла измениться с новой версией игры: чужие блоки не трогаем
   me.reset = () => me.setMeta(0);
   return me;
 }

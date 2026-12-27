@@ -9,6 +9,11 @@ export const shelf = (name = 'elementary-world') => { // IndexedDB как ящи
   };
 };
 
+// Большие записи, например страна с постройками: только в базе, localStorage для них мал
+export function openVault({ base = shelf(), wait = 2500 } = {}) {
+  return { set: (k, v) => base.write(k, () => v), async get(k) { let timer; const all = await Promise.race([base.read([k]), new Promise(ok => { timer = setTimeout(ok, wait, null); })]).catch(() => null); clearTimeout(timer); return all && all[k] || null; } };
+}
+
 // keys: { ключ: как сложить две записи, новую и старую }, null: побеждает новая
 export async function openMemory(keys, { local = () => localStorage, base = shelf(), wait = 2500 } = {}) {
   const data = {}, near = k => { try { const v = local().getItem(k); return v === null ? null : { v, t: +local().getItem(k + '-t') || 0 }; } catch { return null; } };

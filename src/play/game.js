@@ -16,34 +16,56 @@ import { createDig } from './dig.js';
 import { sparks } from './sparks.js';
 import { createBook } from '../book.js';
 import { PLACES } from '../world/places.js';
+import { worth } from './keepsake.js';
 
 const WORLDS = { russia, maze: labyrinth }, built = {}; // большие страны строятся один раз, при первом входе
+const UNDO = 10, KEEP = 12; // сколько секунд можно вернуть то, что стёрло «Заново»; раз во сколько секунд страна записывается, если в ней что-то делали
 const PULL = G, WIN_STEPS = 14, STUCK = 1.6; // сколько шагов шар должен лежать на площадке; через сколько секунд в ловушке подсказать
 
 export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, save = emptySave(), onSave = () => { }, defer = null }) { // defer: показать заставку и построить страну чуть позже
-  const { S } = cfg, g = { stage: null, save, spent: {}, kicks: 0, poured: { water: 0, sand: 0 }, won: 0, stuck: 0, burn: 0, free: false, tools: [], caught: false, aiming: false, onLoad: null }, twin = createMech({ cfg, matter, bodies, bus }), own = createMech({ cfg, matter, bodies, bus }), travel = g.travel = createTravel({ cfg, matter, bodies, camera, screen, bus }), dig = g.dig = createDig({ cfg, matter, bodies, draw }); let mech = g.mech = own; const quest = g.quest = createQuest({ cfg, matter, bodies, camera, screen, bus, dig, draw, mechs: [own, twin], onSave: run => { if (g.racing) return; /* гонка не трогает ваше прохождение */ g.save = { ...g.save, maze: { best: null, ...g.save.maze, run } }; onSave(g.save); } }); bus.on('blast', e => { if (!quest.on) dig.hit([e.x, e.y - .6, e.z], 2.1, .12); });
+  const { S } = cfg, g = { stage: null, save, spent: {}, kicks: 0, poured: { water: 0, sand: 0 }, won: 0, stuck: 0, burn: 0, free: false, tools: [], caught: false, aiming: false, onLoad: null, onBack: null, touched: false, undo: null, country: null, onKeep: null }, twin = createMech({ cfg, matter, bodies, bus }), own = createMech({ cfg, matter, bodies, bus }), travel = g.travel = createTravel({ cfg, matter, bodies, camera, screen, bus }), dig = g.dig = createDig({ cfg, matter, bodies, draw }); let mech = g.mech = own; const quest = g.quest = createQuest({ cfg, matter, bodies, camera, screen, bus, dig, draw, mechs: [own, twin], onSave: run => { if (g.racing) return; /* гонка не трогает ваше прохождение */ g.save = { ...g.save, maze: { best: null, ...g.save.maze, run } }; onSave(g.save); } }); bus.on('blast', e => { if (!quest.on) dig.hit([e.x, e.y - .6, e.z], 2.1, .12); });
   quest.onTools = found => { g.tools = quest.tools; if (g.onLoad) g.onLoad(true, found); };
   quest.onWin = r => { if (g.racing) return; const was = g.save.maze && g.save.maze.best; g.save = { ...g.save, maze: { run: null, best: !was || r.points >= was.points ? { points: r.points, time: r.time, backs: r.backs, gems: r.gems } : was } }; onSave(g.save); g.menu(); screen.mazeWon(r, was, g.save); };
   const book = createBook({ bus, has: () => g.save.book || [], onFound: p => { g.save = { ...g.save, book: [...(g.save.book || []), p.id] }; onSave(g.save); screen.pages(g.save.book); screen.found(p, g.save.book.length); bus.emit('page', { id: p.id }); } }); // книга открытий
   g.points = () => points(g.spent, g.kicks);
-  g.pay = (tool, units) => { const p = g.stage.price[tool]; if (p) g.spent[tool] = (g.spent[tool] || 0) + p * units; };
+  g.stir = () => { g.touched = true; stirred = 2; }; // игрок что-то сделал
+  g.pay = (tool, units) => { g.stir(); const p = g.stage.price[tool]; if (p) g.spent[tool] = (g.spent[tool] || 0) + p * units; };
   g.priceOf = tool => g.stage.price[tool] || 0;
 
-  const lands = {}; // копают каждый в своей стране
+  let stirred = 0, since = 0, writing = null; const lands = {}; // копают каждый в своей стране
   const useMech = m => { mech = g.mech = m; };
-  function begin() { // всё с начала: вещества, предметы, счёт
-    dig.reset(); matter.reset(); bodies.reset(g.land); g.spent = {}; g.kicks = 0; g.poured = { water: 0, sand: 0 }; g.won = 0; g.stuck = 0; g.burn = 0; g.caught = false; g.aiming = false;
+  function begin(kept) { // всё с начала: вещества, предметы, счёт. kept: какой игрок оставил страну
+    dig.reset(); matter.reset(); bodies.reset(g.land); g.spent = {}; g.kicks = 0; g.poured = { water: 0, sand: 0 }; g.won = 0; g.stuck = 0; g.burn = 0; g.caught = false; g.aiming = false; g.touched = false;
     bodies.make('ball', ...g.stage.ball); useMech(own); quest.enter(null); bodies.gravity(PULL); matter.pull = PULL; for (const b of g.stage.bodies) bodies.make(...b); for (const [box, matterKey, temp] of g.stage.fills) matter.fill(box, M[matterKey], temp); own.reset(g.stage); twin.reset(g.stage.twin ? { ball: g.stage.ball, mech: g.stage.twin } : {}, true); matter.power = !!g.stage.power; travel.enter(g.world && !g.world.maze ? g.world : null, g.land); if (g.world && g.world.maze) { quest.enter(g.world, g.land); useMech(quest.mech); g.tools = quest.tools; }
-    screen.closeWon(); screen.clearFx(); screen.pulse(false); screen.score(g.points(), 0); if (g.onLoad) g.onLoad();
+    if (kept) revive(kept); screen.closeWon(); screen.clearFx(); screen.pulse(false); screen.score(g.points(), 0); if (g.onLoad) g.onLoad();
   }
   g.load = (id, now) => { const w = stageById(id), s = w === MAZE ? MAZE : w === SANDBOX && !openTools(g.save).length ? STAGES[0] : isOpen(g.save, w.id) ? w : STAGES[0]; g.building = s === MAZE ? 'Строю лабиринт…' : ''; if (defer && !now && s.world && (!g.world || g.stage !== s)) defer(() => g.enter(s)); else g.enter(s); };
   g.enter = (s, race = null) => { // race: гонка по этому этапу или по одной земле лабиринта
-    g.racing = race; g.stage = s; g.free = g.stage === SANDBOX || g.stage === MAZE; g.tools = g.stage === SANDBOX ? openTools(g.save) : g.stage.tools; g.world = s.world ? built[s.world] ||= WORLDS[s.world]() : null; g.land = g.world ? g.world.maze ? landOf(quest.prepare(g.world, race ? gearAt(g.world.parts, g.world.parts.findIndex(p => p.land === race.land)) : g.save.maze && g.save.maze.run), g.world.size, { big: true, sills: g.world.sills, ghost: g.world.ghost }) : lands[s.world] ||= landOf(new Uint8Array(g.world.map), g.world.size, { big: true }) : landOf(groundOf(s), [cfg.BX, cfg.BY, cfg.BZ]);
-    matter.setGround(g.land, g.world ? home(s.ball) : undefined); draw.setGround(g.land, g.stage); camera.set({ ...g.stage.cam, land: g.world ? g.land : null }); dig.set(g.land); screen.world(!!g.world && !g.world.maze, !!g.world && g.world.maze); g.daytime(0); begin(); g.menu(); if (!quest.on) screen.hint((g.free ? '' : `Этап ${g.stage.n}. ${g.stage.name}. `) + g.stage.hint, 9000);
+    if (inCountry()) g.saveCountry(); const kept = s === SANDBOX ? g.country : null; if (kept && kept.time !== undefined) g.time = kept.time; offer(null); g.racing = race; g.stage = s; g.free = g.stage === SANDBOX || g.stage === MAZE; g.tools = g.stage === SANDBOX ? openTools(g.save) : g.stage.tools; g.world = s.world ? built[s.world] ||= WORLDS[s.world]() : null; g.land = g.world ? g.world.maze ? landOf(quest.prepare(g.world, race ? gearAt(g.world.parts, g.world.parts.findIndex(p => p.land === race.land)) : g.save.maze && g.save.maze.run), g.world.size, { big: true, sills: g.world.sills, ghost: g.world.ghost }) : lands[s.world] ||= landOf(new Uint8Array(g.world.map), g.world.size, { big: true }) : landOf(groundOf(s), [cfg.BX, cfg.BY, cfg.BZ]);
+    matter.setGround(g.land, g.world ? home(s.ball) : undefined); draw.setGround(g.land, g.stage); camera.set({ ...g.stage.cam, ...(kept && kept.cam), land: g.world ? g.land : null }); if (kept) { camera.goal.ty = camera.target.ty = kept.cam.ty; camera.lift = kept.lift || 0; } dig.set(g.land); screen.world(!!g.world && !g.world.maze, !!g.world && g.world.maze); g.daytime(0); begin(kept); g.menu(); if (!quest.on) screen.hint(worth(kept) ? 'Здесь всё, как вы оставили. «Заново» уберёт постройки' : (g.free ? '' : `Этап ${g.stage.n}. ${g.stage.name}. `) + g.stage.hint, 9000);
   };
   g.menu = () => { screen.stages(g.save, g.stage, id => { screen.panel(false); g.load(id); }); screen.pages(g.save.book || []); };
   g.daytime = step => { const t = g.stage.times; if (!t) return; g.time = ((g.time || 0) + step) % t.length; draw.setLight(t[g.time][0]); screen.time(t[g.time][1]); }; // день, закат, ночь
-  g.restart = () => { if (quest.on) { if (quest.state === 'done') { g.save = { ...g.save, maze: { ...g.save.maze, run: null } }; g.enter(MAZE); } else quest.again(); return; } begin(); if (travel.on) travel.call(); screen.hint(travel.on ? 'Всё убрано, шар перед вами' : g.stage.hint, 6000); };
+  // ---------- «Вернуть» после «Заново» ----------
+  // ---------- память страны ----------
+  const inCountry = () => travel.on && g.stage === SANDBOX, poseNow = rb => { const t = rb.translation(), q = rb.rotation(); return { p: [t.x, t.y, t.z], q: [q.x, q.y, q.z, q.w] }; };
+  g.saveCountry = () => { // запомнить страну: копия на видеокарте сразу, на диск чуть позже
+    if (!inCountry()) return null; const { yaw, pitch, dist, tx, ty, tz } = camera.goal, mark = matter.keep(1), k = g.country = { v: 1, S, mark, org: mark.org, things: bodies.pick(bodies.list.filter(o => o && !o.isBall && !o.fixed)), ball: poseNow(bodies.ball.rb), dug: dig.changes(), way: travel.save(), cam: { yaw, pitch, dist, tx, ty, tz }, lift: camera.lift || 0, time: g.time, n: matter.alive() };
+    since = 0; stirred = Math.max(0, stirred - 1); if (!g.onKeep) return null; const bytes = matter.dump(mark), before = writing; return writing = (async () => { await before; const b = await bytes, { mark: _, ...rest } = k; await g.onKeep({ ...rest, ...b }); })().catch(e => { console.warn('страна не записалась', e); });
+  };
+  g.tickCountry = seconds => { if (!inCountry() || !stirred) return; since += seconds; if (since >= KEEP) g.saveCountry(); }; // после последнего дела записываем дважды: сразу и когда всё улеглось
+  function revive(k) { // страна такая, какой её оставили
+    dig.apply(k.dug); k.mark ||= matter.shelve(k, 1); matter.recall(k.mark); bodies.lay(k.things); const b = bodies.ball.rb, [x, y, z] = k.ball.p, [a, c, d, w] = k.ball.q; b.setTranslation({ x, y, z }, true); b.setRotation({ x: a, y: c, z: d, w }, true); travel.load(k.way, k.S); bodies.around(); bodies.park(); g.touched = worth(k);
+  }
+  g.bookmark = slot => ({ matter: matter.keep(slot), bodies: bodies.save(), dug: dig.save(), meta: g.meta() }); // точная копия мира и счёта
+  g.putBack = m => { dig.load(m.dug); matter.recall(m.matter); bodies.load(m.bodies); g.setMeta(m.meta); g.stir(); if (g.onBack) g.onBack(); };
+  const offer = m => { g.undo = m; screen.undo(m ? Math.ceil(m.left) : 0); };
+  function remember() { // перед «Заново»: ничего не тронули, значит возвращать нечего, а прежняя закладка ещё нужна
+    if (g.racing || g.done() || quest.on && (quest.state !== 'play' || quest.back)) return offer(null); if (g.touched) offer({ ...g.bookmark(0), left: UNDO }); else if (g.undo) offer({ ...g.undo, left: UNDO });
+  }
+  g.tickUndo = seconds => { const m = g.undo; if (!m) return; m.left -= seconds; if (m.left <= 0 || quest.on && m.meta.quest && m.meta.quest.part !== quest.part) offer(null); else screen.undo(Math.ceil(m.left)); };
+  g.undoRestart = () => { const m = g.undo; if (!m) return false; offer(null); g.putBack(m); screen.hint('Всё снова так, как было до «Заново»', 3500); return true; };
+  g.restart = () => { remember(); if (quest.on) { if (quest.state === 'done') { g.save = { ...g.save, maze: { ...g.save.maze, run: null } }; g.enter(MAZE); } else { quest.again(); g.touched = false; } return; } begin(); if (inCountry()) { stirred = 2; g.country = null; } if (travel.on) travel.call(); screen.hint(travel.on ? 'Всё убрано, шар перед вами' : g.stage.hint, 6000); };
   g.next = () => g.load(g.stage === MAZE ? SANDBOX.id : STAGES[g.stage.n] ? STAGES[g.stage.n].id : MAZE.id);
   g.first = () => (STAGES.find(s => isOpen(g.save, s.id) && !g.save.best[s.id]) || STAGES[0]).id; // с чего начать при запуске
   g.openAll = on => { g.save = { ...g.save, all: on }; onSave(g.save); if (g.free) { if (openTools(g.save).length) { g.tools = openTools(g.save); if (g.onLoad) g.onLoad(true); } else g.load(STAGES[0].id); } else if (!isOpen(g.save, g.stage.id)) g.load(g.first()); g.menu(); };
@@ -62,12 +84,12 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   g.lostBall = () => { if (quest.on) return quest.fail('Шар упал вниз'); if (travel.on) { const [x, y, z] = g.stage.ball; travel.put({ x, y: y + .4, z }); travel.go(PLACES[0]); screen.hint('Шар упал с края страны и вернулся на стадион', 4000); return; } g.returnBall(); screen.hint('Шар улетел с острова. Вот он снова', 3000); };
 
   function win() {
-    screen.hint('', 0); const t = bodies.ball.rb.translation(), r = finish(g.save, g.stage.id, g.spent, g.kicks); g.save = r.save; onSave(g.save); g.menu(); bus.emit('win', { x: t.x, y: t.y, z: t.z, points: r.points });
+    offer(null); screen.hint('', 0); const t = bodies.ball.rb.translation(), r = finish(g.save, g.stage.id, g.spent, g.kicks); g.save = r.save; onSave(g.save); g.menu(); bus.emit('win', { x: t.x, y: t.y, z: t.z, points: r.points });
     g.result = r; if (!g.racing) screen.won(r, { stage: g.stage, spent: spentAll(g.spent), kicks: g.kicks }); // в гонке итог показывает она
   }
   g.watch = dt => { // после шага физики: не горит ли шар, не застрял ли, не дошёл ли
     if (matter.turned) book.look(matter.turned);
-    if (quest.on) { quest.step(dt); if (g.mech !== quest.mech) useMech(quest.mech); return; } travel.step(dt);
+    if (quest.on) { if (quest.want[0] || quest.want[1]) g.stir(); quest.step(dt); if (g.mech !== quest.mech) useMech(quest.mech); return; } travel.step(dt);
     const b = bodies.ball, t = b.rb.translation(), v = b.rb.linvel(), sp = Math.hypot(v.x, v.y, v.z);
     if (matter.touch.burn > 5 && !g.won) { g.burn += dt; if (g.burn > .12) burnBall(); } else g.burn = Math.max(0, g.burn - dt);
     if (g.stage.pad) {

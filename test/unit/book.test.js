@@ -1,8 +1,8 @@
 import test, { before } from 'node:test';
 import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { PAGES, createBook } from '../../src/book.js';
-import { CHANGES } from '../../src/materials.js';
+import { PAGES, SAME, createBook } from '../../src/book.js';
+import { CHANGES, LIVE } from '../../src/materials.js';
 import { createBus } from '../../src/bus.js';
 import { emptySave, finish, mergeSaves, readSave } from '../../src/score.js';
 import { ICONS } from '../../src/ui/icons.js';
@@ -12,11 +12,15 @@ import { landOf } from '../../src/engine/land.js';
 import { STAGES } from '../../src/stages.js';
 
 before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; });
-const open = (save = emptySave()) => { const bus = createBus(), found = [], book = createBook({ bus, has: () => save.book || [], onFound: p => { save.book = [...(save.book || []), p.id]; found.push(p.id); } }); return { bus, found, book, save }; }, turned = o => CHANGES.map(c => o[c.id] || 0);
+const open = (save = emptySave()) => { const bus = createBus(), found = [], book = createBook({ bus, has: () => save.book || [], onFound: p => { save.book = [...(save.book || []), p.id]; found.push(p.id); } }); return { bus, found, book, save }; }, turned = (o, live = 0) => { const l = new Array(LIVE + 1).fill(0); CHANGES.forEach((c, k) => { l[k] = o[c.id] || 0; }); l[LIVE] = live; return l; };
 
-test('в книге есть страница на каждое превращение вещества и на предметы', () => { for (const c of CHANGES) assert.ok(PAGES.some(p => p.id === c.id), c.id); assert.equal(PAGES.length, 20); assert.equal(new Set(PAGES.map(p => p.id)).size, 20); });
-test('ток: вода и железо открывают свои страницы, когда проводят', () => {
-  const b = open(), live = n => [...turned({}), n]; b.book.look(live(30)); assert.deepEqual(b.found, [], 'пара капель не в счёт'); b.book.look(live(5000)); assert.deepEqual(b.found, ['water-live']); b.bus.emit('change', { id: 'iron-live' }); assert.deepEqual(b.found, ['water-live', 'iron-live']);
+test('в книге есть страница на каждое превращение вещества и на предметы', () => { for (const c of CHANGES) assert.ok(PAGES.some(p => p.id === (SAME[c.id] || c.id)), c.id); assert.equal(PAGES.length, 23); assert.equal(new Set(PAGES.map(p => p.id)).size, 23); });
+test('соль: растворилась, растопила лёд, осталась после кипения; солёная вода кипит и мёрзнет на тех же страницах, что и пресная', () => {
+  const b = open(); b.book.look(turned({ 'salt-brine': 40, 'ice-brine': 40, 'brine-salt': 40 })); assert.deepEqual([...b.found].sort(), ['brine-salt', 'ice-brine', 'salt-brine']); b.found.length = 0; b.book.look(turned({ 'brine-steam': 90, 'brine-saltice': 90 })); assert.deepEqual(b.found, ['water-steam', 'water-ice']);
+  const p = id => PAGES.find(q => q.id === id); assert.match(p('water-live').text, /[Сс]олёная вода/); assert.equal(p('water-live').from, 'brine');
+});
+test('ток: солёная вода и железо открывают свои страницы, когда проводят', () => {
+  const b = open(), live = n => turned({}, n); b.book.look(live(30)); assert.deepEqual(b.found, [], 'пара капель не в счёт'); b.book.look(live(5000)); assert.deepEqual(b.found, ['water-live']); b.bus.emit('change', { id: 'iron-live' }); assert.deepEqual(b.found, ['water-live', 'iron-live']);
 });
 test('страницы заполнены: картинки есть, загадка не выдаёт ответа длинным рассказом, тире нет', () => { for (const p of PAGES) { for (const k of [p.from, p.by, p.to]) assert.ok(ICONS.includes(k), `${p.id}: нет картинки ${k}`); for (const t of [p.name, p.text, p.riddle]) assert.ok(t && t.length < 130 && !/[—–]/.test(t), `${p.id}: ${t}`); } });
 test('превращение открывается, когда вещества набралось заметно, и только один раз', () => { const b = open(); b.book.look(turned({ 'water-steam': 5 })); assert.deepEqual(b.found, []); b.book.look(turned({ 'water-steam': 60 })); b.book.look(turned({ 'water-steam': 900 })); assert.deepEqual(b.found, ['water-steam']); });

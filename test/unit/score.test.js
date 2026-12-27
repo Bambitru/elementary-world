@@ -72,3 +72,7 @@ test('хорошее сохранение читается обратно', () =
   const s = finish(emptySave(), pit, { sand: 75 }, 2).save;
   assert.deepEqual(readSave(JSON.stringify(s)), s);
 });
+test('старые способы не пропадают: где раньше ток вела вода, теперь её солят', () => {
+  const s = readSave(JSON.stringify({ v: 1, best: { chain: 700, thaw: 650 }, ways: { chain: ['water', 'hand'], thaw: ['fire'], pit: ['water'] } })); assert.deepEqual(s.ways.chain, ['salt', 'hand']); assert.deepEqual(s.ways.thaw, ['salt']); assert.deepEqual(s.ways.pit, ['water']); assert.equal(s.best.chain, 700);
+  assert.deepEqual(readSave(JSON.stringify({ v: 1, best: {}, ways: { chain: ['salt', 'water'] } })).ways.chain, ['salt'], 'дважды один способ не считаем');
+});

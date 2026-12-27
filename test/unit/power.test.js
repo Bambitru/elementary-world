@@ -21,7 +21,8 @@ import { P } from '../../src/world/paint.js';
 
 before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; });
 const cfg = makeConfig(3), size = [cfg.BX, cfg.BY, cfg.BZ], floor = () => landOf(new Uint8Array(size[0] * size[1] * size[2]).fill(3, 0, size[0]), size);
-test('проводят железо, провод, батарея, приёмник и вода; дерево, камень и лёд нет', () => { for (const t of [T.METAL, P.WIRE, P.BATTERY, P.COIL, P.WATER]) assert.ok(WIRES.includes(t), String(t)); for (const t of [T.STONE, T.PLANK, T.FROST, T.GLASS, P.LAKEICE]) assert.ok(!WIRES.includes(t), String(t)); });
+test('проводят железо, провод, батарея и приёмник; пресная вода озёр, дерево, камень и лёд нет', () => { for (const t of [T.METAL, P.WIRE, P.BATTERY, P.COIL]) assert.ok(WIRES.includes(t), String(t)); for (const t of [P.WATER, T.STONE, T.PLANK, T.FROST, T.GLASS, P.LAKEICE]) assert.ok(!WIRES.includes(t), String(t)); });
+test('из веществ ток пускает только солёная вода', () => { const code = MARK(cfg); assert.match(code, /if\(m==BRINE\)\{ f=256u; \}/); assert.doesNotMatch(code, /m==WATER/); assert.match(SHOW(cfg), /if\(m==BRINE\)/); assert.doesNotMatch(SHOW(cfg), /m==WATER/); });
 test('в проходах тока не больше восьми буферов', () => { for (const code of [CHARGE, MARK, SPREAD, HDIFF, SHOW]) assert.ok((code(cfg).match(/var<storage/g) || []).length <= 8, (code(cfg).match(/var<storage/g) || []).length); assert.ok(ACT.VALUE === 255); });
 test('ответ видеокарты: сколько тока в отмеченном месте, какие предметы под током и где гудит', () => {
   const i = new Int32Array(48 * 16), S = 3, steps = 2; i[12 * 16 + 12] = S ** 3 * steps * .5; i[(16 + 1) * 16 + 12 + 2] = 40; i.set([54 * 2, 54 * 2 * 12, 54 * 2 * 15, 54 * 2 * 24], 15 * 16 + 12);

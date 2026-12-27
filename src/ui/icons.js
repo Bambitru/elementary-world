@@ -1,5 +1,5 @@
 // Пиксельные значки 12x12
-const PAL = { k: '#1c2430', w: '#fff4e0', b: '#a8582c', y: '#ffd54a', g: '#b9bec8', r: '#e2401f', o: '#ff8a1e', c: '#8fe3ff', W: '#2f8fe0', L: '#bfe6ff', s: '#e2c37a', S: '#c39f55', G: '#8d929c', D: '#6b707a', m: '#8a5a32', t: '#c08a4e', i: '#d3dbe6', R: '#a82a1c' };
+const PAL = { k: '#1c2430', w: '#fff4e0', b: '#a8582c', y: '#ffd54a', g: '#b9bec8', r: '#e2401f', o: '#ff8a1e', c: '#8fe3ff', W: '#2f8fe0', L: '#bfe6ff', s: '#e2c37a', S: '#c39f55', G: '#8d929c', D: '#6b707a', m: '#8a5a32', t: '#c08a4e', i: '#d3dbe6', R: '#a82a1c', T: '#1fa39a', p: '#aebcd0' };
 const block = (a, b, c) => Array.from({ length: 12 }, (_, y) => y < 1 || y > 10 ? '............' : '.' + Array.from({ length: 10 }, (_, x) => x === 0 || x === 9 || y === 1 || y === 10 ? c : (x * 3 + y * 5) % 7 < 2 ? b : a).join('') + '.');
 const ART = {
   hand: ['............', '.....kk.....', '....kwwk.k..', '...kkwwkkwk.', '..kwkwwkwwk.', '..kwwwwwwwk.', '.kkwwwwwwwk.', 'kwwkwwwwwwk.', 'kwwwwwwwwk..', '.kwwwwwwwk..', '..kwwwwwk...', '...kkkkk....'],
@@ -33,7 +33,9 @@ Object.assign(ART, { // для книги открытий
   soil: ['............', '............', '............', '.....mm.....', '....mbbm....', '...mbkbbm...', '..mbbbbkbm..', '..bkbbbbbb..', '.mbbbkbbbbm.', '.bbkbbbbkbb.', 'mbbbbbkbbbbm', '............'], cracked: ['............', '.DDDDDkDDDD.', '.DgggkGgggD.', '.DgGgkggGgD.', '.DggggkgggD.', '.DgGggkkggD.', '.DggggGkggD.', '.DgggGkgggD.', '.DgGgkkggGD.', '.DggkggggGD.', '.DDkDDDDDDD.', '............'],
   boom: ['.....y......', '.y...y...y..', '..y.yoy.y...', '...yoooy....', '..yooroooy..', 'yyoorrrooyyy', '..yooroooy..', '...yoooy....', '..y.yoy.y...', '.y...y...y..', '.....y......', '............'], clock: ['............', '...kkkkkk...', '..kwwwwwwk..', '.kwwwkwwwwk.', '.kwwwkwwwwk.', '.kwwwkwwwwk.', '.kwwwkkkwwk.', '.kwwwwwwwwk.', '.kwwwwwwwwk.', '..kwwwwwwk..', '...kkkkkk...', '............'],
   spark: ['......yyyy..', '.....yyyy...', '....yyyy....', '....yyy.....', '...yyyyyyy..', '...wyyyyy...', '.....yyy....', '....yyy.....', '....yy......', '...yy.......', '...y........', '............'],
-  livewater: ['.....W......', '....WWW.....', '....WWWy....', '...WWWyy....', '..WWWyyWW...', '..WLyyyyW...', '.WWLWyyWWW..', '.WLLyyWWWW..', '.WLWyWWWWW..', '..WWWWWWW...', '...WWWWW....', '............'],
+  livewater: ['.....T......', '....TTT.....', '....TTTy....', '...TTTyy....', '..TTTyyTT...', '..TLyyyyT...', '.TTLTyyTTT..', '.TLLyyTTTT..', '.TLTyTTTTT..', '..TTTTTTT...', '...TTTTT....', '............'],
+  salt: ['............', '.....w......', '....www.....', '....wwp.w...', '..w.wpp.....', '...wwwpw....', '..wwpwwpp...', '..wwwwpwp...', '.wwpwwwwpp..', '.wwwwpwwwp..', 'wwpwwwwpwwp.', 'pppppppppp..'],
+  brine: ['.....T......', '....TTT.....', '....TTT.....', '...TTwTT....', '..TTTTTTT...', '..TLTTwTT...', '.TTLTTTTwT..', '.TLLTwTTTT..', '.TLTTTTwTT..', '..TwTTTTT...', '...TTTTT....', '............'],
   liveiron: ['............', '.cccccccccc.', '.cLLLLLyLLc.', '.cLLLLyyLLc.', '.cLLLyyLLLc.', '.cLLyyyyyLc.', '.cLLLLyyLLc.', '.cLLLyyLLLc.', '.cLLLyLLLLc.', '.cLLLLLLLLc.', '.cccccccccc.', '............'],
   book: ['............', '.bbbbb.bbbbb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bbbbbbbbbbb', '......b.....', '............']
 });

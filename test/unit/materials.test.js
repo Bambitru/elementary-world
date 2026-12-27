@@ -23,3 +23,8 @@ test('новое вещество добавляется одним описан
   assert.match(changesWGSL(all), new RegExp(`case ${n}u:[^\\n]*m=SMOKE`)); assert.doesNotThrow(() => looksWGSL(all));
 });
 test('числа в шейдере всегда с точкой: целые WGSL не примет', () => assert.doesNotMatch(propsWGSL(), /array<f32,\d+>\((?:[^)]*,)?-?\d+[,)]/));
+test('соль не берётся из ниоткуда: пар и талая вода пресные, а выкипевшая солёная капля с вероятностью своей солёности оставляет крупинку', () => {
+  const t = (from, to) => MATERIALS[M[from]].turns.find(q => q.to === to); assert.equal(t('water', 'steam').bond, 0); assert.equal(t('ice', 'water').bond, 0); assert.equal(t('steam', 'water').bond, 0); assert.equal(t('brine', 'steam').bond, 0); assert.equal(t('brine', 'steam').leaves, 'salt');
+  assert.match(changesWGSL(), /<bond0\)\{ m=SALT;/); assert.equal(MATERIALS[M.water].bond || 0, 0); assert.ok(MATERIALS[M.brine].bond > .06);
+});
+test('солёная вода кипит позже, а мёрзнет холоднее пресной', () => { const at = (k, up) => MATERIALS[M[k]].turns.find(t => up ? t.over !== undefined : t.under !== undefined); assert.ok(at('brine', true).over > at('water', true).over); assert.ok(at('brine').under < at('water').under - 15); assert.ok(MATERIALS[M.saltice].turns[0].over < 0 && MATERIALS[M.saltice].turns[0].T > at('brine').under, 'растаяла и тут же не замёрзла'); });

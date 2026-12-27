@@ -187,6 +187,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #found{display:flex;align-items:center;gap:12px;padding:9px 16px 9px 12px;pointer-events:auto;text-align:left;animation:rise .35s ease-out both}
 #found canvas{width:38px;height:38px;image-rendering:pixelated;flex:none}
 #found b{display:block;font-size:17px;font-weight:600;color:var(--hi)}#found small{font-size:14px;color:var(--dim)}
+#undo{pointer-events:auto;animation:rise .25s ease-out both}#undo b{display:inline-block;min-width:2.2em;text-align:right;font-weight:400;font-variant-numeric:tabular-nums}
 @keyframes rise{from{transform:translateY(14px);opacity:0}to{opacity:1}}
 @container(max-height:480px){#found{padding:5px 12px 5px 8px}#found canvas{width:28px;height:28px}#found b{font-size:15px}#found small{font-size:13px}}
 /* гонка вдвоём: дорожка сверху, оба шара на ней */
