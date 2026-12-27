@@ -30,8 +30,8 @@ export function createActor({ game, tools, input, camera, bodies, bus }) {
   };
   P.opened = () => game.mech.on && (!game.mech.spec.moves || game.mech.open === 1);
   P.open = function* (most) { P.must(yield* P.till(P.opened, most), 'механизм не сработал'); };
-  P.work = function* (act, tries, rest = 0) { // повторять дело, пока механизм не сработает до конца: пар мог остыть на полпути, тогда добавляем ещё
-    for (let i = 0; i < tries && !P.opened(); i++) { if (!P.on()) { yield* act(i); yield* P.till(P.on, rest); } if (P.on()) yield* P.till(() => P.opened() || !P.on(), 320); } P.must(P.opened(), 'механизм не сработал');
+  P.work = function* (act, first, gap = 0) { // first порций подряд, потом ждём: последняя ещё летит, пар поднимается. Не хватило или остыло на полпути: ещё подход
+    for (let go = 0; go < 4 && !P.opened(); go++) { for (let i = 0; i < (go ? 5 : first) && !P.on(); i++) { yield* act(i); yield* P.till(P.on, gap); } if (yield* P.till(P.on, 90)) yield* P.till(() => P.opened() || !P.on(), 400); } P.must(P.opened(), 'механизм не сработал');
   };
 
   // верхний уцелевший кубик самого высокого куска в области [x0, x1, z0, z1]: туда целится человек
