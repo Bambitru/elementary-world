@@ -49,8 +49,9 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
     bodies.flush((slot, data) => matter.write(matter.buf.vox, data, slot * cfg.VSLOT * 8)); for (const slot of bodies.newborn.splice(0)) matter.forget(slot); const { data, nb } = bodies.pack(undefined, matter.frame - matter.applied), act = tools.act; if (act.tool === TOOL.FIRE || act.tool === TOOL.COLD) act.power *= speed;
     matter.step({ dt, bodies: data, nb, act }); if (game.quest.on && game.quest.fresh) { game.quest.fresh = false; rewind.clear(); } if (!game.showing && (!game.quest.on || game.quest.state === 'play')) rewind.tick();
   }
+  const ARROW = ['..kkkkk..', '..kyyyk..', '..kyyyk..', '..kyyyk..', 'kkkyyykkk', 'kyyyyyyyk', '.kyyyyyk.', '..kyyyk..', '...kyk...', '....k....'];
   function arrows(now, put) { // стрелки над местом, которое показывает подсказка
-    for (const [i, [x, y, z]] of tips.spots().entries()) { const up = .55 + Math.abs(Math.sin(now / 260 - i * .7)) * .4, c = [1, .83, .18, .97]; for (let k = 0; k < 4; k++) for (let a = -k; a <= k; a++) for (let b = -k; b <= k; b++) if (Math.abs(a) === k || Math.abs(b) === k) put(x + a * .11, y + up + k * .11, z + b * .11, .055, c); for (let k = 4; k < 9; k++) put(x, y + up + k * .11, z, .085, c); }
+    for (const [i, [x, y, z]] of tips.spots().entries()) { const { r, u } = camera, up = .35 + Math.abs(Math.sin(now / 260 - i * .7)) * .4; ARROW.forEach((row, b) => [...row].forEach((ch, a) => { if (ch === '.') return; const h = (a - 4) * .1, v = (ARROW.length - 1 - b) * .1; put(x + r[0] * h + u[0] * v, y + up + r[1] * h + u[1] * v, z + r[2] * h + u[2] * v, .052, ch === 'k' ? [.12, .07, .02, .96] : [1, .82, .2, .98]); })); }
   }
   bus.on('blast', matter.blast); const marks = now => { const out = rewind.active ? [] : tools.marks(now); const put = (x, y, z, k, c) => out.push([x, y, z, k, c]); arrows(now, put); game.quest.marks(put, now); game.machines(0, put); return out; };
   function frame(now, seconds, opt) {
