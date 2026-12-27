@@ -64,7 +64,7 @@ export function changesWGSL(list = MATERIALS) {
     const s = []; if (m.cool) s.push(`T=max(T-${f(m.cool)},min(T,20.0));` + (m.life ? '' : ' if(x.y>f32(NY)-5.0){ T-=1.2; }')); if (m.life) s.push(`e+=1.0; if(e>${f(m.life)}){ m=DEAD; }`);
     if (m.fuel) s.push(`if(T>${f(m.fuel.over)}){ T=max(T,min(T+${f(m.fuel.heat)},${f(m.fuel.top || 1700)})); e+=1.0; if(e>${f(m.fuel.steps)}){ ${become(m.fuel)} } } else { e=0.0; }`);
     const slow = (m.turns || []).filter(t => t.latent), fast = (m.turns || []).filter(t => !t.latent);
-    if (slow.length) s.push(slow.map(t => { const up = t.over !== undefined, L = f(up ? t.over : t.under); return `if(T${up ? '>' : '<'}${L}){ e+=(T-${L})/${f(t.latent)}; T=${L}; if(e${up ? '>=1.0' : '<=-1.0'}){ ${become(t)} } }`; }).join(' else ') + (slow.length > 1 ? ' else { e*=0.995; }' : ' else { e*=0.99; }'));
+    if (slow.length) s.push(slow.map(t => { const up = t.over !== undefined, at = up ? t.over : t.under, L = f(at); return `if(T${up ? '>' : '<'}${L}){ e+=(T${at < 0 ? '+' + f(-at) : '-' + L})/${f(t.latent)}; T=${L}; if(e${up ? '>=1.0' : '<=-1.0'}){ ${become(t)} } }`; }).join(' else ') + (slow.length > 1 ? ' else { e*=0.995; }' : ' else { e*=0.99; }'));
     for (const t of fast) s.push(`if(T${t.over !== undefined ? '>' + f(t.over) : '<' + f(t.under)}${t.spread ? `+${f(t.spread)}*hash(i)` : ''}){ ${become(t)} }`);
     return s.join(' ');
   };
