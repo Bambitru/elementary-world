@@ -180,8 +180,15 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     for (const o of [...me.list]) if (o && o.fuse > 0) burnDown(o, dt);
     for (const o of me.list) if (o) settle(o); return lost;
   }
-  function settle(o) { // пока предмет качается меньше чем на волос, на экране он стоит. На воде волос потолще
-    const c = poseOf(o), a = o.s1; if (!a) { o.s0 = o.s1 = c; return; }
+  // Вода толкает неровно, а видеокарта отвечает с опозданием, поэтому место у процессора дрожит около настоящего. На экран идёт сглаженное место:
+  // чем медленнее предмет плывёт, тем плавнее. go: скорость без дрожи; shown: что показали в прошлый раз, если показано другое, предмет переставили
+  function smooth(o) {
+    const c = poseOf(o), v = o.v1 || ZERO, was = o.near; if (!o.mean || me.held === o || !was || was.shown !== o.s1 || Math.hypot(c.t.x - was.t.x, c.t.y - was.t.y, c.t.z - was.t.z) > .5) { o.near = { ...c, go: v }; return c; }
+    const m = (a, b) => a + (b - a) * .08, go = { x: m(was.go.x, v.x), y: m(was.go.y, v.y), z: m(was.go.z, v.z) }, q = Math.max(Math.hypot(go.x, go.y, go.z), Math.hypot(v.x, v.y, v.z) - 1.2); o.near = { ...mixPose(was, c, Math.min(1, .1 + Math.max(0, q - .2) * .6)), go }; return o.near;
+  }
+  function settle(o) { show(o); o.near.shown = o.s1; }
+  function show(o) { // пока предмет качается меньше чем на волос, на экране он стоит. На воде волос потолще
+    const { t, q } = smooth(o), c = { t, q }, a = o.s1; if (!a) { o.s0 = o.s1 = c; return; }
     const d = Math.hypot(c.t.x - a.t.x, c.t.y - a.t.y, c.t.z - a.t.z), w = 2 * Math.sqrt(Math.max(0, 2 - 2 * Math.abs(a.q.x * c.q.x + a.q.y * c.q.y + a.q.z * c.q.z + a.q.w * c.q.w))), soft = o.mean ? 3 : 1, k = Math.max(0, Math.min(1, (d + w * .5 - .006 * soft) / (.03 * soft)));
     o.s0 = d > 2 ? c : a; o.s1 = d > 2 ? c : k <= 0 ? a : mixPose(a, c, k);
   }
