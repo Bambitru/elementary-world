@@ -113,9 +113,9 @@ export function createMatter(gpu, cfg) {
   }
   let born = 0; // сколько кубиков попросили с последнего ответа видеокарты: настолько их может быть больше, чем мы знаем
   const seen = { n: 0, free: 0 }; let epoch = 0, steps = 0, fresh = 3, empty = 0; // empty: сколько шагов подряд в мире нет ни кубика
-  me.clear = () => { empty = 0; me.salty = false; write(buf.cnt, new Uint32Array(16)); write(buf.args, new Uint32Array(16)); reqN = 0; backlog.length = 0; seen.n = seen.free = 0; }; // комната с начала: веществ нет
+  me.clear = () => { empty = 0; me.salty = false; write(buf.cnt, new Uint32Array(16)); write(buf.args, new Uint32Array(16)); reqN = 0; backlog.length = 0; seen.n = seen.free = born = 0; }; // комната с начала: веществ нет
   me.reset = () => {
-    epoch++; steps = 0; empty = 0; me.salty = false; me.applied = me.frame; me.react = null; me.pick = null; me.zones = []; me.sounds = {}; me.boom = null; me.touch = { burn: 0, grain: 0, wet: 0 }; seen.n = seen.free = 0; reqN = 0; backlog.length = 0; crowd.over = 0; crowd.level = -1; fresh = 3;
+    epoch++; steps = 0; empty = 0; me.salty = false; me.applied = me.frame; me.react = null; me.pick = null; me.zones = []; me.sounds = {}; me.boom = null; me.touch = { burn: 0, grain: 0, wet: 0 }; seen.n = seen.free = born = 0; reqN = 0; backlog.length = 0; crowd.over = 0; crowd.level = -1; fresh = 3;
     write(buf.cnt, new Uint32Array(16)); write(buf.args, new Uint32Array(16)); write(buf.react, new Uint32Array(MAXB * 16)); write(buf.ring, new Uint32Array(MAXB * 128)); write(buf.glow, new Float32Array(NN)); write(buf.hg, new Float32Array(NN * 2));
     write(buf.tg, new Float32Array(NN * 2).fill(20)); write(buf.grid, new Int32Array(NN * 5)); write(buf.lum, new Float32Array(NN * 4)); write(buf.elec, new Uint32Array(NN)); me.charged = null; me.zap = 0; me.stale = false; me.blind = 0; write(buf.vox, new Uint32Array(MAXB * VSLOT * 2));
   };
@@ -167,18 +167,18 @@ export function createMatter(gpu, cfg) {
   }
   me.snap = slot => copy(REEL, slot); me.restore = (a, b, orgA, orgB) => back(REEL, a, b, orgA, orgB);
   // Закладка: все кубики, и те, что ещё ждут появления. Мест два: 0 для «Вернуть» и показа, 1 для памяти страны
-  me.keep = slot => { copy(SHELF, slot); return { slot, org: [...org], salty: me.salty, wait: reqF.slice(0, reqN * 8), line: backlog.map(a => [...a]) }; };
-  me.recall = m => { back(SHELF, m.slot, m.slot, m.org); me.salty = m.salty; for (let k = 0; k < m.wait.length; k += 8) put(...m.wait.subarray(k, k + 8)); for (const a of m.line) put(...a); };
+  me.keep = slot => { copy(SHELF, slot); return { slot, n: Math.min(MAXP, seen.n + born), org: [...org], salty: me.salty, wait: reqF.slice(0, reqN * 8), line: backlog.map(a => [...a]) }; };
+  me.recall = m => { back(SHELF, m.slot, m.slot, m.org); seen.n = m.n; seen.free = 0; born = 0; /* до первого ответа видеокарты считаем с запасом */ me.salty = m.salty; for (let k = 0; k < m.wait.length; k += 8) put(...m.wait.subarray(k, k + 8)); for (const a of m.line) put(...a); };
   me.drop = cubes => { for (const [x, y, z, code, T] of unpack(cubes)) put(x - org[0] * S, y - org[1] * S, z - org[2] * S, code, 0, 0, 0, T); }; // вернуть дальние кубики: окно к ним приехало
   // Закладка байтами: чтобы страна пережила закрытую игру. Копию просим сразу, пока закладку не переписали
   me.dump = async m => {
-    const n = Math.min(MAXP, seen.n + born), b = dev.createBuffer({ size: 16 + n * 32, usage: U.COPY_DST | U.MAP_READ }), en = dev.createCommandEncoder(); en.copyBufferToBuffer(buf.marked, m.slot * 16, b, 0, 16); if (n) en.copyBufferToBuffer(buf.marks, m.slot * MAXP * 32, b, 16, n * 32); dev.queue.submit([en.finish()]);
+    const n = m.n, b = dev.createBuffer({ size: 16 + n * 32, usage: U.COPY_DST | U.MAP_READ }), en = dev.createCommandEncoder(); en.copyBufferToBuffer(buf.marked, m.slot * 16, b, 0, 16); if (n) en.copyBufferToBuffer(buf.marks, m.slot * MAXP * 32, b, 16, n * 32); dev.queue.submit([en.finish()]);
     await b.mapAsync(GPUMapMode.READ); const a = b.getMappedRange().slice(0), k = Math.min(n, new Uint32Array(a, 0, 1)[0]); b.destroy(); return { S, n: k, cubes: new Uint8Array(a, 16, k * 32).slice(), org: m.org, salty: m.salty, wait: Float32Array.from([...m.wait, ...m.line.flat()]) };
   };
   me.shelve = (k, slot) => { // байты обратно в закладку; если сетка тогда была другая, кубики пересчитываем поштучно
-    if (k.S === S) { if (k.n) write(buf.marks, k.cubes, slot * MAXP * 32); write(buf.marked, new Uint32Array([k.n, 0, 0, 0]), slot * 16); return { slot, org: k.org, salty: k.salty, wait: k.wait, line: [] }; }
+    if (k.S === S) { if (k.n) write(buf.marks, k.cubes, slot * MAXP * 32); write(buf.marked, new Uint32Array([k.n, 0, 0, 0]), slot * 16); return { slot, n: k.n, org: k.org, salty: k.salty, wait: k.wait, line: [] }; }
     write(buf.marked, new Uint32Array(4), slot * 16); const wait = Array.from({ length: k.wait.length / 8 }, (_, i) => { const w = k.wait.subarray(i * 8, i * 8 + 8); return [w[0] + k.org[0] * k.S, w[1] + k.org[1] * k.S, w[2] + k.org[2] * k.S, w[3], w[7]]; });
-    return { slot, org: k.org, salty: k.salty, wait: new Float32Array(0), line: unpack(rescale(pack([...decode(k), ...wait]), k.S, S)).map(([x, y, z, code, T]) => [x - k.org[0] * S, y - k.org[1] * S, z - k.org[2] * S, code, 0, 0, 0, T]) };
+    return { slot, n: 0, org: k.org, salty: k.salty, wait: new Float32Array(0), line: unpack(rescale(pack([...decode(k), ...wait]), k.S, S)).map(([x, y, z, code, T]) => [x - k.org[0] * S, y - k.org[1] * S, z - k.org[2] * S, code, 0, 0, 0, T]) };
   };
   const back = (from, a, b, orgA = org, orgB = orgA) => { // мир становится снимком a, кубики на экране между a и b; сетку пересчитываем для света и курсора. org: где стояло окно
     if (orgA.some((v, i) => v !== org[i])) { org.splice(0, 3, ...orgA); nodes(); fresh = 2; } write(buf.par, new Float32Array([...orgB.map((v, i) => (v - orgA[i]) * S), 0]), SLOT_TAPE * PAR + 112); write(buf.par, new Float32Array(RANGE()), SLOT_TAPE * PAR);

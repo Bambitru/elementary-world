@@ -8,6 +8,10 @@ export function rescale(a, from, to) { // сетка стала крупнее �
   if (from === to) return a; const k = to / from, out = []; for (const [x, y, z, code, T] of unpack(a)) { let n = Math.floor(((code >> 4) + 1) * k ** 3 + Math.random()); const j = () => (Math.random() - .5) * Math.cbrt((code >> 4) + 1) * .5 * k; while (n > 0) { const m = Math.min(8, n); n -= m; out.push([x * k + j(), y * k + j(), z * k + j(), (code & 15) + 16 * (m - 1), T]); } } return pack(out);
 }
 
+export function join(parts) { // все части одной записью, чтобы положить на диск
+  const list = parts.filter(p => p.cubes && p.cubes.length).map(p => p.cubes), all = new Uint16Array(list.reduce((a, b) => a + b.length, 0)); let k = 0; for (const b of list) { all.set(b, k); k += b.length; } return all;
+}
+
 export function createAfar({ near = 60, most = 150000 } = {}) { // near: ближе скольких блоков от середины окна кубики возвращаются
   const me = { parts: [], get count() { return me.parts.reduce((a, p) => a + (p.cubes ? p.cubes.length / N : 0), 0); } };
   me.leave = () => { const p = { cubes: null }; me.parts = [...me.parts, p]; return cubes => { p.cubes = cubes; }; }; // окно уезжает: место для кубиков, которые сейчас пришлёт видеокарта
@@ -19,7 +23,6 @@ export function createAfar({ near = 60, most = 150000 } = {}) { // near: бли�
     if (!out.length) { if (list.length < me.parts.length) me.parts = list; return new Uint16Array(0); } me.parts = list; const all = new Uint16Array(out.reduce((a, b) => a + b.length, 0)); let k = 0; for (const b of out) { all.set(b, k); k += b.length; } return all;
   };
   me.trim = () => { let n = 0; me.parts = me.parts.toReversed().filter(p => !p.cubes || (n += p.cubes.length / N) <= most).toReversed(); }; // слишком много: забываем то, что оставили раньше всего
-  me.save = () => { me.trim(); const list = me.parts.filter(p => p.cubes && p.cubes.length).map(p => p.cubes), all = new Uint16Array(list.reduce((a, b) => a + b.length, 0)); let k = 0; for (const b of list) { all.set(b, k); k += b.length; } return all; };
   me.load = (all, from, to) => { me.parts = all && all.length ? [{ cubes: rescale(all, from, to) }] : []; };
   return me;
 }

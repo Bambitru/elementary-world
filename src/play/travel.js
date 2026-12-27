@@ -65,8 +65,8 @@ export function createTravel({ cfg, matter, bodies, camera, screen, bus }) {
   };
   me.go = p => { me.follow = false; camera.go(p); };
   // память страны
-  me.save = () => ({ goals: me.goals, yards: [...me.yards], been: [...me.been], stash: me.stash, afar: me.afar.save() });
-  me.load = (k, from) => { me.goals = k.goals || 0; me.yards = new Set(k.yards || []); me.been = new Set(k.been); me.stash = k.stash; me.afar.load(k.afar, from, S); };
+  me.save = () => { me.afar.trim(); return { goals: me.goals, yards: [...me.yards], been: [...me.been], stash: me.stash, parts: me.afar.parts }; }; // parts: часть кубиков может быть ещё в пути, поэтому запоминаем сами части, а не их содержимое
+  me.load = (k, from) => { me.goals = k.goals || 0; me.yards = new Set(k.yards || []); me.been = new Set(k.been); me.stash = k.stash; if (k.parts) me.afar.parts = k.parts; else me.afar.load(k.afar, from, S); };
   me.meta = () => ({ on: me.on, goals: me.goals, yards: [...me.yards], been: me.been, stash: me.stash, parts: me.afar.parts, scored }); me.setMeta = m => { if (!m) return; me.goals = m.goals; me.yards = new Set(m.yards); me.been = m.been; me.stash = m.stash; me.afar.parts = m.parts; scored = m.scored; spot = mid(); kind = 'look'; was = [camera.goal.tx, camera.goal.tz]; };
   return me;
 }

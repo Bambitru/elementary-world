@@ -6,7 +6,7 @@ export function readKeep(r) { // чужое, старое и испорченн�
   if (!(r.dug instanceof Int32Array) || r.dug.length % 3 || !Array.isArray(r.things) || !r.things.every(o => plain(o) && typeof o.kind === 'string' && nums(o.p, 3) && nums(o.q, 4)) || !plain(r.ball) || !nums(r.ball.p, 3) || !nums(r.ball.q, 4)) return null;
   if (!plain(r.way) || !Array.isArray(r.way.been) || !plain(r.way.stash) || !(r.way.afar instanceof Uint16Array) || !plain(r.cam) || !['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz'].every(k => Number.isFinite(r.cam[k]))) return null; return r;
 }
-export const worth = r => !!r && (r.n > 0 || r.things.length > 0 || r.dug.length > 0 || r.way.afar.length > 0); // есть ли что хранить
+export const worth = r => !!r && (r.n > 0 || r.things.length > 0 || r.dug.length > 0 || (r.way.parts || r.way.afar).length > 0); // есть ли что хранить
 
 // Копия видеокарты в поштучный список: нужна, когда сетка другая. Разбор повторяет src/engine/wgsl/rewind.js
 const half = h => { const s = h >> 15 ? -1 : 1, e = h >> 10 & 31, f = h & 1023; return e ? e === 31 ? 0 : s * 2 ** (e - 15) * (1 + f / 1024) : s * f / 1024 * 2 ** -14; };

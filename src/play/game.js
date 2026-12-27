@@ -17,6 +17,7 @@ import { sparks } from './sparks.js';
 import { createBook } from '../book.js';
 import { PLACES } from '../world/places.js';
 import { worth } from './keepsake.js';
+import { join } from './afar.js';
 
 const WORLDS = { russia, maze: labyrinth }, built = {}; // большие страны строятся один раз, при первом входе
 const UNDO = 10, KEEP = 12; // сколько секунд можно вернуть то, что стёрло «Заново»; раз во сколько секунд страна записывается, если в ней что-то делали
@@ -51,7 +52,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   const inCountry = () => travel.on && g.stage === SANDBOX, poseNow = rb => { const t = rb.translation(), q = rb.rotation(); return { p: [t.x, t.y, t.z], q: [q.x, q.y, q.z, q.w] }; };
   g.saveCountry = () => { // запомнить страну: копия на видеокарте сразу, на диск чуть позже
     if (!inCountry()) return null; const { yaw, pitch, dist, tx, ty, tz } = camera.goal, mark = matter.keep(1), k = g.country = { v: 1, S, mark, org: mark.org, things: bodies.pick(bodies.list.filter(o => o && !o.isBall && !o.fixed)), ball: poseNow(bodies.ball.rb), dug: dig.changes(), way: travel.save(), cam: { yaw, pitch, dist, tx, ty, tz }, lift: camera.lift || 0, time: g.time, n: matter.alive() };
-    since = 0; stirred = Math.max(0, stirred - 1); if (!g.onKeep) return null; const bytes = matter.dump(mark), before = writing; return writing = (async () => { await before; const b = await bytes, { mark: _, ...rest } = k; await g.onKeep({ ...rest, ...b }); })().catch(e => { console.warn('страна не записалась', e); });
+    since = 0; stirred = Math.max(0, stirred - 1); if (!g.onKeep) return null; const bytes = matter.dump(mark), before = writing; return writing = (async () => { await before; const b = await bytes, { mark: _, way: { parts, ...way }, ...rest } = k; await g.onKeep({ ...rest, ...b, way: { ...way, afar: join(parts) } }); })().catch(e => { console.warn('страна не записалась', e); });
   };
   g.tickCountry = seconds => { if (!inCountry() || !stirred) return; since += seconds; if (since >= KEEP) g.saveCountry(); }; // после последнего дела записываем дважды: сразу и когда всё улеглось
   function revive(k) { // страна такая, какой её оставили
