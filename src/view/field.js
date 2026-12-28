@@ -17,7 +17,7 @@ export function fieldOf(P, wide, at) {
 }
 
 // Вершины для видеокарты: место; вдоль стенки, до её конца, над землёй, до верха; цвет и сила; столб ли это
-export function fieldMesh(f, color, power, out = new Float32Array(FIELD_BYTES / 4)) {
+export function fieldMesh(f, color, power, out = new Float32Array(FIELD_BYTES / 4)) { // out: место под вершины, одно на все кадры
   let k = 0; for (const { from, to, along, left, foot, solid } of f.sides) { const l = Math.abs(to[0] - from[0]) + Math.abs(to[1] - from[1]), high = f.top - foot; for (const [i, j] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) { const p = i ? to : from; out.set([p[0], foot + j * high, p[1], along + i * l, left - i * l, (solid ? 0 : 2) + j * high, (1 - j) * high, ...color, power, f.tall ? 1 : 0], k); k += FLOATS; } }
   return { data: out.subarray(0, k), count: k / FLOATS };
 }
