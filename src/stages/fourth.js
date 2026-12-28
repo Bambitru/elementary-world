@@ -79,7 +79,7 @@ export const FOURTH = [
     mech: { press: coil(12), wire: [[12.5, 5.06, 5.4], [12.5, 5.06, 6.4], [13.5, 6.4, 6.9]] }
   },
   {
-    id: 'updraft', n: 27, name: 'Ветряк', theme: 0, light: 'day', tools: ['wind', 'water'], price: { wind: 45, water: 32 }, gives: [],
+    id: 'updraft', n: 27, name: 'Ветряк', theme: 0, light: 'day', tools: ['wind', 'water'], price: { wind: 45, water: 26 }, gives: [],
     hint: 'Колесо включает вентилятор под шаром, и тот поднимет его на второй этаж. Крутите колесо ветром или водой',
     ball: [4, 4.76, 9], pad: [10.7, 13, 7, 11], top: 6, trap: null, cam: { yaw: -.30, pitch: .64, dist: 22, tx: 7.6, ty: 5, tz: 7.2 }, kick: { max: 7.2, up: .10 }, pour: { y: 4, top: 9.3, r: .42, x: [9.6, 9.6], z: [3.5, 3.5] }, help: () => '',
     ground(g) {
@@ -93,7 +93,7 @@ export const FOURTH = [
     mech: { wheel: { at: [8.5, 6.6, 3.5], r: 1.2, n: 6, turns: .85, dir: 0 }, wire: [[8.5, 5, 5.06], [7, 4.06, 5.06], [4, 4.06, 5.06], [4, 4.06, 6.9]] }
   },
   {
-    id: 'lake', n: 28, name: 'Озеро', theme: 0, light: 'lagoon', tools: ['wind', 'cold'], price: { wind: 60, cold: 45 }, gives: [],
+    id: 'lake', n: 28, name: 'Озеро', theme: 0, light: 'lagoon', tools: ['wind', 'cold'], price: { wind: 60, cold: 32 }, gives: [],
     hint: 'Здесь шар толкается слабо, а вода его держит. Гоните его ветром, как парусник, или заморозьте озеро',
     ball: [3.8, 4.76, 8.5], back: [3.8, 4.76, 8.5], pad: PAD, trap: null, cam: { ...VIEW, tz: 7.4 }, kick: { max: 4.4, up: .06 }, help: () => '',
     ground(g) { g.base(T.GRASS, T.DIRT); g.walls(6, 10, T.STONE); g.set(5, 9, 3, 3, 7, 9, 0); g.set(5, 9, 2, 2, 7, 9, T.SANDSTONE); g.set(11, 12, 3, 3, 7, 9, T.PAD); g.tree(3, 3, 2, T.LEAF); g.tree(11, 3, 1, T.LEAF); g.tree(6, 4, 1, T.LEAF); },
