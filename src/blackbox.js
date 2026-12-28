@@ -46,7 +46,7 @@ export function createBox({ now = () => performance.now(), date = () => new Date
     const parts = [
       some('«Элементарный мир», данные об ошибке', `Выпуск ${RELEASE}. ${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()} ${two(d.getHours())}:${two(d.getMinutes())}, пояс UTC${zone < 0 ? '−' : '+'}${Math.abs(zone)}, через ${sec(now())} с после открытия`),
       some(`ОШИБКА${kind && ` (${kind})`}: ${clean(e && e.message || e, 700)}`, stack && `Где: ${stack}`), tries.length ? ['ПОПЫТКИ ЗАПУСКА', ...tries.flatMap(attempt)] : [],
-      ['ВИДЕОКАРТА', ...(cards.length ? cards.flatMap(c => some(`WebGPU (${c.how}): ${c.text}`, c.limits && `   пределы: ${c.limits}`, c.able && `   умеет: ${clean(c.able, 420)}`)) : ['WebGPU: нет']), ...some(`WebGL: ${strong}`, weak !== strong && `WebGL, слабая: ${weak}`)], pc.length ? ['КОМПЬЮТЕР', ...pc] : [], own.length ? ['ИГРА', ...own] : []
+      ['ВИДЕОКАРТА', ...(cards.length ? cards.flatMap(c => some(`WebGPU (${c.how}): ${c.text}`, c.limits && `   пределы: ${c.limits}`, c.able && `   умеет: ${clean(c.able, 420)}`)) : ['WebGPU: нет']), ...some(`WebGL: ${strong}`, weak !== strong && `WebGL, слабая: ${weak}`, 'Драйвер: браузер его версию не говорит, она видна по адресу chrome://gpu в строке Driver version')], pc.length ? ['КОМПЬЮТЕР', ...pc] : [], own.length ? ['ИГРА', ...own] : []
     ], text = parts.filter(p => p.length).map(p => p.join('\n')).join('\n\n'), log = lines.map(l => `${sec(l.at)} ${l.text}${l.n > 1 ? ` ×${l.n}` : ''}`); while (log.length > 6 && text.length + log.join('\n').length > MOST) log.splice(3, 1);
     return `${text}\n\nЖУРНАЛ, секунды\n${log.join('\n')}`;
   };
