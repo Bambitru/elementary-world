@@ -9,7 +9,7 @@ export function createInput(canvas, camera) {
   canvas.addEventListener('pointerdown', e => {
     if (locked) return; canvas.setPointerCapture(e.pointerId); me.touch = e.pointerType === 'touch';
     if (me.touch) { fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size > 1) { me.release(); pinch = null; return; } }
-    place(e); me.right = e.button === 2 && !!me.light && me.light(); if (e.button === 1 || e.button === 2 && !me.right || (e.button === 0 && e.shiftKey && me.shiftTurns)) { orbit = [e.clientX, e.clientY]; return; }
+    place(e); const second = e.button === 2 || e.button === 0 && !!e.ctrlKey; /* на Mac это тоже правая кнопка */ me.right = second && !!me.light && me.light(); if (e.button === 1 || second && !me.right || (e.button === 0 && e.shiftKey && me.shiftTurns)) { orbit = [e.clientX, e.clientY]; return; }
     me.half = me.right || me.touch && me.thrift; me.down = true; me.start = true;
   });
   canvas.addEventListener('pointermove', e => {
