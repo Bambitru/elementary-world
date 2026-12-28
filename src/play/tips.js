@@ -6,7 +6,7 @@ const LONG = 80 * 60, REST = 75, LOOK = 12; // дольше стольких ш�
 export function createTips({ game, screen, input, camera, tools, actor, now = () => performance.now() }) {
   const me = { level: 0, way: null, get on() { return !!run; } }; let run = null, stage = null, until = 0;
   me.may = () => !!game.stage && !!game.stage.pad && !game.racing;
-  const found = t => (game.save.ways[game.stage.id] || []).includes(t), pick = () => { const list = game.stage.tools; return wayOf(game.stage.id, list.find(t => !found(t)) || list[0]); }; // сначала то, чего игрок ещё не пробовал
+  const found = t => [game.save.ways, (game.save.fun || {}).ways || {}].some(w => (w[game.stage.id] || []).includes(t)), pick = () => { const id = game.stage.id, list = game.tools.filter(t => wayOf(id, t)); return wayOf(id, list.find(t => !found(t)) || game.stage.tools[0]); }; // сначала то, чего игрок ещё не пробовал, а в FUN-режиме и лишние материалы
   me.ask = () => {
     if (run) return me.stop(); if (!me.may() || game.done()) return; if (stage !== game.stage || me.way && found(me.way.tool) && pick() !== me.way) { stage = game.stage; me.level = 0; me.way = pick(); }
     me.level = Math.min(3, me.level + 1); const w = me.way; if (me.level === 1) { screen.point(w.tool); screen.hint(w.take + '. Нажмите ещё раз, и я покажу место', 9000); } else if (me.level === 2) { until = now() + LOOK * 1000; screen.point(w.tool); screen.hint(w.place + '. Ещё раз, и робот пройдёт этап сам', LOOK * 1000); } else start(w);

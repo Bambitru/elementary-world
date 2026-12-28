@@ -5,6 +5,7 @@ const GLIDE = 12, ease = k => k * k * (3 - 2 * k), turnBy = ([x, y, z], r) => { 
 export function createActor({ game, tools, input, camera, bodies, bus }) {
   const heard = {}, P = { heard }; let spot = null; bus.on('*', e => { heard[e.type] = (heard[e.type] || 0) + 1; });
   P.track = () => { if (!spot) return; const p = camera.project({ x: spot[0], y: spot[1], z: spot[2] }); input.x = p.x; input.y = p.y; input.over = true; }; // перед каждым шагом: камера могла сдвинуться
+  P.at = p => { spot = p; }; // курсор сразу в этой точке
   P.drop = () => { spot = null; input.release(); input.over = false; };
   P.start = () => { for (const k in heard) delete heard[k]; spot = null; };
   P.play = function* (way) { P.start(); yield* P.wait(4); yield* way.play(P); };
