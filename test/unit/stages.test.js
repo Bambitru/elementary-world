@@ -56,3 +56,9 @@ test('магнит, ветер и насос: награды, приборы и 
   const s = id => STAGES.find(q => q.id === id); assert.deepEqual(s('magnet').gives, ['magnet']); assert.deepEqual(s('dune').gives, ['wind']); for (const id of ['pump', 'crane', 'gale', 'factory']) assert.ok(s(id).power, id + ': нет тока'); const kinds = STAGES.flatMap(q => (q.gear || []).map(g => g.kind)); for (const k of ['fan', 'pump', 'magnet', 'vent']) assert.ok(kinds.includes(k), k);
   for (const q of STAGES) for (const g of q.gear || []) { if (g.on) assert.ok(g.on.endsWith('twin') ? q.twin : q.mech, q.name + ': прибору нечего слушать'); if (g.kind === 'pump') { const map = groundOf(q), [x, y, z] = g.to; assert.equal(at(map, cell(x), cell(y), cell(z)), 0, q.name + ': насос льёт в стену'); } if (g.kind === 'fan') { const map = groundOf(q), p = g.at.map((v, i) => v + g.dir[i] * .4); assert.equal(at(map, ...p.map(cell)), 0, q.name + ': вентилятор дует в стену'); } }
 });
+
+test('дюна слежалась: сама не осыпается и ворот не откроет, а насыпанный песок остаётся сыпучим', async () => {
+  const { M, MATERIALS } = await import('../../src/materials.js'), { SPAWN } = await import('../../src/engine/wgsl/life.js'), { PACKED } = await import('../../src/config.js'), dune = STAGES.find(s => s.id === 'dune'), sand = MATERIALS[M.sand];
+  assert.ok(dune.fills.every(f => f[1] === 'sand' && f[3] === true), 'куча отмечена слежавшейся'); assert.ok(sand.coh > 0 && sand.coh < .1, 'сцепление есть, но слабое: ветер и молот его ломают'); assert.ok(!sand.bond, 'песок из рук и с неба не слипается');
+  assert.ok(PACKED > 9000 && PACKED % 16 === 0, 'отметка не путается с номером вещества и с пустым местом'); const { makeConfig } = await import('../../src/config.js'); assert.match(SPAWN(makeConfig(3)), new RegExp(String(PACKED)), 'видеокарта знает отметку');
+});

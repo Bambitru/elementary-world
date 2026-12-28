@@ -1,6 +1,6 @@
 // Вещества на видеокарте: буферы, порядок проходов на каждый шаг и ответ процессору.
 // Наружу координаты в клетках сетки, скорости в клетках в секунду, заполнение областей в блоках
-import { LIMIT, G } from '../config.js';
+import { LIMIT, G, PACKED } from '../config.js';
 import * as BINS from './wgsl/bins.js';
 import * as FLOW from './wgsl/flow.js';
 import * as HEAT from './wgsl/heat.js';
@@ -91,9 +91,9 @@ export function createMatter(gpu, cfg) {
     if (reqN >= REQ) { backlog.push([x, y, z, m, vx, vy, vz, temp]); return; }
     const k = reqN++ * 8; reqF[k] = x; reqF[k + 1] = y; reqF[k + 2] = z; reqF[k + 3] = m; reqF[k + 4] = vx; reqF[k + 5] = vy; reqF[k + 6] = vz; reqF[k + 7] = temp;
   }
-  function fill([x0, y0, z0, x1, y1, z1], m, temp, big = false) { // область в блоках мира, плотно, с лёгким беспорядком. big: сразу склеенными кубиками, их в восемь раз меньше. Вдали от окна вещество ждёт, пока оно приедет
+  function fill([x0, y0, z0, x1, y1, z1], m, temp, big = false, packed = false) { // область в блоках мира, плотно, с лёгким беспорядком. big: сразу склеенными кубиками, их в восемь раз меньше. packed: слежалось и само не осыпается. Вдали от окна вещество ждёт, пока оно приедет
     let n = 0; const j = () => (Math.random() - .5) * .12, d = big ? 1 : .5;
-    for (let y = y0 * S + d / 2; y < y1 * S; y += d) for (let z = z0 * S + d / 2; z < z1 * S; z += d) for (let x = x0 * S + d / 2; x < x1 * S; x += d) { if (open && land.at(Math.floor(x / S), Math.floor(y / S), Math.floor(z / S))) continue; put(x + j() - org[0] * S, y + j() - org[1] * S, z + j() - org[2] * S, m + (big ? 112 : 0), 0, 0, 0, temp); n++; }
+    for (let y = y0 * S + d / 2; y < y1 * S; y += d) for (let z = z0 * S + d / 2; z < z1 * S; z += d) for (let x = x0 * S + d / 2; x < x1 * S; x += d) { if (open && land.at(Math.floor(x / S), Math.floor(y / S), Math.floor(z / S))) continue; put(x + j() - org[0] * S, y + j() - org[1] * S, z + j() - org[2] * S, m + (big ? 112 : 0) + (packed ? PACKED : 0), 0, 0, 0, temp); n++; }
     return n;
   }
 

@@ -20,12 +20,12 @@ export const FOURTH = [
     mech: { press: { by: 'weight', zone: [10, 3.9, 3, 11, 6.4, 4], need: 1.5, latch: true, at: [10.5, FLUSH, 3.5], face: 'up' }, moves: GATE, wire: [[10.5, 4.06, 5.2], [10.5, 4.06, 5.6], [9.6, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
   },
   {
-    id: 'dune', n: 22, name: 'Дюна', theme: 0, light: 'desert', tools: ['wind', 'hammer'], price: { wind: 90, hammer: 45 }, gives: ['wind'],
+    id: 'dune', n: 22, name: 'Дюна', theme: 0, light: 'desert', tools: ['wind', 'hammer'], price: { wind: 90, hammer: 42 }, gives: ['wind'],
     hint: 'Пока на кнопке лежит песок, ворота закрыты. Сдуйте его: нажмите ветром у кучи и ведите сквозь неё',
     ball: BALL, pad: PAD, trap: null, cam: { ...VIEW, tz: 6.8 }, kick: KICK, help: () => '',
     ground(g) { g.base(T.DUNE, T.SANDSTONE); g.set(2, 9, 2, 3, 1, 2, T.SANDSTONE); lane(g, T.SANDSTONE); g.set(3, 8, 4, 4, 2, 4, T.SANDSTONE); g.set(3, 4, 4, 4, 2, 4, T.PLANK); g.set(7, 7, 4, 4, 3, 3, 0); }, // стол с кучей, слева дощатая ступенька для ветра
-    bodies: [], fills: [[[6.15, 5, 2.15, 8.85, 5.4, 4.85], 'sand', 20], [[6.5, 5.4, 2.5, 8.5, 5.8, 4.5], 'sand', 20], [[6.9, 5.8, 2.9, 8.1, 6.25, 4.1], 'sand', 20]],
-    mech: { press: { by: 'weight', zone: [6.9, 4.9, 2.9, 8.1, 8, 4.1], need: 1.2, tare: 1, off: true, latch: true, at: [7.5, FLUSH + 1, 3.5], face: 'up' }, moves: GATE, wire: [[7.5, 5.06, 5.06], [7.5, 4.06, 5.06], [7.5, 4.06, 5.9], [7.5, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
+    bodies: [], fills: [1.35, 1.12, .89, .66, .43].map((h, i) => [[7.5 - h, 5 + .18 * i, 3.5 - h, 7.5 + h, 5.18 + .18 * i, 3.5 + h], 'sand', 20, true]), /* горка слоями; true: слежалась и сама не осыпается */
+    mech: { press: { by: 'weight', zone: [6.9, 4.9, 2.9, 8.1, 8, 4.1], need: .6, tare: 1, off: true, latch: true, at: [7.5, FLUSH + 1, 3.5], face: 'up' }, moves: GATE, wire: [[7.5, 5.06, 5.06], [7.5, 4.06, 5.06], [7.5, 4.06, 5.9], [7.5, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
   },
   {
     id: 'geyser', n: 23, name: 'Гейзер', theme: 2, light: 'winter', tools: ['wind', 'hand'], price: { wind: 60, hand: 200 }, gives: [],

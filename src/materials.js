@@ -13,7 +13,7 @@ export const MATERIALS = [
     turns: [{ over: 100, latent: 330, to: 'steam', T: 135, phi: 1.3, bond: 0 }, { under: 0, latent: 60, to: 'ice', T: -8, bond: 1, phi: 1 }] },
   { key: 'lava', name: 'Лава', rho: 2.30, shear: .22, coh: .60, bond: 1, grav: 1, cond: .10, grip: 1, burns: 1, thick: { at: 1150, per: 85 },
     look: { a: [.16, .09, .08], b: [.26, .143, .13], glow: 1, flow: 1, gloss: .3 }, turns: [{ under: 880, to: 'rock', bond: 1, phi: 1 }] },
-  { key: 'sand', name: 'Песок', rho: 1.60, shear: .40, mu: .80, grav: 1, cond: .04, grip: 1,
+  { key: 'sand', name: 'Песок', rho: 1.60, shear: .40, mu: .80, coh: .012 /* только у слежавшегося, см. PACKED */, grav: 1, cond: .04, grip: 1,
     look: { a: [.80, .67, .42], b: [.95, .84, .60], glow: 1, loose: .38 }, turns: [{ over: 1450, to: 'lava', T: 1200, bond: 1 }] },
   { key: 'rock', name: 'Каменная крошка', rho: 2.30, shear: .45, mu: .95, coh: .28, grav: 1, cond: .06, grip: 1,
     look: { a: [.33, .32, .36], b: [.50, .49, .53], glow: 1, loose: .9, gloss: .2 }, turns: [{ over: 1120, to: 'lava', bond: 1 }] },

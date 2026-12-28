@@ -1,5 +1,6 @@
 // Список кубиков: появление, число, показ на экране и склейка лишних
 import { common, liveFn } from './common.js';
+import { PACKED } from '../../config.js';
 import { LIVE, propsWGSL, turnAtWGSL } from '../../materials.js';
 
 // Сначала занимаем освободившиеся места, потом конец списка
@@ -17,8 +18,8 @@ export const SPAWN = c => common(c) + propsWGSL() + `
   let fr=min(cnt[1],MAXP); var s=0u;
   if(i<fr){ s=cnt[16u+fr-1u-i]; } else { s=cnt[0]+(i-fr); }
   if(s>=MAXP){return;}
-  let a=req[i*2u]; let m=matOf(a.w); pos[s]=a; vel[s]=req[i*2u+1u];
-  aff[s*3u]=vec4f(0.0,0.0,0.0,1.0); aff[s*3u+1u]=vec4f(0.0,0.0,0.0,bondOf(m)); aff[s*3u+2u]=vec4f(0.0);
+  var a=req[i*2u]; let packed=a.w>=${PACKED}.0; if(packed){ a.w-=${PACKED}.0; } let m=matOf(a.w); pos[s]=a; vel[s]=req[i*2u+1u];
+  aff[s*3u]=vec4f(0.0,0.0,0.0,1.0); aff[s*3u+1u]=vec4f(0.0,0.0,0.0,select(bondOf(m),1.0,packed)); aff[s*3u+2u]=vec4f(0.0);
   str[s*2u]=vec4f(0.0); str[s*2u+1u]=vec4f(0.0); dsp[s*2u+1u]=vec4f(a.xyz,-1.0);
 }`;
 
