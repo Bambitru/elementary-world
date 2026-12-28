@@ -12,7 +12,6 @@ import { KEYS, SPEED } from '../../src/maze/lands.js';
 import { emptySave, mergeSaves, readSave } from '../../src/score.js';
 import { facesOf } from '../../src/view/faces.js';
 import { createTools } from '../../src/play/tools.js';
-import { createInput } from '../../src/play/input.js';
 import { runAt, walker } from './walker.js';
 
 let W; before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; W = labyrinth(); });
@@ -106,9 +105,6 @@ test('с разгоном большой лабиринт проходится �
 });
 test('проскочил мимо элемента: он всё равно достаётся шару, иначе дальше не пройти', () => {
   const w = start(18), q = W.parts[19]; w.bodies.ball.rb.setTranslation({ x: q.entry[0] + .6, y: q.entry[1], z: q.entry[2] }, true); w.step(6); assert.equal(w.q.part, 19); assert.equal(w.q.skills.spikes, 1); assert.equal(w.q.gems.length, 0, 'кристаллы только сам');
-});
-test('Shift с левой кнопкой вращает остров, а в лабиринте льёт: там Shift занят разгоном', () => {
-  const on = {}, canvas = { addEventListener: (t, f) => { on[t] = f; }, getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }), setPointerCapture() { } }, input = createInput(canvas, { turn() { }, zoom() { } }), press = () => { on.pointerdown({ pointerId: 1, pointerType: 'mouse', button: 0, shiftKey: true, clientX: 50, clientY: 50 }); const d = input.down; on.pointerup({ pointerId: 1, pointerType: 'mouse' }); return d; }; assert.equal(press(), false); input.shiftTurns = false; assert.equal(press(), true); input.shiftTurns = true; assert.equal(press(), false);
 });
 test('и на полном разгоне через стены большого лабиринта не перелететь', () => {
   for (const k of [16, 22, 27]) { const w = start(k), p = W.parts[k], [ex, , ez] = p.entry, b = w.bodies.ball.rb; w.q.haste(true); w.q.want = [1, 0]; w.step(21 * 60); assert.equal(w.q.info().boost, 1); let far = 0; // разбег вдоль дорожки, прыжок, удар в стену сбоку и спереди

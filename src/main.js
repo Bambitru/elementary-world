@@ -57,7 +57,7 @@ async function start() {
   const typing = a => !!a && a.tagName === 'TEXTAREA'; // клавиши в поле для строки игре не нужны
   const key = (e, down) => { // одному все клавиши, двоим поровну
     if (down && (e.ctrlKey || e.metaKey || e.altKey) || down && e.code !== 'Escape' && typing(table.active())) return; const { who, code } = keysOf(e.code, players.length > 1), p = players[who]; if (!p) return; const at = table.active();
-    p[down ? 'keydown' : 'keyup']({ code, shift: who ? code.startsWith('Shift') && down : e.shiftKey, repeat: e.repeat, free: !at || at === document.body, stop: () => e.preventDefault() });
+    p[down ? 'keydown' : 'keyup']({ code, shift: who ? undefined : e.shiftKey, repeat: e.repeat, free: !at || at === document.body, stop: () => e.preventDefault() });
   };
   addEventListener('keydown', e => key(e, true)); addEventListener('keyup', e => key(e, false)); addEventListener('blur', () => { for (const p of players) p.letGo(); });
   for (const t of ['gesturestart', 'gesturechange', 'dblclick']) addEventListener(t, e => e.preventDefault(), { passive: false }); // Safari на iPad иначе увеличивает всю страницу

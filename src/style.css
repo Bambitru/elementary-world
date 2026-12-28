@@ -50,6 +50,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .btn.icon:disabled{opacity:.4;cursor:default}
 #rewind{position:fixed;left:50%;top:72px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 16px;pointer-events:none}
 #rewind canvas{width:28px;height:28px;image-rendering:pixelated}#rewind b{font:400 15px/1 var(--pix);color:var(--hi);font-variant-numeric:tabular-nums}
+#lulled{position:fixed;left:50%;top:72px;transform:translateX(-50%);display:none;align-items:center;gap:9px;padding:7px 14px 7px 11px;pointer-events:none}.slowed #lulled{display:flex}#lulled canvas{width:26px;height:26px;image-rendering:pixelated}#lulled b{font:400 12px/1 var(--pix);color:#bcd2ff}#rewind:not([hidden])+#lulled,.touch:not(.maze) #lulled{display:none}
 #info,#gpuTip{white-space:pre-line;margin:4px 2px 0;color:var(--dim);font-size:14px;line-height:1.45}
 .pulse{animation:pulse 1s infinite alternate}
 @keyframes pulse{from{background:#2b4a69}to{background:#c98a12}}
@@ -93,7 +94,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #load b{font:400 clamp(20px,4cqw,38px)/1.3 var(--pix);color:var(--hi);text-align:center}
 #stop{z-index:5;width:min(560px,calc(100cqw - 24px));max-height:calc(100cqh - 16px);overflow:auto;touch-action:pan-y}#stopText{overflow-wrap:anywhere;color:var(--ink)}#stopTips{margin:0 0 16px;padding-left:24px;color:var(--dim);font-size:16px}#stopTips li{padding:2px 0}#fault label{display:block;margin-bottom:8px;color:var(--dim);font-size:15px}#fault .go{margin-top:14px}#faultCopy.done{background:#2f7d4a;color:var(--ink);box-shadow:inset 0 -3px 0 #1c5230,inset 0 3px 0 #4fa56c}
 @container(max-width:1400px){#how,#howFly{display:none}}
-@container(max-width:1275px){#score{top:72px}#rewind{top:132px}}
+@container(max-width:1275px){#score{top:72px}#rewind,#lulled{top:132px}}
 @container(max-width:760px){
   #bar:not(.big){display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));width:min(calc(var(--n)*84px + 12px),calc(100cqw - 20px))}
   #low{bottom:10px;gap:12px}
@@ -101,7 +102,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   #bar:not(.big) canvas{width:28px;height:28px}
   #bar.many button{height:50px;font-size:8px;padding:5px 1px 6px}#bar.many canvas{width:24px;height:24px}
   #bar kbd{display:none}
-  #score{top:66px;gap:12px;padding:8px 11px}#score b{font-size:15px}#score small{font-size:8px}#ways canvas{width:22px;height:22px;padding:2px}#panel,#map{right:9px;top:56px}#map{width:calc(100cqw - 18px);max-height:calc(100cqh - 66px)}#list .btn{font-size:13px;height:32px}#rewind{top:118px}
+  #score{top:66px;gap:12px;padding:8px 11px}#score b{font-size:15px}#score small{font-size:8px}#ways canvas{width:22px;height:22px;padding:2px}#panel,#map{right:9px;top:56px}#map{width:calc(100cqw - 18px);max-height:calc(100cqh - 66px)}#list .btn{font-size:13px;height:32px}#rewind,#lulled{top:118px}
   #hint{font-size:15px}
   #stats{left:10px;top:10px;padding:10px 12px 8px}#stats b{font-size:22px}#stats p{font-size:13px;margin-top:4px}#stats small{font-size:9px}
   #menu{right:9px;top:9px;gap:7px;max-width:none}
@@ -114,7 +115,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @container(max-width:400px){#menu{gap:4px}#menu .btn{padding:0 5px}#menu .btn.icon{padding:0 3px}}
 @container(max-height:480px){#fault #faultText{height:58px}#stopTips{margin-bottom:8px;font-size:14px;line-height:1.3}#stopTips li{padding:0}#fault label{font-size:13px;margin-bottom:5px}#fault .go{margin-top:8px}.dlg{padding:12px 18px 14px;max-height:calc(100cqh - 14px)}.dlg h2{margin-bottom:8px;font-size:14px}#stars{margin-bottom:8px}#stars canvas{width:30px;height:30px}#sum{margin-bottom:8px;font-size:14px}#sum div{padding:2px 0}#sum .big b{font-size:16px}.dlg p{margin-bottom:9px;font-size:14px}.dlg .btn{height:36px}}
 /* телефон лёжа: очки в верхний ряд, инструменты в правый угол, чтобы середина острова была видна */
-@container(max-height:480px){#stats{left:9px;top:9px;padding:12px 9px 10px}#stats b{font-size:15px}#stats small{display:none}#score{left:66px;top:9px;transform:none;gap:10px;padding:8px 10px}#score b{font-size:15px}#score small{font-size:8px}#ways canvas{width:22px;height:22px;padding:2px}#rewind{top:66px}
+@container(max-height:480px){#stats{left:9px;top:9px;padding:12px 9px 10px}#stats b{font-size:15px}#stats small{display:none}#score{left:66px;top:9px;transform:none;gap:10px;padding:8px 10px}#score b{font-size:15px}#score small{font-size:8px}#ways canvas{width:22px;height:22px;padding:2px}#rewind,#lulled{top:66px}
   #game:not(.rolls) #low{flex-flow:row-reverse wrap-reverse;align-items:flex-end;justify-content:flex-start;left:9px;right:9px}#game:not(.rolls) #bar{order:-1}#game:not(.rolls) #hint.on{flex:1 1 300px;max-width:565px}}
 @container(max-height:480px) and (max-width:760px){#stats{display:none}#score{left:9px;gap:6px;padding:8px 7px}#score small{font-size:7px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -179,6 +180,15 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   .touch.rolls #hint{max-width:calc(100cqw - 330px);font-size:14px}
   .touch.rolls #acts{flex-direction:column;right:12px;bottom:12px;gap:10px}.touch.rolls .act{width:76px;height:76px;font-size:9px}.touch.rolls #stick{width:146px;height:146px;left:6px;bottom:6px}
 }
+/* подсказка у кнопки под мышью */
+#bubble{position:fixed;left:0;top:0;z-index:9;display:flex;align-items:center;gap:11px;width:max-content;max-width:min(380px,calc(100cqw - 16px));padding:9px 13px;background:#0f1d2df5;box-shadow:0 0 0 3px var(--edge),0 0 0 5px #42698e;pointer-events:none;font-size:15px;line-height:1.35;color:var(--ink);animation:bubble .09s ease-out both}#bubble kbd{flex:none;margin:0 0 3px;padding:6px 8px 9px;font:400 11px/1 var(--pix);color:#1c2430;background:#fff4e0;box-shadow:inset 0 -4px 0 #c3b89f,0 0 0 2px #1c2430}@keyframes bubble{from{opacity:0}}
+/* медленное время: края синеют, сверху слово, под большим пальцем кнопка */
+#dusk{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#12307c00 46%,#12307c70 100%);opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}.slowed #dusk{opacity:1;visibility:visible;transition:opacity .2s}
+#talk{display:contents}#lull{display:none}
+.touch #talk{display:flex;align-items:flex-end;justify-content:center;gap:12px;width:100%;padding:0 18px}.touch #hint{margin:0 auto}
+@container(max-width:760px){.touch #talk{padding:0 13px;gap:13px}}
+@container(max-height:480px){.touch:not(.rolls) #talk{flex:1 1 300px;width:auto;padding:0 0 3px 4px}#game.touch:not(.rolls) #hint.on{flex:0 1 auto}#lull canvas{width:26px;height:26px}#lull{gap:6px!important}}
+.touch #lull:not([hidden]){display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:9px;pointer-events:auto}#lull canvas{width:36px;height:36px;image-rendering:pixelated}.slowed #lull{background:#3b63c4;box-shadow:0 0 0 4px var(--edge),inset 0 5px 0 #274690}
 /* книга открытий */
 #book{width:min(900px,calc(100cqw - 28px));max-height:calc(100cqh - 28px);overflow:auto;z-index:5;background:#15273bf7}
 #bookCount{margin-bottom:14px}

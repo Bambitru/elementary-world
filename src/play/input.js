@@ -2,7 +2,7 @@
 // Правая кнопка над островом это та же рука вполсилы, обе кнопки сразу втрое сильнее. Можно ли это сейчас, решает игра: light и strong.
 // Пальцем сила та, что включена на инструменте: mode
 export function createInput(canvas, camera) {
-  let locked = false; const me = { x: 0, y: 0, down: false, up: false, start: false, over: false, touch: false, force: 1, right: false, mode: 1, finish: false /* толкнуть шар к финишу */, light: null, strong: null, flip: false, shiftTurns: true, onWheel: null, turn: (dx, dy) => camera.turn(dx, dy), zoom: k => camera.zoom(k) }, fingers = new Map(); let pinch = null, orbit = null, both = false; // orbit: [x, y, правой ли кнопкой]
+  let locked = false; const me = { x: 0, y: 0, down: false, up: false, start: false, over: false, touch: false, force: 1, right: false, mode: 1, finish: false /* толкнуть шар к финишу */, light: null, strong: null, flip: false, onBare: null /* мышь видит, что Shift не нажат */, onWheel: null, turn: (dx, dy) => camera.turn(dx, dy), zoom: k => camera.zoom(k) }, fingers = new Map(); let pinch = null, orbit = null, both = false; // orbit: [x, y, правой ли кнопкой]
   const place = e => { const r = canvas.getBoundingClientRect(); const s = me.flip ? -1 : 1; me.x = ((e.clientX - r.left) / r.width * 2 - 1) * s; me.y = (1 - (e.clientY - r.top) / r.height * 2) * s; me.over = true; }, side = () => me.flip ? -1 : 1, light = () => !!me.light && me.light(), strong = () => !!me.strong && me.strong();
   me.used = () => { me.start = me.up = me.finish = false; }; me.release = () => { me.down = me.start = me.up = me.right = me.finish = false; me.force = 1; };
   me.lock = on => { locked = on; fingers.clear(); pinch = orbit = null; both = false; me.release(); if (!on) me.over = false; }; // показ: курсор ведёт робот, рука игрока не мешает
@@ -16,11 +16,11 @@ export function createInput(canvas, camera) {
   canvas.addEventListener('pointerdown', e => {
     if (locked) return; canvas.setPointerCapture(e.pointerId); me.touch = e.pointerType === 'touch'; both = false;
     if (me.touch) { fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size > 1) { me.release(); pinch = null; return; } }
-    place(e); const second = e.button === 2 || e.button === 0 && !!e.ctrlKey; /* на Mac это тоже правая кнопка */ me.right = second && light(); if (e.button === 1 || second && !me.right || (e.button === 0 && e.shiftKey && me.shiftTurns)) { orbit = [e.clientX, e.clientY, second]; return; }
+    place(e); const second = e.button === 2 || e.button === 0 && !!e.ctrlKey; /* на Mac это тоже правая кнопка */ me.right = second && light(); if (e.button === 1 || second && !me.right) { orbit = [e.clientX, e.clientY, second]; return; }
     me.force = me.right ? .5 : me.mode; press();
   });
   canvas.addEventListener('pointermove', e => {
-    if (locked) return; chord(e);
+    if (me.onBare && !e.shiftKey) me.onBare(); if (locked) return; chord(e);
     if (fingers.has(e.pointerId)) {
       fingers.set(e.pointerId, [e.clientX, e.clientY]);
       if (fingers.size > 1) { const [p, q] = [...fingers.values()], g = { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, d: Math.hypot(p[0] - q[0], p[1] - q[1]) }; if (pinch) { me.turn((g.x - pinch.x) * side(), (g.y - pinch.y) * side()); me.zoom(pinch.d / Math.max(g.d, 1)); } pinch = g; return; }

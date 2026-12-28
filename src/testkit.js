@@ -11,7 +11,7 @@ export function expose(k, name = 'KIT') {
   const read = async (b, bytes) => { const U = GPUBufferUsage, d = gpu.dev.createBuffer({ size: bytes, usage: U.COPY_DST | U.MAP_READ }), en = gpu.dev.createCommandEncoder(); en.copyBufferToBuffer(b, 0, d, 0, bytes); gpu.dev.queue.submit([en.finish()]); await d.mapAsync(1); const a = d.getMappedRange().slice(0); d.destroy(); return a; };
   const KIT = {
     ...k, ready: true, heard, T, M, skins: SKINS, PLACES, wayOf, play: text => k.game.enter({ id: 'try', n: 0, name: 'Проба', theme: 0, tools: [], price: {}, gives: [], hint: '', pad: null, trap: null, kick: { max: 7.8, up: .1 }, help: () => '', bodies: [], fills: [], ball: [4.2, 4.76, 8], cam: { yaw: -.36, pitch: .78, dist: 18.5, tx: 7.9, ty: 3.2, tz: 8.2 }, ...(0, eval)(text) }), error: () => gpu.error,
-    async run(n, speed = 1) { for (let i = 0; i < n; i++) { clock += 1000 / 60; if (k.undo(1 / 60)) { k.frame(clock, 1 / 60, { lite: true }); await gpu.dev.queue.onSubmittedWorkDone(); await idle(); continue; } k.step(clock, speed); k.frame(clock, 1 / 60, { lite: true }); await gpu.dev.queue.onSubmittedWorkDone(); await idle(); } },
+    async run(n, slow) { for (let i = 0; i < n; i++) { clock += 1000 / 60; if (k.undo(1 / 60)) { k.frame(clock, 1 / 60, { lite: true }); await gpu.dev.queue.onSubmittedWorkDone(); await idle(); continue; } k.step(clock, slow); k.frame(clock, 1 / 60, { lite: true }); await gpu.dev.queue.onSubmittedWorkDone(); await idle(); } },
     async back1() { // один кадр с зажатой перемоткой: что показано на экране
       const ok = k.goBack(1 / 60); k.frame(clock, 1 / 60, { lite: true }); await gpu.dev.queue.onSubmittedWorkDone(); await idle(); return ok ? document.getElementById('rewindTime').textContent : null;
     },

@@ -16,10 +16,10 @@ export function createEars({ bus, speaker, at, side = 0 }) { // speaker: { play(
   const place = p => { const d = [p.x - now.eye[0], p.y - now.eye[1], p.z - now.eye[2]], l = Math.hypot(...d), s = clamp(dot(d, now.right) / Math.max(l, 7), -1, 1); return { near: (1 + (Math.max(0, l - NEAR) / FAR) ** 2) ** -.8, pan: clamp(me.side ? me.side * .7 + s * .3 : s * .8, -1, 1) }; };
   function play(name, p, gain, { rate = 1, vary = .06, gap = GAP } = {}) { // одинаковые звуки в один миг сливаются, но сильный пробивается
     if (!now || now.quiet) return; const { near, pan } = p ? place(p) : { near: 1, pan: me.side * .7 }, g = clamp(gain * near, 0, 1), was = last.get(name); if (g < .012 || was && clock - was.at < gap && g < was.g * 1.7) return;
-    last.set(name, { at: clock, g }); speaker.play(name, { gain: g, pan, rate: rate * (1 + (Math.random() - .5) * 2 * vary) * (now.slow ? .55 : 1) });
+    last.set(name, { at: clock, g }); speaker.play(name, { gain: g, pan, rate: rate * (1 + (Math.random() - .5) * 2 * vary) * (1 - .45 * (now.slow || 0)) });
   }
   function hold(name, p, want, rate = 1, ease = .11, sound = name) { // длящийся звук: громкость плывёт, а не прыгает. sound: какой петлёй звучит
-    const was = loud.get(name) || 0, k = 1 - Math.exp(-now.seconds / (want > was ? ease : ease * 2.2)); let g = was + (want - was) * k; if (g < .004 && want <= was) g = 0; if (!g && !was) return; loud.set(name, g); const { near, pan } = p ? place(p) : { near: 1, pan: me.side * .7 }; speaker.loop(name, sound, { gain: g * near, pan, rate: rate * (now.slow ? .55 : 1) });
+    const was = loud.get(name) || 0, k = 1 - Math.exp(-now.seconds / (want > was ? ease : ease * 2.2)); let g = was + (want - was) * k; if (g < .004 && want <= was) g = 0; if (!g && !was) return; loud.set(name, g); const { near, pan } = p ? place(p) : { near: 1, pan: me.side * .7 }; speaker.loop(name, sound, { gain: g * near, pan, rate: rate * (1 - .45 * (now.slow || 0)) });
   }
   const hush = () => { for (const [name, g] of loud) if (g) { loud.set(name, 0); speaker.loop(name, name, { gain: 0, pan: 0, rate: 1 }); } };
   const under = e => { for (const [a, b, c] of ASIDE) { const t = at(e.x + a, e.y + b, e.z + c); if (t) return t; } return T.GRASS; };
@@ -37,7 +37,7 @@ export function createEars({ bus, speaker, at, side = 0 }) { // speaker: { play(
   const off = Object.entries(HEAR).map(([type, fn]) => bus.on(type, fn));
 
   const me = { side, get loud() { return Object.fromEntries([...loud].filter(([, g]) => g)); } };
-  // Каждый кадр: { seconds, eye, right, quiet, slow, thin, ball { x, y, z, v, on: блок под шаром }, matter { water: { n блоков, x, y, z } … }, tool { id, x, y, z }, gate { v, x, y, z }, hum и rumble { n, x, y, z }, wind, rewind }
+  // Каждый кадр: { seconds, eye, right, quiet, slow: 0 обычное время, 1 медленное, thin, ball { x, y, z, v, on: блок под шаром }, matter { water: { n блоков, x, y, z } … }, tool { id, x, y, z }, gate { v, x, y, z }, hum и rumble { n, x, y, z }, wind, rewind }
   me.hear = s => {
     now = s; if (s.quiet) return hush(); clock += s.seconds; speaker.air(s.thin ? .3 : 1); const b = s.ball, m = s.matter || {}, tool = s.tool || {};
     for (const [key, [name, half, top]] of Object.entries(FLOWS)) { const q = m[key], n = q ? q.n : 0, own = key === 'fire' && tool.id === 'fire' ? .42 : 0; if (name !== 'grains' || !s.rewind) hold(name, own && !(n > .2) ? tool : q, s.rewind ? 0 : Math.max(own, n > .004 ? top * (1 - Math.exp(-((n / half) ** .75))) : 0), 1, .14); }

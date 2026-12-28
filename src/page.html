@@ -14,14 +14,15 @@
 <body>
 <div id="table"><div id="game">
 <canvas id="view" aria-label="Остров: игровое поле"></canvas>
+<div id="dusk" aria-hidden="true"></div>
 <div id="stats" class="box"><b id="fps">0</b><small>fps</small></div>
 <div id="score" class="box" hidden><div><b id="points">1000</b><small>очков</small></div><div><small>Толчки</small><b id="kicks">0</b></div><div id="ways"></div></div>
 <div id="menu">
-  <button class="btn icon" id="back" type="button" title="Держите, чтобы перемотать назад. Клавиша Z" aria-label="Перемотать назад: держать"><canvas aria-hidden="true"></canvas></button>
-  <button class="btn" id="return" type="button" title="Клавиша B">Вернуть шар</button>
-  <button class="btn" id="again" type="button" title="Клавиша R">Заново</button>
-  <button class="btn icon" id="tip" type="button" title="Подсказка. Клавиша H" aria-label="Подсказка"><canvas aria-hidden="true"></canvas></button>
-  <button class="btn" id="places" type="button" aria-expanded="false" aria-controls="map" title="Клавиша M" hidden>Места</button>
+  <button class="btn icon" id="back" type="button" aria-label="Перемотать назад: держать"><canvas aria-hidden="true"></canvas></button>
+  <button class="btn" id="return" type="button">Вернуть шар</button>
+  <button class="btn" id="again" type="button">Заново</button>
+  <button class="btn icon" id="tip" type="button" aria-label="Подсказка"><canvas aria-hidden="true"></canvas></button>
+  <button class="btn" id="places" type="button" aria-expanded="false" aria-controls="map" hidden>Места</button>
   <button class="btn" id="more" type="button" aria-expanded="false" aria-controls="panel">Ещё</button>
 </div>
 <div id="quest" hidden>
@@ -35,26 +36,27 @@
 <canvas id="ghost" aria-hidden="true" hidden></canvas>
 <div id="press" aria-hidden="true" hidden><canvas></canvas><b></b></div>
 <div id="rewind" class="box" hidden><canvas aria-hidden="true"></canvas><b id="rewindTime">0,0 с</b></div>
+<div id="lulled" class="box" aria-hidden="true"><canvas></canvas><b>Медленно</b></div>
 <div id="panel" class="box" hidden>
   <h1>Элементарный мир</h1>
   <div id="stages" role="group" aria-label="Этапы"></div>
   <button class="btn" id="maze" type="button" aria-pressed="false">Лабиринт</button>
   <button class="btn" id="sandbox" type="button" aria-pressed="false">Песочница</button>
   <p id="rating"></p>
-  <button class="btn half" id="skinsOpen" type="button" title="Клавиша O">Примерочная</button>
-  <button class="btn half" id="tapesOpen" type="button" title="Свои и чужие прохождения">Записи</button>
-  <button class="btn half" id="bookOpen" type="button" title="Книга открытий">Книга</button>
+  <button class="btn half" id="skinsOpen" type="button">Примерочная</button>
+  <button class="btn half" id="tapesOpen" type="button">Записи</button>
+  <button class="btn half" id="bookOpen" type="button">Книга</button>
   <button class="btn half" id="two" type="button" aria-pressed="false">Два игрока</button>
   <button class="btn half" id="raceOpen" type="button" hidden>Гонка</button>
   <button class="btn half" id="turn" type="button" aria-pressed="false" hidden>Сесть напротив</button>
   <button class="btn half" id="full" type="button" aria-pressed="false" hidden>На весь экран</button>
-  <button class="btn half" id="rich" type="button" aria-pressed="true" title="Клавиша G">Красивая графика</button>
-  <button class="btn half" id="sound" type="button" title="Клавиша V">Звук: громко</button>
-  <button class="btn half" id="time" type="button" title="Клавиша N" hidden>Время: день</button>
+  <button class="btn half" id="rich" type="button" aria-pressed="true">Красивая графика</button>
+  <button class="btn half" id="sound" type="button">Звук: громко</button>
+  <button class="btn half" id="time" type="button" hidden>Время: день</button>
   <button class="btn half" id="openAll" type="button" aria-pressed="false">Открыть всё</button>
-  <button class="btn half" id="pause" type="button" aria-pressed="false" title="Клавиша пробел">Пауза</button>
-  <button class="btn half" id="slow" type="button" aria-pressed="false" title="Клавиша F">Медленно</button>
-  <button class="btn half" id="heat" type="button" aria-pressed="false" title="Клавиша T">Тепло</button>
+  <button class="btn half" id="pause" type="button" aria-pressed="false">Пауза</button>
+  <button class="btn half" id="slow" type="button" aria-pressed="false">Медленно</button>
+  <button class="btn half" id="heat" type="button" aria-pressed="false">Тепло</button>
   <p id="info"></p>
   <p id="gpuTip" hidden>Игра идёт на встроенной видеокарте. Чтобы включить мощную, откройте в Windows «Система», «Дисплей», «Графика», добавьте браузер и выберите «Высокая производительность».</p>
 </div>
@@ -63,10 +65,10 @@
   <div id="list"></div>
   <p id="mapHelp">Лететь: WASD или стрелки. Выше и ниже: E и Q. Быстрее: с Shift. Щёлкните карту, и камера полетит туда.</p>
 </div>
-<p id="how">C: толкнуть шар к финишу изо всех сил<br>Правая кнопка: вполсилы и вдвое дешевле<br>Обе кнопки сразу: втрое сильнее и дороже<br>WASD или стрелки: повернуть остров<br>Правая кнопка мимо острова: тоже повернуть<br>Колесо: ближе и дальше<br>Z: перемотать назад</p>
-<p id="howFly" hidden>WASD или стрелки: лететь<br>E и Q: выше и ниже, Shift: быстрее<br>Правая кнопка: повернуть<br>Колесо: ближе и дальше<br>M: карта, B: шар сюда, N: день и ночь</p>
-<p id="howRoll" hidden>WASD или стрелки: катиться<br>Мышь: лить, жечь, ставить<br>Правая кнопка, Q и E: повернуть взгляд<br><span id="howMore"></span>R: комната с начала</p>
-<div id="low"><div id="tape" class="box" role="region" aria-label="Запись прохождения" hidden><div><b id="tapeName"></b><span id="tapeTime"></span><button class="btn" id="tapeCopy" type="button" title="Строка для другого игрока: он вставит её в «Ещё», «Записи»"><canvas aria-hidden="true"></canvas><span>Скопировать</span></button><button class="btn icon" id="tapePause" type="button" title="Клавиша пробел" aria-label="Пауза"><canvas aria-hidden="true"></canvas></button><button class="btn main" id="tapeStop" type="button" title="Клавиша Esc">Хватит</button></div><ol id="steps"></ol><p id="noSteps" hidden>Без единого нажатия: шар докатился сам</p><textarea id="tapeLine" readonly rows="2" aria-label="Строка с записью" hidden></textarea></div><button id="found" class="box" type="button" title="Открыть книгу" hidden><canvas aria-hidden="true"></canvas><span role="status"><b id="foundName"></b><small id="foundCount"></small></span></button><button id="undo" class="btn main" type="button" title="Клавиша Z" hidden>Вернуть, как было <b id="undoLeft">10</b></button><div id="hint" class="box" role="status"></div><div id="bar" class="box" role="toolbar" aria-label="Инструменты"></div></div>
+<p id="how">C: толкнуть шар к финишу изо всех сил<br>Shift: держать, чтобы замедлить время<br>Правая кнопка: вполсилы и вдвое дешевле<br>Обе кнопки сразу: втрое сильнее и дороже<br>WASD или стрелки: повернуть остров<br>Правая кнопка мимо острова: тоже повернуть<br>Колесо: ближе и дальше<br>Z: перемотать назад, V: начать заново</p>
+<p id="howFly" hidden>WASD или стрелки: лететь<br>E и Q: выше и ниже<br>Shift: лететь быстрее, а на месте замедлить время<br>Правая кнопка: повернуть<br>Колесо: ближе и дальше<br>M: карта, B: шар сюда, N: день и ночь</p>
+<p id="howRoll" hidden>WASD или стрелки: катиться<br>Мышь: лить, жечь, ставить<br>Правая кнопка, Q и E: повернуть взгляд<br><span id="howMore"></span>F: замедлить время, V: комната с начала</p>
+<div id="low"><div id="tape" class="box" role="region" aria-label="Запись прохождения" hidden><div><b id="tapeName"></b><span id="tapeTime"></span><button class="btn" id="tapeCopy" type="button"><canvas aria-hidden="true"></canvas><span>Скопировать</span></button><button class="btn icon" id="tapePause" type="button" aria-label="Пауза"><canvas aria-hidden="true"></canvas></button><button class="btn main" id="tapeStop" type="button">Хватит</button></div><ol id="steps"></ol><p id="noSteps" hidden>Без единого нажатия: шар докатился сам</p><textarea id="tapeLine" readonly rows="2" aria-label="Строка с записью" hidden></textarea></div><button id="found" class="box" type="button" hidden><canvas aria-hidden="true"></canvas><span role="status"><b id="foundName"></b><small id="foundCount"></small></span></button><button id="undo" class="btn main" type="button" hidden>Вернуть, как было <b id="undoLeft">10</b></button><div id="talk"><button class="act" id="lull" type="button" aria-pressed="false"><canvas aria-hidden="true"></canvas><span>Медленно</span></button><div id="hint" class="box" role="status"></div></div><div id="bar" class="box" role="toolbar" aria-label="Инструменты"></div></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="acts"><button class="act" id="haste" type="button" hidden>Разгон</button><button class="act" id="leap" type="button" hidden>Прыжок</button><button class="act" id="down" type="button" hidden>Ниже</button><button class="act" id="up" type="button" hidden>Выше</button></div>
 <div id="fx" aria-hidden="true"></div>
@@ -76,7 +78,7 @@
   <div id="sum"></div>
   <p id="gift" hidden></p>
   <p id="wonText"></p>
-  <div class="go"><button class="btn main" id="next" type="button">Дальше</button><button class="btn" id="better" type="button">Улучшить</button><button class="btn" id="tapeWon" type="button" title="Клавиша P" hidden>Смотреть запись</button></div>
+  <div class="go"><button class="btn main" id="next" type="button">Дальше</button><button class="btn" id="better" type="button">Улучшить</button><button class="btn" id="tapeWon" type="button" hidden>Смотреть запись</button></div>
 </div>
 <div id="race" aria-label="Гонка" hidden><i id="raceOther"></i><i id="raceMe"></i><b id="raceText"></b></div>
 <div id="raceCount" role="status" hidden></div>
@@ -104,6 +106,7 @@
   <div class="go"><button class="btn main" id="skinsClose" type="button">Закрыть</button><p id="skinsCount"></p></div>
 </div>
 <div id="stamp" role="img" aria-label="Читер?">Читер?</div>
+<div id="bubble" aria-hidden="true" hidden><span></span><kbd></kbd></div>
 <div id="load"><b>Элементарный мир</b><span>Собираю остров…</span></div>
 <div id="stop" class="box dlg" role="alert" aria-labelledby="stopTitle" hidden><h2 id="stopTitle">Не получилось</h2><p id="stopText"></p><ol id="stopTips" hidden></ol>
   <div id="fault" hidden><label for="faultText">Не помогло? Пришлите эти данные тому, кто дал вам игру: по ним видно причину. В них только ошибка, браузер и видеокарта.</label><textarea id="faultText" readonly rows="6" spellcheck="false"></textarea><div class="go"><button class="btn main" id="faultCopy" type="button">Скопировать данные</button><button class="btn" id="faultAgain" type="button">Попробовать снова</button></div></div></div>
