@@ -1,7 +1,7 @@
 // Все способы пройти этапы. take: что взять, place: где и что сделать, at: места для стрелок, play: как это делает робот.
 // Подсказка идёт по этим ступеням, а проверка играет те же движения и требует три звезды
-const through = function* (P) { // в ход у ближней стены: наискосок к его началу, потом прямо
-  for (let i = 0; i < 4 && P.ball().x < 8.7; i++) { const b = P.ball(), to = b.x < 6.6 ? [7.6, 9.12] : [11, 9.12], d = [to[0] - b.x, to[1] - b.z], l = Math.hypot(...d) || 1; yield* P.kick(d[0] / l * 3.7, d[1] / l * 3.7); yield* P.till(P.done, 58); } yield* P.roll(0, 9, 5);
+const through = function* (P) { // в ход у ближней стены: мимо угла льдины, дальше вдоль стены
+  for (let i = 0; i < 4 && !P.done() && P.ball().x < 10; i++) { const b = P.ball(), to = b.x < 6.4 ? [6.6, 9.05] : [11, 9.12], d = [to[0] - b.x, to[1] - b.z], l = Math.hypot(...d) || 1; yield* P.kick(d[0] / l * 3.7, d[1] / l * 3.7); yield* P.till(P.done, 58); } yield* P.roll(0, 9, 5);
 };
 const GATE = [6.4, 8.6, 6.5, 10], HOLE = [6.9, 8.1, 4, 5.62, 8.3, 9.98] /* ход в ледяной стене: под шар и чуть шире */, DAM = [4.9, 7.1, 6, 7], boom = function* (P, wait) { P.must(yield* P.till(() => P.heard.blast, 400), 'бочка не взорвалась'); yield* P.wait(wait); };
 const way = (stage, tool, take, place, at, play) => ({ stage, tool, take, place, at, play });
