@@ -27,7 +27,7 @@ export function airOf(jets, pumps, org, S) { // для видеокарты: п�
 }
 
 export function createGear({ cfg, matter, bodies, bus }) {
-  const { S } = cfg, S3 = S ** 3, me = { list: [], wind: null, pull: null, tugged: [], lead: null }; let gust = null, target = null, force = 1, turn = 0, seed = 0;
+  const { S } = cfg, S3 = S ** 3, me = { list: [], wind: null, pull: null, tugged: [], lifted: [] /* кого сейчас держит струя снизу */, lead: null }; let gust = null, target = null, force = 1, turn = 0, seed = 0;
   me.reset = stage => { me.list = (stage.gear || []).map(spec => ({ spec, jet: spec.kind === 'fan' ? jetOf(spec) : null, k: spec.on && !spec.born ? 0 : 1, seen: !spec.born, drip: 0, busy: false })); gust = target = me.wind = me.pull = null; me.tugged = []; matter.air = []; matter.pumps = []; turn = 0; };
   me.blow = j => { gust = j; }; me.tug = (p, k = 1) => { target = p; force = k; }; // ветер и магнит игрока на этот шаг
   const runs = (on, { mech, twin }) => !on || (on[0] === '!') !== !!(on.endsWith('twin') ? twin.on : mech.on), at = o => { const t = o.rb.translation(); return [t.x, t.y, t.z]; };
@@ -40,7 +40,7 @@ export function createGear({ cfg, matter, bodies, bus }) {
       if (!o || o.fixed || o.pinned || o === bodies.held) continue; const p = at(o), x = dot(p.map((v, i) => v - j.at[i]), j.dir); if (x < -.2 || x > j.len + 1) continue; const [half, area] = SAIL[o.kind] || (o.round ? SAIL.ball : [.5, 1.05]), v = o.rb.linvel(), along = dot([v.x, v.y, v.z], j.dir), s = half * .62; let f = 0, hit = 0;
       for (const [u, w] of [[0, 0], [s, 0], [-s, 0], [0, s], [0, -s]]) { const g = gustAt(j, p.map((q, i) => q + j.a[i] * u + j.b[i] * w - j.dir[i] * (half + .06))) * k; if (g > along) { f += (g - along) ** 2 / 5; hit += .2; } }
       if (!(f > .5)) continue; const F = Math.min(DRAG * area * f * S3, o.mass * 90) * dt, I = j.dir.map(q => q * F); if (o.K.stand) { o.rb.applyImpulseAtPoint({ x: I[0], y: I[1], z: I[2] }, { x: p[0], y: p[1] + .3, z: p[2] }, true); continue; }
-      if (Math.abs(j.dir[1]) > .7) { const q = p.map((v, i) => j.at[i] - v), c = o.mass * dt * hit ** 3; I[0] += (q[0] * 4 - v.x * .8) * c; I[2] += (q[2] * 4 - v.z * .8) * c; } // струя снизу держит шар посередине
+      if (Math.abs(j.dir[1]) > .7) { const q = p.map((v, i) => j.at[i] - v), c = o.mass * dt * hit ** 3; I[0] += (q[0] * 4 - v.x * .8) * c; I[2] += (q[2] * 4 - v.z * .8) * c; me.lifted.push(o); } // струя снизу держит шар посередине
       o.rb.applyImpulse({ x: I[0], y: I[1], z: I[2] }, true);
     }
   }
@@ -54,7 +54,7 @@ export function createGear({ cfg, matter, bodies, bus }) {
   const plugs = (q, p) => Math.hypot(q[0] - p[0], q[2] - p[2]) < .55 && q[1] > p[1] - 1 && q[1] < p[1] + .75; // предмет сидит в жерле
   function drip(g, dt, speed) { g.drip += speed * S * dt; const n = Math.floor(g.drip / .5); g.drip -= n * .5; return n; } // сколько слоёв струи пора вылить
   me.step = (dt, state) => {
-    const jets = [], pumps = []; turn += dt; if (gust) { const j = me.wind = jetOf(gust); push(j, 1, dt); jets.push(j); } else me.wind = null; me.pull = target; if (target) tug(target, dt); else { me.tugged = []; for (const o of bodies.list) if (o && o.slick) bodies.slick(o, false); } gust = target = null;
+    const jets = [], pumps = []; me.lifted = []; turn += dt; if (gust) { const j = me.wind = jetOf(gust); push(j, 1, dt); jets.push(j); } else me.wind = null; me.pull = target; if (target) tug(target, dt); else { me.tugged = []; for (const o of bodies.list) if (o && o.slick) bodies.slick(o, false); } gust = target = null;
     for (const g of me.list) { const { kind, on } = g.spec, live = runs(on, state), was = g.k; if (live) g.seen = true; const go = live || !g.seen; g.k = clamp(g.k + (go ? dt : -dt) / WARM, 0, 1); if (was < .5 !== g.k < .5) bus.emit(g.k > was ? 'gearon' : 'gearoff', { x: (g.spec.at || g.spec.to)[0], y: (g.spec.at || g.spec.to)[1], z: (g.spec.at || g.spec.to)[2] });
       if (kind === 'fan' && g.k > .02) { push(g.jet, g.k, dt); jets.push({ ...g.jet, v: g.jet.v * g.k }); } if (kind === 'magnet' && g.k > .3) hold(g, dt); else if (kind === 'magnet') g.busy = false;
       if (kind === 'pump' && g.k > .9) { const { from, to, dir = [0, -1, 0], r = .4, v = 3.4 } = g.spec, n = drip(g, dt, v); if (n) pumps.push({ box: from, to, dir, r, v, n: n * Math.round(Math.PI * (r * S) ** 2 * 4), seed: seed = (seed + 1) % 997 }); }
