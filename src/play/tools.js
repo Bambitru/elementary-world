@@ -11,7 +11,7 @@ const RING = { hand: [1, 1, 1, .8], hammer: [1, 1, 1, .9], fire: [1, .55, .1, .9
 const PULL = 3.4, MIN_PULL = .45, TWICE = 420; // на сколько блоков тянут для полного толчка и меньше чего толчок не считается; два касания не дальше этого, мс, это одно двойное
 
 export function createTools({ cfg, matter, bodies, camera, input, game, screen, bus }) {
-  const { S, NY } = cfg, me = { id: '', aim: null /* показ записи: { eye, dir, kick } откуда и куда смотрел игрок, взялся ли за шар */, act: { tool: 0, power: 0, radius: S, dir: [0, 0, 0] } }; let share = 1 /* во сколько раз это нажатие сильнее и дороже обычного */, hold = null, kick = null, cursor = null, sweep = null, gust = null, iron = null, lastHit = -1e9, hitWith = 0 /* с какой силой ударили в прошлый раз */, lastZap = -1e9, tapped = -1e9 /* когда шара коснулись и отпустили */, pourY = 4, drip = 0, owed = 0;
+  const { S, NY } = cfg, me = { id: '', aim: null /* показ записи: { eye, dir, kick } откуда и куда смотрел игрок, взялся ли за шар */, act: { tool: 0, power: 0, radius: S, dir: [0, 0, 0] } }; let share = 1 /* во сколько раз это нажатие сильнее и дороже обычного */, took = false, hold = null, kick = null, cursor = null, sweep = null, gust = null, iron = null, lastHit = -1e9, hitWith = 0 /* с какой силой ударили в прошлый раз */, lastZap = -1e9, tapped = -1e9 /* когда шара коснулись и отпустили */, pourY = 4, drip = 0, owed = 0;
   me.bends = (id = me.id) => !!FORCE[id]; /* меняется ли у инструмента сила */ me.over = () => !!matter.pick || !!bodies.ray(camera.eye, camera.ray(input.x, input.y)); // есть ли под курсором остров
   me.setForce = k => { input.mode = k; }; // сила, которую включили касанием инструмента
   me.choose = (id, quiet) => { if (id !== me.id) me.setForce(1); me.id = id; gust = iron = null; drop(); screen.picked(id); if (!quiet) screen.hint(screen.toolPrice(id, game.priceOf(id), me.how ? me.how() : '')); };
@@ -64,8 +64,9 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
 
     const id = me.id, hp = hit ? at(ht) : null; me.far = false; if (game.quest.on) { if (!game.quest.may(id, cursor, dt * share, input.down)) { me.far = true; input.used(); return; } if (input.down && hit && hit.block && ht < pt + .3) game.quest.scorch(id, hit, dt * share); } if (input.down && cursor && (POUR[id] || id === 'fire' || id === 'cold' || id === 'spark' || id === 'hammer' || id === 'hand' && !hold)) game.travel.act(cursor); // окно физики едет к месту работы
     if (id === 'hand') {
+      if (input.start) took = !!body; /* нажали на предмет: пока не отпустят, рука не гребёт, даже если ноша пропала или шар уже на площадке */
       if (input.start && body && !body.fixed) { if (!body.isBall) { game.pay('hand', 1); game.rec.event('grab', { what: body.kind }); } bodies.free(body); game.stir(); hold = { o: body, h: body.K.stand ? .5 : 1.1, y: hp.y + 1, at: null, p: hp, since: now }; bodies.held = body; body.rb.setAngularDamping(6); }
-      if (input.down && !hold && !body) { // рука гребёт вещество. Секунда стоит как предмет
+      if (input.down && !took && !hold && !body) { // рука гребёт вещество. Секунда стоит как предмет
         if (matter.alive()) game.pay('hand', dt); act.tool = TOOL.SWEEP; act.radius = 1.1 * S; if (pick && sweep) { let v = pick.map((p, i) => (p - sweep[i]) / Math.max(dt, .004)); const l = Math.hypot(...v), top = 14 * S; if (l > top) v = v.map(q => q * top / l); act.dir = v; } sweep = pick && [...pick];
       } else sweep = null;
     }
