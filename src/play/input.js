@@ -1,6 +1,7 @@
-// Мышь, пальцы и клавиши. Левая кнопка и один палец это рука, правая кнопка и два пальца вращают остров
+// Мышь, пальцы и клавиши. Левая кнопка и один палец это рука, правая кнопка мимо острова и два пальца его вращают.
+// Правая кнопка над островом это та же рука вполсилы, если у инструмента есть половина: решает игра, см. light. Пальцем вполсилы, пока включено thrift
 export function createInput(canvas, camera) {
-  let locked = false; const me = { x: 0, y: 0, down: false, up: false, start: false, over: false, touch: false, flip: false, shiftTurns: true, onWheel: null, turn: (dx, dy) => camera.turn(dx, dy), zoom: k => camera.zoom(k) }, fingers = new Map(); let pinch = null, orbit = null;
+  let locked = false; const me = { x: 0, y: 0, down: false, up: false, start: false, over: false, touch: false, half: false, right: false, thrift: false, light: null, flip: false, shiftTurns: true, onWheel: null, turn: (dx, dy) => camera.turn(dx, dy), zoom: k => camera.zoom(k) }, fingers = new Map(); let pinch = null, orbit = null;
   const place = e => { const r = canvas.getBoundingClientRect(); const s = me.flip ? -1 : 1; me.x = ((e.clientX - r.left) / r.width * 2 - 1) * s; me.y = (1 - (e.clientY - r.top) / r.height * 2) * s; me.over = true; }, side = () => me.flip ? -1 : 1;
   me.used = () => { me.start = false; me.up = false; }; me.release = () => { me.down = false; me.start = false; me.up = false; };
   me.lock = on => { locked = on; fingers.clear(); pinch = orbit = null; me.release(); if (!on) me.over = false; }; // показ: курсор ведёт робот, рука игрока не мешает
@@ -8,8 +9,8 @@ export function createInput(canvas, camera) {
   canvas.addEventListener('pointerdown', e => {
     if (locked) return; canvas.setPointerCapture(e.pointerId); me.touch = e.pointerType === 'touch';
     if (me.touch) { fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size > 1) { me.release(); pinch = null; return; } }
-    if (e.button === 1 || e.button === 2 || (e.button === 0 && e.shiftKey && me.shiftTurns)) { orbit = [e.clientX, e.clientY]; return; }
-    place(e); me.down = true; me.start = true;
+    place(e); me.right = e.button === 2 && !!me.light && me.light(); if (e.button === 1 || e.button === 2 && !me.right || (e.button === 0 && e.shiftKey && me.shiftTurns)) { orbit = [e.clientX, e.clientY]; return; }
+    me.half = me.right || me.touch && me.thrift; me.down = true; me.start = true;
   });
   canvas.addEventListener('pointermove', e => {
     if (locked) return;

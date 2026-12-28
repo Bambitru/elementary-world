@@ -17,7 +17,7 @@ export function mainWay(spent) { let best = null; for (const [k, v] of Object.en
 export const emptySave = () => ({ v: 1, best: {}, ways: {}, all: false });
 export const rating = save => STAGES.reduce((a, s) => a + (save.best[s.id] || 0), save.maze && save.maze.best ? save.maze.best.points : 0);
 export const waysFound = save => STAGES.reduce((a, s) => a + (save.ways[s.id] || []).length, 0);
-export const isOpen = (save, id) => { const i = STAGES.findIndex(s => s.id === id); return save.all || i <= 0 || !!save.best[STAGES[i - 1].id]; };
+export const isOpen = (save, id) => { const i = STAGES.findIndex(s => s.id === id); return save.all || i <= 0 || !!save.best[STAGES[i - 1].id] || (save.seen || []).includes(id); }; // seen: этапы, открытые просмотром чужой записи
 export function openTools(save) { // что уже заработано для песочницы
   const got = new Set(); for (const s of STAGES) if (save.all || save.best[s.id]) s.gives.forEach(t => got.add(t));
   if (save.all || waysFound(save) >= IRON) got.add('iron');
@@ -33,11 +33,15 @@ export function finish(save, id, spent, kicks) {
 
 const NOW = { chain: { water: 'salt' }, thaw: { fire: 'salt' } }; // раньше ток вела любая вода, теперь только солёная: найденный тогда способ засчитан как способ солью
 const plain = o => o && typeof o === 'object' && !Array.isArray(o);
+// Чужие записи: { k: ключ, id: этап, points, n: шагов, kicks }, новые сверху. Сами строки лежат в базе, см. player.js
+export const GUESTS = 40; const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+export const readGuests = list => { const seen = new Set(); return (Array.isArray(list) ? list : []).filter(g => plain(g) && /^[0-9A-Za-z]{1,12}$/.test(g.k) && !seen.has(g.k) && STAGES.some(s => s.id === g.id) && whole(g.points, 1, START) && whole(g.n, 1, 1e5) && whole(g.kicks, 0, 1e4) && seen.add(g.k)).slice(0, GUESTS).map(({ k, id, points, n, kicks }) => ({ k, id, points, n, kicks })); };
 export function readSave(text) { // чужое, старое и испорченное молча превращается в чистое
   let d; try { d = JSON.parse(text); } catch { return emptySave(); }
   if (!plain(d) || !plain(d.best) || !plain(d.ways)) return emptySave();
   const s = emptySave(), book = readBook(d.book); s.all = d.all === true; if (book.length) s.book = book; if (plain(d.maze)) { const b = d.maze.best, n = v => Number.isFinite(v) && v >= 0 ? v : 0; s.maze = { run: readQuest(d.maze.run), best: plain(b) && n(b.points) ? { points: Math.min(START, Math.round(b.points)), time: n(b.time), backs: n(b.backs), gems: n(b.gems) } : null }; }
   if (known(d.skin)) s.skin = d.skin; if (Number.isFinite(d.gems) && d.gems > 0) s.gems = Math.round(d.gems);
+  const open = STAGES.filter(({ id }) => Array.isArray(d.seen) && d.seen.includes(id)).map(({ id }) => id), guests = readGuests(d.guests); if (open.length) s.seen = open; if (guests.length) s.guests = guests;
   if (plain(d.tapes)) for (const { id } of STAGES) if (Number.isFinite(d.tapes[id]) && d.tapes[id] > 0) s.tapes = { ...s.tapes, [id]: Math.min(START, Math.round(d.tapes[id])) }; // у каких этапов есть запись и сколько в ней очков
   for (const { id, tools } of STAGES) {
     const p = d.best[id], w = Array.isArray(d.ways[id]) ? d.ways[id].map(t => NOW[id] && NOW[id][t] || t) : null;
@@ -48,5 +52,5 @@ export function readSave(text) { // чужое, старое и испорчен
 }
 
 export function mergeSaves(newer, older) { // две копии памяти: рекорды лучшие, способы вместе, настройка из новой
-  const a = readSave(newer), b = readSave(older), gems = Math.max(gemsOf(a), gemsOf(b)); if (!a.skin && b.skin) a.skin = b.skin; if (gems) a.gems = gems; const book = [...new Set([...(b.book || []), ...(a.book || [])])]; if (book.length) a.book = book; for (const { id } of STAGES) { const p = Math.max(a.best[id] || 0, b.best[id] || 0), w = [...new Set([...(b.ways[id] || []), ...(a.ways[id] || [])])]; if (p) a.best[id] = p; if (w.length) a.ways[id] = w; } if (a.tapes || b.tapes) { a.tapes = { ...b.tapes, ...a.tapes }; for (const k in b.tapes) a.tapes[k] = Math.max(a.tapes[k], b.tapes[k]); } if (a.maze || b.maze) { const p = a.maze && a.maze.best, q = b.maze && b.maze.best; a.maze = { run: (a.maze || b.maze).run, best: !p || q && q.points > p.points ? q || null : p }; } return JSON.stringify(a);
+  const a = readSave(newer), b = readSave(older), gems = Math.max(gemsOf(a), gemsOf(b)); if (!a.skin && b.skin) a.skin = b.skin; if (gems) a.gems = gems; const book = [...new Set([...(b.book || []), ...(a.book || [])])]; if (book.length) a.book = book; const seen = [...new Set([...(a.seen || []), ...(b.seen || [])])], guests = readGuests([...(a.guests || []), ...(b.guests || [])]); if (seen.length) a.seen = seen; if (guests.length) a.guests = guests; for (const { id } of STAGES) { const p = Math.max(a.best[id] || 0, b.best[id] || 0), w = [...new Set([...(b.ways[id] || []), ...(a.ways[id] || [])])]; if (p) a.best[id] = p; if (w.length) a.ways[id] = w; } if (a.tapes || b.tapes) { a.tapes = { ...b.tapes, ...a.tapes }; for (const k in b.tapes) a.tapes[k] = Math.max(a.tapes[k], b.tapes[k]); } if (a.maze || b.maze) { const p = a.maze && a.maze.best, q = b.maze && b.maze.best; a.maze = { run: (a.maze || b.maze).run, best: !p || q && q.points > p.points ? q || null : p }; } return JSON.stringify(a);
 }

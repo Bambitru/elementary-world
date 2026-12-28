@@ -81,20 +81,20 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function collapse(o, how) { // стенка держится вся или рушится вся
     const t = o.rb.translation(); if (how !== 'fall') bus.emit('crack', { x: t.x, y: t.y, z: t.z, power: 70, kind: 'hit', what: o.kind }); for (const c of [...me.list]) { if (!c || !c.together || me.list[c.slot] !== c) continue; const q = c.rb.translation(); if (Math.hypot(q.x - t.x, q.y - t.y, q.z - t.z) > 1.5) continue; if (how === 'fall') { free(c); continue; } const n = c.dim; chip(c, (x, y, z) => hash3(x * n | 0, y * n | 0, z * n | 0) < .8, { push: [0, .5, 0], dust: Math.max(.86, c.K.dust || 0) }); }
   }
-  function strike(p, R, dust) { // молот бьёт по площади: крошит всё хрупкое рядом с местом удара
+  function strike(p, R, dust, force = 1) { // молот бьёт по площади: крошит всё хрупкое рядом с местом удара
     let got = 0, what; for (const o of [...me.list]) {
       if (!o || me.list[o.slot] !== o || o.fixed || o.isBall) continue; const l = local(o, p); if (Math.max(...l.map(Math.abs)) > .5 + R) continue; what ||= o.kind;
-      if (o.K.blast) { if (!o.fuse) o.fuse = .12; got++; continue; } if (o.K.breaks > 1e8) { got += knock(o, l, p); continue; } const q = o.rb.translation(), n = norm3([q.x - p.x, 0, q.z - p.z]); got += chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < R + Math.random() * .14, { push: [n[0] * 2.4, 1.6, n[2] * 2.4], dust: Math.max(dust, o.K.dust || 0) });
+      if (o.K.blast) { if (!o.fuse) o.fuse = .12; got++; continue; } if (o.K.breaks > 1e8) { got += knock(o, l, p, force); continue; } const q = o.rb.translation(), n = norm3([q.x - p.x, 0, q.z - p.z]); got += chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < R + Math.random() * .14, { push: [n[0] * 2.4, 1.6, n[2] * 2.4], dust: Math.max(dust, o.K.dust || 0) });
     }
     if (got) bus.emit('crack', { ...p, power: got, kind: 'hammer', what }); return got;
   }
-  function knock(o, l, p) { // небьющееся от молота отлетает: в сторону от той грани, по которой попали
+  function knock(o, l, p, force) { // небьющееся от молота отлетает: в сторону от той грани, по которой попали
     const n = o.dim, lo = [9, 9, 9], hi = [-9, -9, -9]; each(n, (x, y, z, k) => { if (o.vox[k]) [x, y, z].forEach((v, a) => { lo[a] = Math.min(lo[a], v - .5 / n); hi[a] = Math.max(hi[a], v + .5 / n); }); });
     if (l.some((v, a) => v < lo[a] - .1 || v > hi[a] + .1)) return 0; const mid = lo.map((v, a) => (v + hi[a]) / 2), half = lo.map((v, a) => (hi[a] - v) / 2), part = l.map((v, a) => (v - mid[a]) / half[a]), q = o.rb.rotation(), axes = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(e => qmul(q, e)); let best = 0, score = -1;
     axes.forEach((e, a) => { const v = Math.abs(part[a]) * (Math.abs(e[1]) > .7 ? 0 : 1) + (Math.abs(e[1]) > .7 ? -1 : 0) + (half[a] < .3 ? 2 : 0); if (v > score) { score = v; best = a; } }); // вниз не бьём, тонкое валим поперёк
     const side = e => me.list.some(c => { if (!c || c === o || !c.K.stand) return false; const a = c.rb.translation(), b = o.rb.translation(), v = [a.x - b.x, a.y - b.y, a.z - b.z], along = v[0] * e[0] + v[2] * e[2]; return along > .2 && along < 1.35 && Math.hypot(v[0] - e[0] * along, v[1], v[2] - e[2] * along) < .5; }), fwd = o.K.stand && side(axes[best]), rev = o.K.stand && side(axes[best].map(v => -v));
     const s = fwd !== rev ? fwd ? 1 : -1 : part[best] > .05 ? -1 : 1, d = axes[best].map(v => v * s), // костяшка падает к соседке, а если соседи с обеих сторон, то от места щелчка
-      k = o.mass * (half[best] < .3 ? 2.6 : 4.5); o.rb.applyImpulseAtPoint({ x: d[0] * k, y: 0, z: d[2] * k }, half[best] < .3 ? { x: o.rb.translation().x, y: Math.max(p.y, o.rb.translation().y + .25), z: o.rb.translation().z } : o.rb.translation(), true); return 1;
+      k = o.mass * (half[best] < .3 ? 2.6 : 4.5) * force; o.rb.applyImpulseAtPoint({ x: d[0] * k, y: 0, z: d[2] * k }, half[best] < .3 ? { x: o.rb.translation().x, y: Math.max(p.y, o.rb.translation().y + .25), z: o.rb.translation().z } : o.rb.translation(), true); return 1;
   }
   function blast(p, R, power) { // взрыв: хрупкое рядом крошит, остальное раскидывает, бочки поджигает
     const near = o => { const t = o.rb.translation(), d = [t.x - p.x, t.y - p.y, t.z - p.z]; return { k: 1 - Math.hypot(...d) / (R + .9), n: norm3([d[0], Math.max(d[1], 0) + .35, d[2]]) }; };

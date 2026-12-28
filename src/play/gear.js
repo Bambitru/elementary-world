@@ -27,9 +27,9 @@ export function airOf(jets, pumps, org, S) { // для видеокарты: п�
 }
 
 export function createGear({ cfg, matter, bodies, bus }) {
-  const { S } = cfg, S3 = S ** 3, me = { list: [], wind: null, pull: null, tugged: [], lead: null }; let gust = null, target = null, turn = 0, seed = 0;
+  const { S } = cfg, S3 = S ** 3, me = { list: [], wind: null, pull: null, tugged: [], lead: null }; let gust = null, target = null, force = 1, turn = 0, seed = 0;
   me.reset = stage => { me.list = (stage.gear || []).map(spec => ({ spec, jet: spec.kind === 'fan' ? jetOf(spec) : null, k: spec.on && !spec.born ? 0 : 1, seen: !spec.born, drip: 0, busy: false })); gust = target = me.wind = me.pull = null; me.tugged = []; matter.air = []; matter.pumps = []; turn = 0; };
-  me.blow = j => { gust = j; }; me.tug = p => { target = p; }; // ветер и магнит игрока на этот шаг
+  me.blow = j => { gust = j; }; me.tug = (p, k = 1) => { target = p; force = k; }; // ветер и магнит игрока на этот шаг
   const runs = (on, { mech, twin }) => !on || (on[0] === '!') !== !!(on.endsWith('twin') ? twin.on : mech.on), at = o => { const t = o.rb.translation(); return [t.x, t.y, t.z]; };
   function look(j) { // девять лучей: камень, стекло и предметы заслоняют, шар нет
     for (let k = 0; k < 3; k++) for (let i = 0; i < 3; i++) j.reach[i + 3 * k] = bodies.reach(j.at.map((v, q) => v + (j.a[q] * RAYS[i] + j.b[q] * RAYS[k]) * j.r + j.dir[q] * .02), j.dir, j.len);
@@ -46,7 +46,7 @@ export function createGear({ cfg, matter, bodies, bus }) {
   }
   me.near = p => { let best = null, far = REACH; for (const o of bodies.list) if (o && o.K.magnetic && !o.fixed && !o.pinned) { const l = Math.hypot(...at(o).map((v, i) => v - p[i])); if (l < far) { far = l; best = o; } } return best; }; // какое железо магнит достанет отсюда
   function tug([x, y, z], dt) { // магнит игрока: тянет вбок, вверх только помогает
-    me.tugged = []; for (const o of bodies.list) { if (!o || !o.K.magnetic || o.fixed || o.pinned || o === bodies.held) continue; const p = at(o), d = [x - p[0], y - p[1], z - p[2]], l = Math.hypot(...d); if (l > REACH) { bodies.slick(o, false); continue; } bodies.slick(o, true); const v = o.rb.linvel(), h = Math.hypot(d[0], d[2]), most = TUG * Math.sqrt(1 - (l / REACH) ** 2), go = Math.min(5, h * 6) / (h || 1), a = [(d[0] * go - v.x) * 14, (d[2] * go - v.z) * 14], q = Math.hypot(...a), c = q > most ? most / q : 1, m = o.mass * dt; me.tugged.push(p); o.rb.applyImpulse({ x: a[0] * c * m, y: clamp(d[1] * 20 - v.y * 4, 0, LIFT) * m, z: a[1] * c * m }, true); }
+    me.tugged = []; for (const o of bodies.list) { if (!o || !o.K.magnetic || o.fixed || o.pinned || o === bodies.held) continue; const p = at(o), d = [x - p[0], y - p[1], z - p[2]], l = Math.hypot(...d); if (l > REACH) { bodies.slick(o, false); continue; } bodies.slick(o, true); const v = o.rb.linvel(), h = Math.hypot(d[0], d[2]), most = TUG * force * Math.sqrt(1 - (l / REACH) ** 2), go = Math.min(5 * force, h * 6) / (h || 1), a = [(d[0] * go - v.x) * 14, (d[2] * go - v.z) * 14], q = Math.hypot(...a), c = q > most ? most / q : 1, m = o.mass * dt; me.tugged.push(p); o.rb.applyImpulse({ x: a[0] * c * m, y: clamp(d[1] * 20 - v.y * 4, 0, LIFT * force) * m, z: a[1] * c * m }, true); }
   }
   function hold(g, dt) { // электромагнит этапа: поднимает и держит
     const { at: pole, r = 2.5, pull = HOLD } = g.spec; g.busy = false; for (const o of bodies.list) { if (!o || !o.K.magnetic || o.fixed || o.pinned || o === bodies.held) continue; const p = at(o), d = [pole[0] - p[0], pole[1] - .5 - p[1], pole[2] - p[2]], l = Math.hypot(...d); if (l > r) continue; g.busy = true; const v = o.rb.linvel(), a = [d[0] * 60 - v.x * 12, d[1] * 60 - v.y * 12 + G, d[2] * 60 - v.z * 12], q = Math.hypot(...a), most = pull * g.k * (1 - .5 * l / r), c = q > most ? most / q : 1, m = o.mass * dt; o.rb.applyImpulse({ x: a[0] * c * m, y: a[1] * c * m, z: a[2] * c * m }, true); }
