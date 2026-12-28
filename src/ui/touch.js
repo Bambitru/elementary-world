@@ -12,7 +12,7 @@ export function createTouch(root, { onTouch, onLeap, onHaste }) {
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(t, e => { if (e.pointerId === finger) drop(); });
   const press = (id, down, up = () => { }) => { const b = $(id); b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); b.classList.add('held'); down(); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => { if (b.classList.contains('held')) { b.classList.remove('held'); up(); } }); };
   press('leap', () => onLeap(true), () => onLeap(false)); press('haste', () => onHaste(true), () => onHaste(false)); press('up', () => { me.lift = 1; }, () => { me.lift = 0; }); press('down', () => { me.lift = -1; }, () => { me.lift = 0; });
-  game.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') me.show(true); else if (e.pointerType === 'mouse') me.show(false); }, true); game.addEventListener('contextmenu', e => e.preventDefault());
+  game.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') me.show(true); else if (e.pointerType === 'mouse') me.show(false); }, true); game.addEventListener('contextmenu', e => { if (e.target.tagName !== 'TEXTAREA') e.preventDefault(); }); // в поле для строки меню «Вставить» нужно
   me.actions = ({ roll, fly, jump }) => { game.classList.toggle('rolls', roll || fly); $('leap').hidden = !(roll && jump); $('haste').hidden = !roll; $('up').hidden = $('down').hidden = !fly; }; // что сейчас умеет игрок
   return me;
 }

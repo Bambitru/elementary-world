@@ -21,7 +21,7 @@ export function createTapes(root, ask) {
     if (got.bad) { say.textContent = NO[got.bad] || ''; return; } const s = stageOf(got.guest.id); say.textContent = `${title(s)}: ${about(got.guest)}.${isOpen(ask.save(), s.id) ? '' : ' Досмотрите до конца, и этап откроется'}`;
   }
   field.addEventListener('input', look); field.addEventListener('focus', () => field.select()); field.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
-  go.onclick = () => { if (!found) return; const got = found; field.value = ''; look(); ask.keep(got); ask.show(got.rec, true); };
+  go.onclick = () => { if (!found) return; const got = found; field.value = ''; look(); ask.keep(got); ask.show(got.rec, true); if (me.on) draw(); };
   document.addEventListener('paste', e => { if (!me.on || (e.composedPath()[0] || {}).tagName === 'TEXTAREA') return; const text = e.clipboardData && e.clipboardData.getData('text'); if (text) { e.preventDefault(); field.value = text; look(); } }); // Ctrl+V работает, где бы ни стоял курсор
 
   async function copy(t, b, small) { // строка в буфер, а если браузер не дал, то на экран: пусть скопируют сами
