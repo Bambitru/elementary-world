@@ -171,8 +171,14 @@ export function createMatter(gpu, cfg) {
   }
   me.snap = slot => copy(REEL, slot); me.restore = (a, b, orgA, orgB) => back(REEL, a, b, orgA, orgB);
   // Закладка: все кубики, и те, что ещё ждут появления. Мест два: 0 для «Вернуть» и показа, 1 для памяти страны
-  me.keep = slot => { copy(SHELF, slot); return { slot, n: Math.min(MAXP, seen.n + born), org: [...org], salty: me.salty, wait: reqF.slice(0, reqN * 8), line: backlog.map(a => [...a]) }; };
-  me.recall = m => { back(SHELF, m.slot, m.slot, m.org); seen.n = m.n; seen.free = 0; born = 0; /* до первого ответа видеокарты считаем с запасом */ me.salty = m.salty; for (let k = 0; k < m.wait.length; k += 8) put(...m.wait.subarray(k, k + 8)); for (const a of m.line) put(...a); };
+  const put_ = (to, slot) => { copy(to, slot); return { slot, n: Math.min(to.cap, seen.n + born), org: [...org], salty: me.salty, wait: reqF.slice(0, reqN * 8), line: backlog.map(a => [...a]) }; };
+  me.keep = slot => put_(SHELF, slot);
+  const take_ = (from, m) => { back(from, m.slot, m.slot, m.org); seen.n = m.n; seen.free = 0; born = 0; /* до первого ответа видеокарты считаем с запасом */ me.salty = m.salty; for (let k = 0; k < m.wait.length; k += 8) put(...m.wait.subarray(k, k + 8)); for (const a of m.line) put(...a); };
+  me.recall = m => take_(SHELF, m);
+  me.shelf = places => { // закладки показа: их много, но только пока он идёт. drop возвращает память. null вместо закладки: вещества столько, что не поместится
+    const cap = cfg.snap.cap, marks = B(cap * 32 * places, ST | OUT), marked = B(places * 16, ST | OUT), my = { cap, many: marked, take: pass(TAPE.SNAP, 'снимок', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.cnt], [6, marks]], true), give: pass(TAPE.RESTORE, 'возврат', [[1, marks], [2, marked], [3, buf.pos], [4, buf.vel], [5, buf.aff], [6, buf.str], [7, buf.dsp], [8, buf.cnt]], true) };
+    return { places, keep: slot => me.canSnap() ? put_(my, slot) : null, recall: m => take_(my, m), drop() { marks.destroy(); marked.destroy(); } };
+  };
   me.drop = cubes => { for (const [x, y, z, code, T] of unpack(cubes)) put(x - org[0] * S, y - org[1] * S, z - org[2] * S, code, 0, 0, 0, T); }; // вернуть дальние кубики: окно к ним приехало
   // Закладка байтами: чтобы страна пережила закрытую игру. Копию просим сразу, пока закладку не переписали
   me.dump = async m => {

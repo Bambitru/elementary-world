@@ -2,11 +2,12 @@
 import { drawIcon } from './icons.js';
 import { words } from './words.js';
 import { copyText } from './copy.js';
+import { createGuard } from './guard.js';
 import { MAZE, STAGES, SANDBOX } from '../stages.js';
 import { KEYS } from '../maze/lands.js';
 import { PAGES } from '../book.js';
 import { KINDS } from '../objects.js';
-import { HALF } from '../play/halves.js';
+import { FORCE, HAND, sign, wordsOf } from '../play/force.js';
 import { SKINS, gemsOf, isMine, lack, skinOf, starsOf } from '../skins.js';
 import { drawBall } from './ball.js';
 import { KICK, START, STAR2, STAR3, WAYS_TOTAL, isOpen, openTools, rating, stars, waysFound } from '../score.js';
@@ -23,47 +24,55 @@ const icon = (id, cls = '') => { const c = document.createElement('canvas'); dra
 export const mmss = n => { const s = Math.floor(n / 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }; // шаги записи минутами и секундами
 const starsText = n => n === 2 ? 'трёх' : 'двух'; export const many = (n, one, few, lots) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? few : lots}`;
 export const deed = s => { // действие из записи словами: [что, подробность]
-  const half = s.half ? ' ½' : '', secs = Math.max(.1, s.secs).toFixed(1).replace('.', ',') + ' с' + half; if (s.id === 'kick') return ['Толчок', Math.round((s.power || 0) * 100) + '%']; if (s.id === 'return') return ['Вернул шар', '']; if (s.id === 'hammer') return ['Молот', many(s.times, 'удар', 'удара', 'ударов') + half]; if (s.id === 'hand') return ['Рука', s.what === 'sweep' ? 'сгрёб' : KINDS[s.what] ? KINDS[s.what].name : secs]; return [TOOLS[s.id] ? TOOLS[s.id][0] : s.id, secs];
+  const k = s.force ? ' ' + sign(s.force) : '', secs = Math.max(.1, s.secs).toFixed(1).replace('.', ',') + ' с' + k; if (s.id === 'kick') return ['Толчок', Math.round((s.power || 0) * 100) + '%']; if (s.id === 'return') return ['Вернул шар', '']; if (s.id === 'hammer') return ['Молот', many(s.times, 'удар', 'удара', 'ударов') + k]; if (s.id === 'hand') return ['Рука', s.what === 'sweep' ? 'сгрёб' : KINDS[s.what] ? KINDS[s.what].name : secs]; return [TOOLS[s.id] ? TOOLS[s.id][0] : s.id, secs];
 };
 
 const row = (a, b, look = '') => { const d = document.createElement('div'), x = document.createElement('span'), y = document.createElement('b'); x.textContent = a; y.textContent = b; d.append(x, y); d.className = look; return d; }; // строка итога
 export function createScreen(root) { // root: страница или теневое дерево второго игрока
-  const me = {}, $ = id => root.getElementById(id); let shown = '', hintUntil = 0, bagShown = null;
-  drawIcon($('back').firstChild, 'back'); drawIcon($('tip').firstChild, 'bulb'); drawIcon($('ghost'), 'hand'); drawIcon($('rewind').firstElementChild, 'back'); drawIcon($('tapePause').firstChild, 'pause'); drawIcon($('tapeCopy').firstChild, 'copy');
+  const me = {}, $ = id => root.getElementById(id); let shown = '', hintUntil = 0, bagShown = null, doubted = false;
+  const guard = createGuard({ find: $, watch: globalThis.MutationObserver && (f => new MutationObserver(f).observe($('game'), { subtree: true, childList: true, characterData: true })), caught: () => { if (me.onTamper) me.onTamper(); } }), seal = (...ids) => ids.forEach(guard.seal); // важные цифры под присмотром
+  drawIcon($('back').firstChild, 'back'); drawIcon($('tip').firstChild, 'bulb'); drawIcon($('ghost'), 'hand'); drawIcon($('press').firstElementChild, 'mouse'); drawIcon($('rewind').firstElementChild, 'back'); drawIcon($('tapePause').firstChild, 'pause'); drawIcon($('tapeCopy').firstChild, 'copy');
 
-  me.score = (points, kicks) => { const k = points + '/' + kicks; if (k === shown) return; shown = k; $('points').textContent = num(points); $('kicks').textContent = kicks; };
+  me.score = (points, kicks) => { const k = points + '/' + kicks; if (k === shown) return; shown = k; $('points').textContent = num(points); $('kicks').textContent = kicks; seal('points', 'kicks'); };
   let said = ''; me.touch = false; me.who = undefined; me.hint = (text, ms = 5200) => { said = text; $('hint').textContent = words(text, me.touch, me.who); hintUntil = performance.now() + ms; $('hint').classList.toggle('on', !!text); };
   const help = ['how', 'howFly', 'howRoll', 'mapHelp'].map(id => [id, $(id).innerHTML]), retell = () => { for (const [id, text] of help) $(id).innerHTML = words(text, me.touch, me.who); bagShown = null; if (hintUntil) $('hint').textContent = words(said, me.touch, me.who); }; // чем играют, тем и подсказываем
   me.fingers = on => { me.touch = on; retell(); }; me.seat = who => { if (me.who === who) return; me.who = who; retell(); };
-  let foundUntil = 0; me.tick = now => { if (hintUntil && now > hintUntil) { $('hint').classList.remove('on'); hintUntil = 0; } if (foundUntil && now > foundUntil) { foundUntil = 0; $('found').hidden = true; } };
+  me.doubt = on => { doubted = on; }; // знак «Читер?»: стоит, пока игрок не победит честно
+  let foundUntil = 0; me.tick = now => { if ($('game').classList.contains('doubt') !== doubted) $('game').classList.toggle('doubt', doubted); if (hintUntil && now > hintUntil) { $('hint').classList.remove('on'); hintUntil = 0; } if (foundUntil && now > foundUntil) { foundUntil = 0; $('found').hidden = true; } };
   me.hinting = () => hintUntil > 0;
   me.point = id => { for (const b of $('bar').children) { b.classList.remove('point'); if (b.dataset.tool === id) { void b.offsetWidth; b.classList.add('point'); } } }; // вот этот инструмент
   me.show = on => { $('show').hidden = !on; $('game').classList.toggle('showing', on); };
-  me.ghost = (at, down) => { const c = $('ghost'); c.hidden = !at; if (at) { c.style.left = (at.x + 1) * 50 + '%'; c.style.top = (1 - at.y) * 50 + '%'; c.classList.toggle('down', down); } }; // рука робота
+  let pressed = ''; me.ghost = (at, down, how = null) => { // рука робота. how: { force, touch } у записи: рядом с рукой мышь, и видно, какая кнопка нажата
+    const c = $('ghost'), p = $('press'), go = q => { q.style.left = (at.x + 1) * 50 + '%'; q.style.top = (1 - at.y) * 50 + '%'; }; c.hidden = !at; if (at) { go(c); c.classList.toggle('down', down); } const force = down && how ? how.force : 0, icon = !at || !how || how.touch ? '' : HAND[force] ? HAND[force][0] : force ? 'mouseL' : 'mouse', key = icon + force; p.hidden = !at || !how || !icon && !sign(force); if (p.hidden) { pressed = ''; return; } go(p); if (key === pressed) return; pressed = key; p.firstElementChild.hidden = !icon; if (icon) drawIcon(p.firstElementChild, icon); p.lastElementChild.textContent = sign(force); p.classList.toggle('lit', !!sign(force));
+  };
   // ---------- показ записи: лента действий ----------
   let chip = -1; const when = a => mmss(a.id === 'kick' ? a.to : a.from); /* толчок это миг, когда шар отпустили */
   me.copied = (ok, line) => { const b = $('tapeCopy'); if (!ok) { $('tapeLine').hidden = false; $('tapeLine').value = line; $('tapeLine').select(); return; } b.classList.add('done'); drawIcon(b.firstChild, 'tick'); b.lastChild.textContent = 'Скопировано'; setTimeout(() => { b.classList.remove('done'); drawIcon(b.firstChild, 'copy'); b.lastChild.textContent = 'Скопировать'; }, 3000); };
   me.replay = s => { // { points, list, total, guest: чужая ли, stage: номер этапа, если это не тот, где стоит игрок } или null
-    $('tapeLine').hidden = true;
+    $('tapeLine').hidden = true; me.tapeEnd = ''; knob = '';
     $('tape').hidden = !s; $('game').classList.toggle('showing', !!s); $('game').classList.toggle('taping', !!s); if (!s) return; chip = -2; me.total = s.total; me.reel = s.stage ? `Этап ${s.stage}, ` : ''; $('tapeName').textContent = `${s.guest ? 'Чужая запись' : 'Лучшая попытка'}: ${num(s.points)}`; $('noSteps').hidden = !!s.list.length;
-    $('steps').replaceChildren(...s.list.map(a => { const [what, more] = deed(a), li = document.createElement('li'), t = document.createElement('small'), b = document.createElement('b'), i = document.createElement('span'); t.textContent = when(a); b.textContent = what; i.textContent = more; li.append(t, icon(a.id === 'return' ? 'back' : a.id), b, i); li.setAttribute('aria-label', `${when(a)}, ${what} ${more}`); return li; })); $('steps').scrollLeft = 0; me.replayAt({ n: 0, i: -1, busy: false });
+    $('steps').replaceChildren(...s.list.map((a, n) => { // действие это кнопка: показ переходит к нему
+      const [what, more] = deed(a), hand = HAND[a.force], how = a.key ? 'клавиша C' : hand ? hand[a.touch ? 2 : 1] : '', el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; }, li = document.createElement('li'), go = document.createElement('button'), art = document.createElement('i'); go.type = 'button'; art.append(icon(a.id === 'return' ? 'back' : a.id)); if (a.key) art.append(el('kbd', 'C')); else if (hand && !a.touch) art.append(icon(hand[0], 'mouse'));
+      go.append(el('small', when(a)), art, el('b', what), el('span', more)); go.setAttribute('aria-label', [`${when(a)}, ${what} ${more}`.trim(), how].filter(Boolean).join(', ')); go.title = how ? how[0].toUpperCase() + how.slice(1) : ''; go.onclick = () => { if (me.onSeek) me.onSeek(n); }; li.append(go); return li;
+    })); $('steps').scrollLeft = 0; me.replayAt({ n: 0, i: -1, busy: false });
   };
+  let knob = '', held = false; const turnKnob = over => { const id = over ? 'again' : held ? 'play' : 'pause'; if (id === knob) return; knob = id; drawIcon($('tapePause').firstChild, id); $('tapePause').setAttribute('aria-label', { again: 'Сначала', play: 'Дальше', pause: 'Пауза' }[id]); }; // одна кнопка: пауза, дальше, а в конце сначала
   me.replayAt = q => { // какое действие идёт: оно подсвечено и видно
-    if (!q) return; $('tapeTime').textContent = `${me.reel}${mmss(q.n)} из ${mmss(me.total)}`; const key = q.i * 2 + (q.busy ? 1 : 0); if (key === chip) return; chip = key; const list = [...$('steps').children]; list.forEach((li, k) => { li.className = k < q.i || k === q.i && !q.busy ? 'was' : k === q.i ? 'now' : ''; }); const li = list[Math.max(0, q.i)], box = $('steps'); if (li) box.scrollTo({ left: li.offsetLeft - box.clientWidth / 2 + li.offsetWidth / 2, behavior: 'smooth' });
+    if (!q) return; turnKnob(q.over && !q.seeking); $('tapeTime').textContent = q.seeking ? 'Перематываю…' : q.over ? `${me.reel}конец${me.tapeEnd}` : `${me.reel}${mmss(q.n)} из ${mmss(me.total)}`; const key = q.i * 2 + (q.busy ? 1 : 0); if (key === chip) return; chip = key; const list = [...$('steps').children]; list.forEach((li, k) => { li.className = k < q.i || k === q.i && !q.busy ? 'was' : k === q.i ? 'now' : ''; }); const li = list[Math.max(0, q.i)], box = $('steps'); if (li) box.scrollTo({ left: li.offsetLeft - box.clientWidth / 2 + li.offsetWidth / 2, behavior: 'smooth' });
   };
   me.undo = sec => { $('undo').hidden = !sec; if (sec) $('undoLeft').textContent = sec; };
   me.pulse = on => $('return').classList.toggle('pulse', on);
-  me.pop = (text, at) => { const s = document.createElement('span'); s.textContent = text; s.style.left = (at.x + 1) * 50 + '%'; s.style.top = (1 - at.y) * 50 + '%'; $('fx').append(s); setTimeout(() => s.remove(), 1100); };
+  me.pop = (text, at, look = '') => { const s = document.createElement('span'); s.textContent = text; s.className = look; /* cap: клавиша */ s.style.left = (at.x + 1) * 50 + '%'; s.style.top = (1 - at.y) * 50 + '%'; $('fx').append(s); setTimeout(() => s.remove(), 1100); };
   const HOW = { right: 'Правой кнопкой', touch: 'Коснитесь ещё раз', click: 'Щёлкните ещё раз' };
-  me.toolPrice = (id, price, how) => TOOLS[id][1] + (price ? `. ${TOOLS[id][2]} ${price}` : '') + (HALF[id] && HOW[how] ? `. ${HOW[how]}: ${HALF[id]}` : ''); // how: чем включают половину
-  let halving = false, thrift = false; const thin = () => { $('bar').classList.toggle('halving', halving); $('bar').classList.toggle('thrift', thrift); }; me.halving = on => { if (halving !== on) { halving = on; thin(); } }; me.thrift = on => { if (thrift !== on) { thrift = on; thin(); } }; // halving: половину включают касанием, поэтому значок виден; thrift: она включена
+  me.toolPrice = (id, price, how) => TOOLS[id][1] + (price ? `. ${TOOLS[id][2]} ${price}` : '') + (FORCE[id] && HOW[how] ? `. ${HOW[how]}: ${wordsOf(id, .5)}${how === 'right' ? `, обеими: ${wordsOf(id, 3)}` : ''}` : ''); // how: чем меняют силу
+  let taps = false, force = 1; const badge = () => { $('bar').classList.toggle('taps', taps); $('bar').classList.toggle('forced', force !== 1); for (const b of $('bar').querySelectorAll('.thin')) b.textContent = sign(force) || '½'; }; me.byTaps = on => { if (taps !== on) { taps = on; badge(); } }; me.force = k => { if (force !== k) { force = k; badge(); } }; // taps: силу меняют касанием, поэтому значок виден всегда; force: какая сейчас
 
   me.toolbar = (tools, price, onPick) => {
     const bar = $('bar'); bar.textContent = ''; bar.className = 'box' + (tools.length <= 3 ? ' big' : tools.length > 11 ? ' many' : ''); bar.hidden = !tools.length; bar.style.setProperty('--n', tools.length > 11 ? Math.max(8, Math.ceil(tools.length / 2)) : Math.min(8, tools.length));
     tools.forEach((id, i) => {
       const b = document.createElement('button'), name = document.createElement('span'), key = document.createElement('kbd'), cost = document.createElement('em'); b.type = 'button'; b.dataset.tool = id; name.textContent = TOOLS[id][0]; key.textContent = i < 9 ? i + 1 : ''; cost.textContent = price[id] ? '-' + price[id] : '';
-      if (price[id]) b.title = `${TOOLS[id][2]} ${price[id]}`; b.append(icon(id), name, key, cost); if (HALF[id]) { const half = document.createElement('i'); half.className = 'thin'; half.textContent = '½'; b.append(half); } b.onclick = () => onPick(id); bar.append(b);
-    }); thin();
+      if (price[id]) b.title = `${TOOLS[id][2]} ${price[id]}`; b.append(icon(id), name, key, cost); if (FORCE[id]) { const k = document.createElement('i'); k.className = 'thin'; k.textContent = '½'; b.append(k); } b.onclick = () => onPick(id); bar.append(b);
+    }); badge();
   };
   me.picked = id => { for (const b of $('bar').children) b.setAttribute('aria-pressed', b.dataset.tool === id); };
 
@@ -75,7 +84,7 @@ export function createScreen(root) { // root: страница или тенев
       b.setAttribute('aria-label', `Этап ${s.n}, ${s.name}, ${open ? 'звёзд ' + n : 'ещё закрыт'}`); b.append(big, small); b.onclick = () => onPick(s.id); box.append(b);
     }
     const free = stage === SANDBOX, tools = openTools(save); $('sandbox').disabled = !tools.length; $('sandbox').textContent = tools.length ? 'Песочница' : 'Песочница после 1 этапа'; $('sandbox').setAttribute('aria-pressed', free); $('openAll').setAttribute('aria-pressed', save.all);
-    $('rating').textContent = `Рейтинг ${num(rating(save))} из ${num((STAGES.length + 1) * START)}\nНайдено способов: ${waysFound(save)} из ${WAYS_TOTAL}`; $('score').hidden = free || stage === MAZE; $('maze').setAttribute('aria-pressed', stage === MAZE); const run = save.maze && save.maze.run, top = save.maze && save.maze.best; $('maze').textContent = 'Лабиринт' + (run && run.part ? ': продолжить' : top ? ` ${'★'.repeat(stars(top.points))}` : '');
+    $('rating').textContent = `Рейтинг ${num(rating(save))} из ${num((STAGES.length + 1) * START)}\nНайдено способов: ${waysFound(save)} из ${WAYS_TOTAL}${save.doubt ? '\nЧитер? Снимет честная победа' : ''}`; seal('rating'); $('score').hidden = free || stage === MAZE; $('maze').setAttribute('aria-pressed', stage === MAZE); const run = save.maze && save.maze.run, top = save.maze && save.maze.best; $('maze').textContent = 'Лабиринт' + (run && run.part ? ': продолжить' : top ? ` ${'★'.repeat(stars(top.points))}` : '');
     const w = $('ways'), got = save.ways[stage.id] || []; w.textContent = ''; if (!free && stage !== MAZE) for (const t of stage.tools) { const c = icon(t, got.includes(t) ? 'got' : ''); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Способ ${BY[t]}: ${got.includes(t) ? 'найден' : 'не найден'}`); w.append(c); }
   };
 
@@ -88,7 +97,7 @@ export function createScreen(root) { // root: страница или тенев
     const all = stage.tools.length, got = (r.save.ways[stage.id] || []).length, text = [r.way ? `Пройдено ${BY[r.way]}.` : 'Пройдено без инструментов!', got < all ? `Найдено способов: ${got} из ${all}.` : 'Все способы найдены.'];
     if (r.stars < 3) text.push(`До ${starsText(r.stars)} звёзд не хватило ${num((r.stars === 2 ? STAR3 : STAR2) - r.points)}.`); text.push(`Рейтинг за все этапы: ${num(rating(r.save))}.`);
     gift([r.rewards.length ? 'В песочнице появилось: ' + r.rewards.map(t => TOOLS[t][0].toLowerCase()).join(', ') + '.' : '', dress(r.skins)]);
-    $('wonText').textContent = text.join(' '); $('next').textContent = stage.n < STAGES.length ? 'Дальше' : 'В лабиринт'; $('won').hidden = false; $('next').focus({ preventScroll: true });
+    if (r.cleared) text.unshift('Честная победа, штраф снят!'); $('wonText').textContent = text.join(' '); seal('sum', 'wonText', 'tapeWon'); $('next').textContent = stage.n < STAGES.length ? 'Дальше' : 'В лабиринт'; $('won').hidden = false; $('next').focus({ preventScroll: true });
   };
   // ---------- гонка вдвоём ----------
   let raceOn = '', goUntil = 0; const secs = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -135,12 +144,12 @@ export function createScreen(root) { // root: страница или тенев
   me.mazeWon = (r, was, save, fresh = []) => {
     const n = stars(r.points); [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i < n ? 'got' : ''; });
     $('sum').replaceChildren(row('Время', clock(r.time)), row('Откатов времени', r.backs), row('Кристаллы', `${r.gems} из ${r.all}`), row('Очки', num(r.points), 'big'), row(was && r.points > was.points ? 'Новый рекорд, было' : 'Рекорд', num(was ? r.points > was.points ? was.points : was.points : r.points))); gift([dress(fresh)]);
-    $('tapeWon').hidden = true; $('wonText').textContent = `Лабиринт пройден! Каждый откат отнимает полтора процента, кристаллы дают до трети очков. Рейтинг за все этапы: ${num(rating(save))}.`; $('next').textContent = 'В песочницу'; $('won').hidden = false; $('next').focus({ preventScroll: true });
+    $('tapeWon').hidden = true; $('wonText').textContent = `Лабиринт пройден! Каждый откат отнимает полтора процента, кристаллы дают до трети очков. Рейтинг за все этапы: ${num(rating(save))}.`; $('next').textContent = 'В песочницу'; seal('sum', 'wonText'); $('won').hidden = false; $('next').focus({ preventScroll: true });
   };
   me.time = name => { $('time').textContent = 'Время: ' + name; };
   me.wait = text => { $('load').lastElementChild.textContent = text; $('load').hidden = false; };
   me.panel = open => { const v = open ?? $('panel').hidden; $('panel').hidden = !v; $('more').setAttribute('aria-expanded', v); };
-  me.pressed = (id, on) => { $(id).setAttribute('aria-pressed', on); if (id === 'pause') { drawIcon($('tapePause').firstChild, on ? 'play' : 'pause'); $('tapePause').setAttribute('aria-label', on ? 'Дальше' : 'Пауза'); } };
+  me.pressed = (id, on) => { $(id).setAttribute('aria-pressed', on); if (id === 'pause') { held = on; turnKnob(false); } };
   me.rewind = sec => { $('rewind').hidden = sec === null; if (sec !== null) $('rewindTime').textContent = sec.toFixed(1).replace('.', ',') + ' с'; };
   me.canRewind = on => { $('back').disabled = !on; };
   me.fps = v => { $('fps').textContent = Math.round(v); }; me.info = t => { $('info').textContent = t; }; me.gpuTip = on => { $('gpuTip').hidden = !on; };

@@ -33,6 +33,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   function put(next) { // новое сохранение: на диск, шару его наряд. Отдаёт наряды, которые открылись только что
     const was = g.save, gems = gemsOf(next), won = freshSkins(was, next); g.save = gems > (next.gems || 0) ? { ...next, gems } : next; onSave(g.save); if (bodies.skin !== skinOf(g.save)) bodies.dress(skinOf(g.save)); if (won.length || was.skin !== g.save.skin || was.all !== g.save.all) screen.skins(g.save); return won;
   }
+  g.suspect = () => { if (g.save.doubt || g.racing) return false; put({ ...g.save, doubt: true }); g.menu(); return true; }; // цифры правили руками: штрафной наряд до честной победы
   g.wear = id => { const next = wear(g.save, id); if (next === g.save) return false; put(next); return true; }; // переодеть шар
   g.kept = run => { const won = put({ ...g.save, maze: { best: null, ...g.save.maze, run } }); if (won.length) screen.newSkins(won); };
   quest.onTools = found => { g.tools = quest.tools; if (g.onLoad) g.onLoad(true, found); };
@@ -61,7 +62,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
     g.racing = race; g.stage = s; g.free = g.stage === SANDBOX || g.stage === MAZE; g.tools = g.stage === SANDBOX ? openTools(g.save) : g.stage.tools; g.world = s.world ? built[s.world] ||= WORLDS[s.world]() : null; g.land = g.world ? g.world.maze ? landOf(quest.prepare(g.world, race ? gearAt(g.world.parts, g.world.parts.findIndex(p => p.land === race.land)) : g.save.maze && g.save.maze.run), g.world.size, { big: true, sills: g.world.sills, ghost: g.world.ghost }) : lands[s.world] ||= landOf(new Uint8Array(g.world.map), g.world.size, { big: true }) : landOf(groundOf(s), [cfg.BX, cfg.BY, cfg.BZ]);
     matter.setGround(g.land, g.world ? home(s.ball) : undefined); draw.setGround(g.land, g.stage); camera.set({ ...g.stage.cam, ...(kept && kept.cam), land: g.world ? g.land : null }); if (kept) { camera.goal.ty = camera.target.ty = kept.cam.ty; camera.lift = kept.lift || 0; } dig.set(g.land); screen.world(!!g.world && !g.world.maze, !!g.world && g.world.maze); g.daytime(0); begin(kept); g.menu();
   }
-  g.menu = () => { screen.skins(g.save); screen.stages(g.save, g.stage, id => { screen.panel(false); g.load(id); }); screen.pages(g.save.book || []); };
+  g.menu = () => { screen.doubt(!!g.save.doubt); screen.skins(g.save); screen.stages(g.save, g.stage, id => { screen.panel(false); g.load(id); }); screen.pages(g.save.book || []); };
   g.daytime = step => { const t = g.stage.times; if (!t) return; g.time = ((g.time || 0) + step) % t.length; draw.setLight(t[g.time][0]); screen.time(t[g.time][1]); }; // день, закат, ночь
   // ---------- «Вернуть» после «Заново» ----------
   // ---------- память страны ----------
@@ -74,8 +75,9 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   function revive(k) { // страна такая, какой её оставили
     dig.apply(k.dug); k.mark ||= matter.shelve(k, 1); matter.recall(k.mark); bodies.lay(k.things); const b = bodies.ball.rb, [x, y, z] = k.ball.p, [a, c, d, w] = k.ball.q; b.setTranslation({ x, y, z }, true); b.setRotation({ x: a, y: c, z: d, w }, true); travel.load(k.way, k.S); bodies.around(); bodies.park(); g.touched = worth(k);
   }
-  g.bookmark = slot => ({ matter: matter.keep(slot), bodies: bodies.save(), dug: dig.save(), meta: g.meta() }); // точная копия мира и счёта
-  g.putBack = m => { dig.load(m.dug); matter.recall(m.matter); bodies.load(m.bodies); g.setMeta(m.meta); g.stir(); if (g.onBack) g.onBack(); };
+  g.bookmark = (slot, shelf = matter) => ({ matter: shelf.keep(slot), bodies: bodies.save(), dug: dig.save(), meta: g.meta() }); // точная копия мира и счёта. shelf: куда класть вещества
+  g.shelf = n => matter.shelf ? matter.shelf(n) : null; g.again = () => begin(); // место под закладки показа; показ с самого начала
+  g.putBack = (m, shelf = matter) => { dig.load(m.dug); shelf.recall(m.matter); bodies.load(m.bodies); g.setMeta(m.meta); g.stir(); if (g.onBack) g.onBack(); };
   g.startShow = (stage = g.stage) => { // мир в закладку, этап с начала. Показать можно и другой этап. Страна и лабиринт помнят себя сами
     const home = g.stage, away = stage !== home, m = away && g.free ? { home } : { ...g.bookmark(0), home, touched: g.touched, turned: [...matter.turned] }; offer(null); if (away && inCountry()) g.saveCountry(); g.showing = {}; if (away) place(stage); else begin(); return m;
   };
@@ -118,7 +120,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   // ---------- чужие записи ----------
   const lent = new Map(), lines = new WeakMap(); g.guests = () => g.save.guests || []; g.letter = t => { if (!lines.has(t)) lines.set(t, writeLetter(squeeze(t))); return lines.get(t); }; // строка для другого игрока. Чужую отдаём такой же, какой она пришла
   g.peek = text => { // что в строке: { rec, line, guest } или { bad: почему её не взять }
-    const got = readLetter(text); if (got.bad) return got; const { rec, line } = got; lines.set(rec, line); if (!STAGES.some(s => s.id === rec.id)) return { bad: 'stage' }; const kind = k => Object.hasOwn(KINDS, k); if (Math.abs(points(rec.spent, rec.kicks) - rec.points) > 2 || !rec.tools.every(t => TOOL_ORDER.includes(t)) || !rec.things.every(t => kind(t.kind)) || !rec.events.every(e => e[1] !== 'grab' || kind(e[2].what))) return { bad: 'torn' }; return { rec, line, guest: { k: keyOf(line), id: rec.id, points: rec.points, n: rec.n, kicks: rec.kicks } };
+    const got = readLetter(text); if (got.bad) return got; const { rec, line } = got; lines.set(rec, line); if (!STAGES.some(s => s.id === rec.id)) return { bad: 'stage' }; const kind = k => Object.hasOwn(KINDS, k); if (Math.abs(points(rec.spent, rec.kicks) - rec.points) > 2 || rec.events.filter(e => e[1] === 'kick').length !== rec.kicks) return { bad: 'fake' }; /* строка целая, а счёт не сходится с делами */ if (!rec.tools.every(t => TOOL_ORDER.includes(t)) || !rec.things.every(t => kind(t.kind)) || !rec.events.every(e => e[1] !== 'grab' || kind(e[2].what))) return { bad: 'torn' }; return { rec, line, guest: { k: keyOf(line), id: rec.id, points: rec.points, n: rec.n, kicks: rec.kicks } };
   };
   const write = (k, line) => { if (g.onGuest) Promise.resolve(g.onGuest(k, line)).catch(e => console.warn('чужая запись не сохранилась', e)); }, setGuests = list => { const { guests: _, ...rest } = g.save; g.save = list.length ? { ...rest, guests: list } : rest; onSave(g.save); };
   g.keepGuest = ({ rec, line, guest }) => { lent.set(guest.k, rec); write(guest.k, line); const list = [guest, ...g.guests().filter(q => q.k !== guest.k)]; for (const q of list.slice(GUESTS)) { lent.delete(q.k); write(q.k, null); } setGuests(list.slice(0, GUESTS)); return guest; };

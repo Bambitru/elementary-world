@@ -19,6 +19,8 @@ const ART = {
   star: ['.....yy.....', '.....yy.....', '....yyyy....', 'yyyyyyyyyyyy', '.yyyyyyyyyy.', '..yyyyyyyy..', '..yyyyyyyy..', '..yyyyyyyy..', '.yyyy..yyyy.', '.yyy....yyy.', '.yy......yy.', '............'],
   back: ['............', '............', '.....w....w.', '....ww...ww.', '...www..www.', '..wwww.wwww.', '..wwww.wwww.', '...www..www.', '....ww...ww.', '.....w....w.', '............', '............']
 };
+const MOUSE = (l, r) => ['............', '...kkkkkk...', '..k' + l + l + 'kk' + r + r + 'k..', '.k' + l + l + l + 'kk' + r + r + r + 'k.', '.k' + l + l + l + 'kk' + r + r + r + 'k.', '.k' + l + l + l + 'kk' + r + r + r + 'k.', '.kkkkkkkkkk.', '.kwwwwwwwwk.', '.kwwwwwwwwk.', '.kwwwwwwwwk.', '..kwwwwwwk..', '...kkkkkk...'].map(r => r.slice(0, 12)); // мышь: какая кнопка горит
+Object.assign(ART, { mouse: MOUSE('w', 'w'), mouseL: MOUSE('o', 'w'), mouseR: MOUSE('w', 'o'), mouseLR: MOUSE('o', 'o'), again: ['............', '....wwww.w..', '...w....ww..', '..w....www..', '..w.........', '..w.........', '..w......w..', '..w......w..', '...w....w...', '....wwww....', '............', '............'] });
 const KEY = c => ['............', '...kkkk.....', '..kccccck...', '..kckkcck...', '..kck.kck...', '..kckkcck...', '..kccccck...', '...kcck.....', '...kcckk....', '...kccck....', '...kcckk....', '...kccck....'].map(r => r.replace(/c/g, c));
 Object.assign(PAL, { 1: '#d0884a', 2: '#ffc63a', 3: '#2fce82', 4: '#4b8bff', 5: '#f0466a', 6: '#b98cff' });
 Object.assign(ART, {

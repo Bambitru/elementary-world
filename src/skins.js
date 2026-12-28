@@ -26,8 +26,11 @@ export const SKINS = [
   { id: 'lava', name: 'Лавовый', about: 'Остыл только снаружи', need: { gems: 14 }, look: { gloss: .3, glow: 5 }, paint: ({ d, h }) => { const near = SEEDS.map(s => dot(s, d)).sort((a, b) => b - a), gap = near[0] - near[1]; return gap < .045 ? [255, 206, 92] : gap < .11 ? [246, 104, 22] : tone([44, 26, 24], h * 14); } },
   { id: 'gold', name: 'Золотой', about: 'Для тех, кто собрал почти всё', need: { stars: 75 }, look: { gloss: .95, metal: .8 }, paint: ({ d, h, lat }) => Math.abs(lat) < .1 ? [255, 226, 140] : tone([240, 166, 40], (h - .5) * 26 + d[1] * 8) }
 ];
-const by = id => SKINS.find(s => s.id === id);
-export const skinIndex = s => SKINS.indexOf(s);
+const ASK = ['.####.', '##..##', '....##', '...##.', '..##..', '..##..', '......', '..##..']; // знак вопроса на каждом боку
+export const PENALTY = { id: 'penalty', name: 'Штрафной', about: 'Снимется после честной победы', need: {}, look: { gloss: .3 }, paint: ({ d, h }) => { // кого поймали на подделке, тот катает этот
+  const a = d.map(Math.abs), k = a[0] > a[1] && a[0] > a[2] ? 0 : a[1] > a[2] ? 1 : 2, u = k === 0 ? -d[2] * Math.sign(d[0]) : d[0] * (k === 2 ? Math.sign(d[2]) : 1), v = k === 1 ? -d[2] * Math.sign(d[1]) : d[1], col = Math.round(2.5 + u * 5.2), row = Math.round(3.5 - v * 5.2); return ASK[row] && ASK[row][col] === '#' ? [24, 20, 26] : tone([255, 206, 44], (h - .5) * 22); } };
+const by = id => id === PENALTY.id ? PENALTY : SKINS.find(s => s.id === id);
+export const skinIndex = s => s === PENALTY ? SKINS.length : SKINS.indexOf(s);
 export function paintSkin(s, x, y, z, n) { // цвет кубика x, y, z у шара в n кубиков
   const d = unit([x + .5 - n / 2, y + .5 - n / 2, z + .5 - n / 2]), c = s.paint({ d, h: hash3(x, y, z), lat: Math.asin(Math.max(-1, Math.min(1, d[1]))), lon: Math.atan2(d[2], d[0]) }); return c.map(v => Math.max(0, Math.min(255, Math.round(v))));
 }
@@ -36,8 +39,8 @@ export function paintSkin(s, x, y, z, n) { // цвет кубика x, y, z у �
 export const starsOf = save => STAGES.reduce((a, s) => a + stars(save.best[s.id]), stars(save.maze && save.maze.best && save.maze.best.points));
 export const gemsOf = save => { const m = save.maze || {}; return Math.max(save.gems || 0, m.run && m.run.gems ? m.run.gems.length : 0, m.best && m.best.gems || 0); };
 export const lack = (save, s) => save.all ? 0 : Math.max(0, (s.need.stars || 0) - (s.need.stars ? starsOf(save) : 0), (s.need.gems || 0) - (s.need.gems ? gemsOf(save) : 0)); // сколько ещё не хватает
-export const isMine = (save, id) => { const s = by(id); return !!s && lack(save, s) === 0; };
-export const skinOf = save => save.skin && isMine(save, save.skin) ? by(save.skin) : SKINS[0]; // что на шаре
-export const wear = (save, id) => isMine(save, id) ? { ...save, skin: id } : save;
-export const known = id => !!by(id);
+export const isMine = (save, id) => { const s = by(id); return s === PENALTY ? !!save.doubt : !!s && lack(save, s) === 0; };
+export const skinOf = save => save.doubt ? PENALTY : save.skin && isMine(save, save.skin) ? by(save.skin) : SKINS[0]; // что на шаре. doubt: поймали на подделке
+export const wear = (save, id) => !save.doubt && isMine(save, id) ? { ...save, skin: id } : save;
+export const known = id => SKINS.some(s => s.id === id);
 export const freshSkins = (was, now) => now.all ? [] : SKINS.filter(s => isMine(now, s.id) && !isMine(was, s.id)); // что открылось только что

@@ -24,11 +24,19 @@ export function openTools(save) { // что уже заработано для �
   return TOOL_ORDER.filter(t => got.has(t));
 }
 
+// ---------- печать на сохранении ----------
+// Рекорды лежат в браузере открыто, их легко поправить руками. Печать это замечает. Прогресс при этом не трогаем: ошибиться тут нельзя, поэтому только знак «Читер?» и штрафной наряд, пока игрок не победит честно
+const markOf = t => { let a = 0x811c9dc5, b = 0x5bd1e995; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c + i, 0x2f0b4c47) ^ b >>> 13; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
+export const sealed = s => JSON.stringify({ ...s, seal: markOf(JSON.stringify(s)) });
+export const forged = d => { if (!plain(d) || typeof d.seal !== 'string') return false; const { seal, ...rest } = d; return seal !== markOf(JSON.stringify(rest)); }; // без печати писала прежняя игра, это не обман
+const parsed = t => { try { return JSON.parse(t); } catch { return null; } };
+
 // Итог этапа. Возвращает новое сохранение, старое не меняет
-export function finish(save, id, spent, kicks) {
+export function finish(was, id, spent, kicks) {
+  const { doubt, ...save } = was; // победа честная: подозрение снято
   const p = points(spent, kicks), way = mainWay(spent), before = save.best[id] || 0, had = openTools(save), ways = new Set(save.ways[id] || []); if (way) ways.add(way);
   const next = { ...save, best: { ...save.best, [id]: Math.max(before, p) }, ways: way ? { ...save.ways, [id]: [...ways] } : save.ways };
-  return { save: next, points: p, stars: stars(p), way, before, rewards: openTools(next).filter(t => !had.includes(t)) };
+  return { save: next, points: p, stars: stars(p), way, before, cleared: !!doubt, rewards: openTools(next).filter(t => !had.includes(t)) };
 }
 
 const NOW = { chain: { water: 'salt' }, thaw: { fire: 'salt' } }; // раньше ток вела любая вода, теперь только солёная: найденный тогда способ засчитан как способ солью
@@ -39,7 +47,7 @@ export const readGuests = list => { const seen = new Set(); return (Array.isArra
 export function readSave(text) { // чужое, старое и испорченное молча превращается в чистое
   let d; try { d = JSON.parse(text); } catch { return emptySave(); }
   if (!plain(d) || !plain(d.best) || !plain(d.ways)) return emptySave();
-  const s = emptySave(), book = readBook(d.book); s.all = d.all === true; if (book.length) s.book = book; if (plain(d.maze)) { const b = d.maze.best, n = v => Number.isFinite(v) && v >= 0 ? v : 0; s.maze = { run: readQuest(d.maze.run), best: plain(b) && n(b.points) ? { points: Math.min(START, Math.round(b.points)), time: n(b.time), backs: n(b.backs), gems: n(b.gems) } : null }; }
+  const s = emptySave(), book = readBook(d.book); if (d.doubt === true || forged(d)) s.doubt = true; s.all = d.all === true; if (book.length) s.book = book; if (plain(d.maze)) { const b = d.maze.best, n = v => Number.isFinite(v) && v >= 0 ? v : 0; s.maze = { run: readQuest(d.maze.run), best: plain(b) && n(b.points) ? { points: Math.min(START, Math.round(b.points)), time: n(b.time), backs: n(b.backs), gems: n(b.gems) } : null }; }
   if (known(d.skin)) s.skin = d.skin; if (Number.isFinite(d.gems) && d.gems > 0) s.gems = Math.round(d.gems);
   const open = STAGES.filter(({ id }) => Array.isArray(d.seen) && d.seen.includes(id)).map(({ id }) => id), guests = readGuests(d.guests); if (open.length) s.seen = open; if (guests.length) s.guests = guests;
   if (plain(d.tapes)) for (const { id } of STAGES) if (Number.isFinite(d.tapes[id]) && d.tapes[id] > 0) s.tapes = { ...s.tapes, [id]: Math.min(START, Math.round(d.tapes[id])) }; // у каких этапов есть запись и сколько в ней очков
@@ -52,5 +60,5 @@ export function readSave(text) { // чужое, старое и испорчен
 }
 
 export function mergeSaves(newer, older) { // две копии памяти: рекорды лучшие, способы вместе, настройка из новой
-  const a = readSave(newer), b = readSave(older), gems = Math.max(gemsOf(a), gemsOf(b)); if (!a.skin && b.skin) a.skin = b.skin; if (gems) a.gems = gems; const book = [...new Set([...(b.book || []), ...(a.book || [])])]; if (book.length) a.book = book; const seen = [...new Set([...(a.seen || []), ...(b.seen || [])])], guests = readGuests([...(a.guests || []), ...(b.guests || [])]); if (seen.length) a.seen = seen; if (guests.length) a.guests = guests; for (const { id } of STAGES) { const p = Math.max(a.best[id] || 0, b.best[id] || 0), w = [...new Set([...(b.ways[id] || []), ...(a.ways[id] || [])])]; if (p) a.best[id] = p; if (w.length) a.ways[id] = w; } if (a.tapes || b.tapes) { a.tapes = { ...b.tapes, ...a.tapes }; for (const k in b.tapes) a.tapes[k] = Math.max(a.tapes[k], b.tapes[k]); } if (a.maze || b.maze) { const p = a.maze && a.maze.best, q = b.maze && b.maze.best; a.maze = { run: (a.maze || b.maze).run, best: !p || q && q.points > p.points ? q || null : p }; } return JSON.stringify(a);
+  const p_ = forged(parsed(newer)), q_ = forged(parsed(older)); if (p_ !== q_) return JSON.stringify({ ...readSave(p_ ? older : newer), doubt: true }); /* одну копию правили руками, другая честная */ const a = readSave(newer), b = readSave(older), gems = Math.max(gemsOf(a), gemsOf(b)); if (b.doubt && !a.doubt) delete b.doubt; /* новее та, где подозрение уже снято */ if (!a.skin && b.skin) a.skin = b.skin; if (gems) a.gems = gems; const book = [...new Set([...(b.book || []), ...(a.book || [])])]; if (book.length) a.book = book; const seen = [...new Set([...(a.seen || []), ...(b.seen || [])])], guests = readGuests([...(a.guests || []), ...(b.guests || [])]); if (seen.length) a.seen = seen; if (guests.length) a.guests = guests; for (const { id } of STAGES) { const p = Math.max(a.best[id] || 0, b.best[id] || 0), w = [...new Set([...(b.ways[id] || []), ...(a.ways[id] || [])])]; if (p) a.best[id] = p; if (w.length) a.ways[id] = w; } if (a.tapes || b.tapes) { a.tapes = { ...b.tapes, ...a.tapes }; for (const k in b.tapes) a.tapes[k] = Math.max(a.tapes[k], b.tapes[k]); } if (a.maze || b.maze) { const p = a.maze && a.maze.best, q = b.maze && b.maze.best; a.maze = { run: (a.maze || b.maze).run, best: !p || q && q.points > p.points ? q || null : p }; } return JSON.stringify(a);
 }

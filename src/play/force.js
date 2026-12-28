@@ -3,4 +3,5 @@
 const FLOW = ['вдвое тоньше', 'втрое больше'], HEAT = ['вдвое слабее и дешевле', 'втрое сильнее и дороже'];
 export const FORCE = { water: FLOW, sand: FLOW, salt: FLOW, lava: FLOW, steam: FLOW, oil: FLOW, powder: FLOW, fire: HEAT, cold: HEAT, wind: HEAT, magnet: HEAT, hammer: ['лёгкий удар за полцены', 'удар втрое сильнее и дороже'] };
 export const ROUND = [1, .5, 3]; // по кругу, когда инструмента касаются ещё раз
+export const HAND = { .5: ['mouseR', 'правой кнопкой, вполсилы', 'вполсилы'], 3: ['mouseLR', 'обеими кнопками, втрое', 'втрое'] }; // чем нажимали: значок мыши, словами для мыши и для пальца
 export const sign = k => k === .5 ? '½' : k === 3 ? '×3' : '', wordsOf = (id, k) => k === 1 ? '' : FORCE[id][k === 3 ? 1 : 0];
