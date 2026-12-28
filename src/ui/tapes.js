@@ -5,10 +5,10 @@ import { STAGES } from '../stages.js';
 import { isOpen, rating, stars, waysFound } from '../score.js';
 import { starsOf } from '../skins.js';
 import { copyText } from './copy.js';
-import { many, mmss, num } from './screen.js';
+import { lasting, many, num } from './screen.js';
 
 const NO = { none: 'Это не похоже на запись. Скопируйте строку целиком, она начинается с EW1', torn: 'Строка пришла не целиком или испорчена. Попросите прислать её ещё раз', newer: 'Эта запись из более новой игры. Обновите свою', stage: 'Такого этапа в вашей игре нет. Обновите её', fake: 'Читер? Очки в этой записи не сходятся с тем, что в ней сделано' }; // почему строку не взять
-export const about = g => `${many(g.points, 'очко', 'очка', 'очков')} ${'★'.repeat(stars(g.points))}${g.n ? `, ${mmss(g.n)}` : ''}${g.kicks === undefined ? '' : `, ${g.kicks ? many(g.kicks, 'толчок', 'толчка', 'толчков') : 'без толчков'}`}`; // итог записи одной строкой
+export const about = g => `${many(g.points, 'очко', 'очка', 'очков')} ${'★'.repeat(stars(g.points))}${g.n ? `, ${lasting(g.n)}` : ''}${g.kicks === undefined ? '' : `, ${g.kicks ? many(g.kicks, 'толчок', 'толчка', 'толчков') : 'без толчков'}`}`; // итог записи одной строкой
 const MESSAGE = 4096; // столько знаков помещается в одно сообщение Telegram
 
 export function createTapes(root, ask) {
