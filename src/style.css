@@ -187,6 +187,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #talk{display:contents}#lull{display:none}
 .touch #talk{display:flex;align-items:flex-end;justify-content:center;gap:12px;width:100%;padding:0 18px}.touch #hint{margin:0 auto}
 @container(max-width:760px){.touch #talk{padding:0 13px;gap:13px}#lull{font-size:8.5px}}
+@container(min-width:1121px){.touch.rolls #lull{margin-bottom:18px}}@container(max-height:640px) and (min-width:740px){.touch.rolls #lull{margin-bottom:24px}} /* в стране под ней джойстик */
+.taping #talk,.showing #talk{order:-1}
 @container(max-height:480px){.touch:not(.rolls) #talk{flex:1 1 300px;width:auto;padding:0 0 3px 4px}#game.touch:not(.rolls) #hint.on{flex:0 1 auto}#lull canvas{width:26px;height:26px}#lull{gap:6px!important;font-size:7px}}
 .touch #lull:not([hidden]){display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:9px;pointer-events:auto}#lull canvas{width:36px;height:36px;image-rendering:pixelated}.slowed #lull{background:#3b63c4;box-shadow:0 0 0 4px var(--edge),inset 0 5px 0 #274690}
 /* книга открытий */
@@ -257,7 +259,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #raceMe{background:linear-gradient(#ffd54a 0 26%,#e8432f 26% 62%,#fff3e0 62%)}
 #raceOther{background:#7f93a8;opacity:.9}
 #raceText{position:absolute;left:0;right:0;top:34px;text-align:center;font:600 14px/1.2 "Segoe UI",Roboto,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 5px #000;white-space:pre}
-.racing #tip{display:none}.racing #stats,.racing #menu,.racing #score,.racing #quest,.racing #rewind{margin-top:50px}.racing #panel,.racing #map{margin-top:44px;max-height:calc(100cqh - 128px)}
+.racing #tip{display:none}.racing #stats,.racing #menu,.racing #score,.racing #quest,.racing #rewind,.racing #lulled{margin-top:50px}.racing #panel,.racing #map{margin-top:44px;max-height:calc(100cqh - 128px)}
 #raceCount{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:400 96px/1 var(--pix);color:var(--hi);text-shadow:0 6px 0 #0b1522,0 0 24px #0b1522;pointer-events:none;z-index:4}
 #raceEnd{z-index:5}#raceSum{margin:0 0 14px;font-size:16px}#raceSum div{display:flex;justify-content:space-between;gap:16px;padding:5px 0;border-bottom:2px solid #2b4a69}#raceSum b{font-weight:600;font-variant-numeric:tabular-nums}#raceSum .big b{color:var(--hi);font-size:22px}
 @container(max-width:560px){#raceCount{font-size:60px}}

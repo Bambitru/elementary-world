@@ -45,7 +45,7 @@ const plain = o => o && typeof o === 'object' && !Array.isArray(o);
 export const GUESTS = 40; const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 export const readGuests = list => { const seen = new Set(); return (Array.isArray(list) ? list : []).filter(g => plain(g) && /^[0-9A-Za-z]{1,12}$/.test(g.k) && !seen.has(g.k) && STAGES.some(s => s.id === g.id) && whole(g.points, 0, START) && whole(g.n, 1, 1e5) && whole(g.kicks, 0, 1e4) && seen.add(g.k)).slice(0, GUESTS).map(({ k, id, points, n, kicks }) => ({ k, id, points, n, kicks })); };
 // Свои попытки: { k: ключ, id: этап, n: шагов, kicks, points: 0 без финиша, at: когда, lost: сколько раз шар улетел или сгорел, keep: игрок сохранил }, новые сверху. Сами записи лежат в базе
-export const TAKES = 20, KEPT = 40; // сколько недавних и сколько сохранённых
+export const TAKES = 30, KEPT = 40; // сколько недавних и сколько сохранённых
 export const readTakes = list => { const seen = new Set(), left = [TAKES, KEPT]; return (Array.isArray(list) ? list : []).filter(t => plain(t) && /^[0-9A-Za-z]{1,12}$/.test(t.k) && !seen.has(t.k) && STAGES.some(s => s.id === t.id) && whole(t.points, 0, START) && whole(t.n, 1, 1e5) && whole(t.kicks, 0, 1e4) && whole(t.lost, 0, 1e4) && Number.isFinite(t.at) && seen.add(t.k) && left[t.keep === true ? 1 : 0]-- > 0).map(({ k, id, n, kicks, points, at, lost, keep }) => ({ k, id, n, kicks, points, at, lost, ...(keep === true ? { keep } : {}) })); };
 export function readSave(text) { // чужое, старое и испорченное молча превращается в чистое
   let d; try { d = JSON.parse(text); } catch { return emptySave(); }
