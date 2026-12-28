@@ -27,9 +27,10 @@ export function createActor({ game, tools, input, camera, bodies, bus }) {
   P.kick = function* (dx, dz) { // потянуть шар и отпустить
     const near = (k, up) => { const b = P.ball(); spot = [b.x + dx * k, b.y + up, b.z + dz * k]; }; const b = P.ball(); yield* glide([b.x, b.y + .3, b.z], 8); near(0, .3); yield; press(true); yield; for (let i = 1; i <= 8; i++) { near(ease(i / 8), 0); yield; } for (let i = 0; i < 4; i++) { near(1, 0); yield; } let_(); yield;
   };
+  const rolls = ([x, z]) => { const b = P.ball(), v = bodies.ball.rb.linvel(), l = Math.hypot(x - b.x, z - b.z) || 1; return (v.x * (x - b.x) + v.z * (z - b.z)) / l > .9; }; // шар ещё сам катится к цели: лишний толчок ни к чему
   P.roll = function* (gate, z, most) { // к проходу, а за ним к площадке; если шар уже ловится площадкой, ждём
     const [x0, x1, z0, z1] = game.stage.pad, goal = [(x0 + x1) / 2, (z0 + z1) / 2];
-    for (let i = 0; i < most && !game.done(); i++) { if (game.won > 0) { yield* P.till(game.done, 30); continue; } const b = P.ball(), to = b.x < gate ? [gate + 1.4, z] : goal, d = [to[0] - b.x, to[1] - b.z], l = Math.hypot(...d) || 1; yield* P.kick(d[0] / l * 3.7, d[1] / l * 3.7); yield* P.till(game.done, 58); } yield* P.till(game.done, 40);
+    for (let i = 0; i < most && !game.done(); i++) { if (game.won > 0) { yield* P.till(game.done, 30); continue; } const b = P.ball(), to = b.x < gate ? [gate + 1.4, z] : goal, d = [to[0] - b.x, to[1] - b.z], l = Math.hypot(...d) || 1; yield* P.kick(d[0] / l * 3.7, d[1] / l * 3.7); yield* P.till(game.done, 58); for (let n = 0; n < 20 && !game.done() && rolls(goal); n++) yield* P.till(game.done, 6); } yield* P.till(game.done, 40);
   };
   P.opened = () => game.mech.on && (!game.mech.spec.moves || game.mech.open === 1);
   P.open = function* (most) { P.must(yield* P.till(P.opened, most), 'механизм не сработал'); };

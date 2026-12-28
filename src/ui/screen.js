@@ -20,6 +20,7 @@ export const TOOLS = { // название, подсказка, за что пл
   water: ['Вода', 'Держите нажатым, чтобы лить', 'Блок воды стоит'], sand: ['Песок', 'Держите нажатым, чтобы сыпать', 'Блок песка стоит'], salt: ['Соль', 'Растворяется в воде, и та проводит ток. Топит лёд', 'Блок соли стоит'], lava: ['Лава', 'Осторожно, горячо', 'Блок лавы стоит'], steam: ['Пар', 'Поднимается, остывает и капает водой', ''], oil: ['Масло', 'Плавает на воде и долго горит', 'Блок масла стоит'], powder: ['Порох', 'Горит дорожкой и поджигает бочки', 'Блок пороха стоит'], spark: ['Ток', 'Бежит по железу и солёной воде, зажигает порох', 'Секунда тока стоит'], magnet: ['Магнит', 'Нажмите у железа и ведите: оно поедет следом, даже за стеклом', 'Секунда магнита стоит'], wind: ['Ветер', 'Нажмите и ведите в ту сторону, куда дуть', 'Секунда ветра стоит'],
   stone: ['Камень', 'Поставить каменный блок', ''], crate: ['Ящик', 'Поставить деревянный ящик: плавает и горит', ''], ice: ['Лёд', 'Поставить глыбу льда', ''], iron: ['Железо', 'Поставить железный блок: тяжёлый и не ломается', ''], domino: ['Домино', 'Поставить костяшку: толкните первую', ''], barrel: ['Бочка', 'Поставить бочку с порохом: огонь и удар взрывают', '']
 };
+const listed = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' и ' + a[a.length - 1]; // «водой, песком и рукой»
 const BY = { water: 'водой', sand: 'песком', hand: 'рукой', hammer: 'молотом', cold: 'морозом', fire: 'огнём', lava: 'лавой', oil: 'маслом', powder: 'порохом', spark: 'током', iron: 'железом', salt: 'солью', magnet: 'магнитом', wind: 'ветром' };
 export const num = v => { v = Math.round(v); return v < 10000 ? String(v) : v.toLocaleString('ru-RU'); };
 const icon = (id, cls = '') => { const c = document.createElement('canvas'); drawIcon(c, id); c.className = cls; return c; };
@@ -71,7 +72,7 @@ export function createScreen(root) { // root: страница или тенев
   me.pulse = on => $('return').classList.toggle('pulse', on);
   me.pop = (text, at, look = '') => { const s = document.createElement('span'); s.textContent = text; s.className = look; /* cap: клавиша */ s.style.left = (at.x + 1) * 50 + '%'; s.style.top = (1 - at.y) * 50 + '%'; $('fx').append(s); setTimeout(() => s.remove(), 1100); };
   const HOW = { right: 'Правой кнопкой', touch: 'Коснитесь ещё раз', click: 'Щёлкните ещё раз' };
-  me.toolPrice = (id, price, how) => TOOLS[id][1] + (price ? `. ${TOOLS[id][2]} ${price}` : '') + (FORCE[id] && HOW[how] ? `. ${HOW[how]}: ${wordsOf(id, .5)}${how === 'right' ? `, обеими: ${wordsOf(id, 3)}` : ''}` : ''); // how: чем меняют силу
+  me.toolPrice = (id, price, how, fenced) => TOOLS[id][1] + (fenced ? '. Действует только внутри светящегося поля' : '') + (price ? `. ${TOOLS[id][2]} ${price}` : '') + (FORCE[id] && HOW[how] ? `. ${HOW[how]}: ${wordsOf(id, .5)}${how === 'right' ? `, обеими: ${wordsOf(id, 3)}` : ''}` : ''); // how: чем меняют силу
   let taps = false, force = 1; const badge = () => { $('bar').classList.toggle('taps', taps); $('bar').classList.toggle('forced', force !== 1); for (const b of $('bar').querySelectorAll('.thin')) b.textContent = sign(force) || '½'; }; me.byTaps = on => { if (taps !== on) { taps = on; badge(); } }; me.force = k => { if (force !== k) { force = k; badge(); } }; // taps: силу меняют касанием, поэтому значок виден всегда; force: какая сейчас
 
   me.toolbar = (tools, price, onPick) => {
@@ -101,7 +102,7 @@ export function createScreen(root) { // root: страница или тенев
     [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i < r.stars ? 'got' : ''; });
     const fresh = r.before && r.points > r.before;
     $('sum').replaceChildren(row('Ресурсы', spent >= .5 ? '−' + num(spent) : '0'), row('Толчки: ' + kicks, kicks ? '−' + Math.round((1 - KICK ** kicks) * 100) + '%' : '0%'), row('Очки', num(r.points), 'big'), row(fresh ? 'Новый рекорд, было' : 'Рекорд', num(fresh ? r.before : Math.max(r.before, r.points))));
-    const all = stage.tools.length, got = (r.save.ways[stage.id] || []).length, text = [r.way ? `Пройдено ${BY[r.way]}.` : 'Пройдено без инструментов!', got < all ? `Найдено способов: ${got} из ${all}.` : 'Все способы найдены.'];
+    const all = stage.tools.length, got = (r.save.ways[stage.id] || []).length, both = r.used && r.used.length > 1, text = [r.way ? `Пройдено ${BY[r.way]}.` : both ? `Пройдено вместе: ${listed(r.used.map(t => BY[t]))}. Значок способа даёт только один ресурс.` : 'Пройдено без инструментов!', got < all ? `Найдено способов: ${got} из ${all}.` : 'Все способы найдены.'];
     if (r.stars < 3) text.push(`До ${starsText(r.stars)} звёзд не хватило ${num((r.stars === 2 ? STAR3 : STAR2) - r.points)}.`); text.push(`Рейтинг за все этапы: ${num(rating(r.save))}.`);
     gift([r.rewards.length ? 'В песочнице появилось: ' + r.rewards.map(t => TOOLS[t][0].toLowerCase()).join(', ') + '.' : '', dress(r.skins)]);
     if (r.cleared) text.unshift('Честная победа, штраф снят!'); $('wonText').textContent = text.join(' '); seal('sum', 'wonText', 'tapeWon'); $('next').textContent = stage.n < STAGES.length ? 'Дальше' : 'В лабиринт'; $('won').hidden = false; $('next').focus({ preventScroll: true });

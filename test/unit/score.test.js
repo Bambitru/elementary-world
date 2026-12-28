@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { points, stars, mainWay, emptySave, readSave, mergeSaves, finish, rating, isOpen, openTools, TOOL_ORDER } from '../../src/score.js';
+import { points, stars, usedTools, emptySave, readSave, mergeSaves, finish, rating, isOpen, openTools, TOOL_ORDER } from '../../src/score.js';
 import { STAGES } from '../../src/stages.js';
 
 const [pit, rubble, well, lava, ice] = STAGES.map(s => s.id);
@@ -10,10 +10,10 @@ test('без расхода и толчков остаётся 1000', () => asse
 test('очки не опускаются ниже одного', () => assert.equal(points({ sand: 5000 }, 3), 1));
 test('расходы разных инструментов складываются', () => assert.equal(points({ water: 100, sand: 200 }, 1), 630));
 test('границы звёзд: 600 и 400', () => assert.deepEqual([600, 599, 400, 399, 1, 0].map(stars), [3, 2, 2, 1, 1, 0]));
-test('способ засчитывается по самому дорогому инструменту', () => {
-  assert.equal(mainWay({ water: 10, sand: 90 }), 'sand');
-  assert.equal(mainWay({}), null);
-  assert.equal(mainWay({ water: 0 }), null);
+test('способ засчитывается, только если работал один ресурс', () => {
+  const one = finish(emptySave(), pit, { sand: 90 }, 1); assert.equal(one.way, 'sand'); assert.deepEqual(one.save.ways[pit], ['sand']); assert.deepEqual(one.used, ['sand']);
+  const both = finish(emptySave(), pit, { water: 10, sand: 90 }, 1); assert.equal(both.way, null); assert.deepEqual(both.used, ['sand', 'water']); assert.equal(both.save.ways[pit], undefined); assert.equal(both.save.best[pit], 810, 'очки и рекорд остаются');
+  const kept = finish(one.save, pit, { water: 1, sand: 1 }, 1); assert.deepEqual(kept.save.ways[pit], ['sand'], 'найденное раньше не пропадает'); assert.deepEqual(usedTools({}), []); assert.deepEqual(usedTools({ water: 0 }), []); assert.equal(finish(emptySave(), pit, {}, 1).way, null);
 });
 
 test('худший результат не портит рекорд', () => {

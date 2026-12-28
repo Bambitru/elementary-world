@@ -12,7 +12,7 @@ export const WAYS_TOTAL = STAGES.reduce((a, s) => a + s.tools.length, 0);
 
 export const spentAll = spent => Object.values(spent).reduce((a, v) => a + v, 0);
 export const points = (spent, kicks) => Math.max(1, Math.round(Math.max(0, START - spentAll(spent)) * KICK ** kicks));
-export function mainWay(spent) { let best = null; for (const [k, v] of Object.entries(spent)) if (v > 0 && (!best || v > spent[best])) best = k; return best; }
+export const usedTools = spent => Object.keys(spent).filter(k => spent[k] > 0).sort((a, b) => spent[b] - spent[a]); // чем пользовались, дорогое первым
 
 export const emptySave = () => ({ v: 1, best: {}, ways: {}, all: false });
 export const rating = save => STAGES.reduce((a, s) => a + (save.best[s.id] || 0), save.maze && save.maze.best ? save.maze.best.points : 0);
@@ -31,12 +31,12 @@ export const sealed = s => JSON.stringify({ ...s, seal: markOf(JSON.stringify(s)
 export const forged = d => { if (!plain(d) || typeof d.seal !== 'string') return false; const { seal, ...rest } = d; return seal !== markOf(JSON.stringify(rest)); }; // без печати писала прежняя игра, это не обман
 const parsed = t => { try { return JSON.parse(t); } catch { return null; } };
 
-// Итог этапа. Возвращает новое сохранение, старое не меняет
+// Итог этапа. Возвращает новое сохранение, старое не меняет. Способ засчитан, только если работал один ресурс
 export function finish(was, id, spent, kicks) {
   const { doubt, ...save } = was; // победа честная: подозрение снято
-  const p = points(spent, kicks), way = mainWay(spent), before = save.best[id] || 0, had = openTools(save), ways = new Set(save.ways[id] || []); if (way) ways.add(way);
+  const p = points(spent, kicks), used = usedTools(spent), way = used.length === 1 ? used[0] : null, before = save.best[id] || 0, had = openTools(save), ways = new Set(save.ways[id] || []); if (way) ways.add(way);
   const next = { ...save, best: { ...save.best, [id]: Math.max(before, p) }, ways: way ? { ...save.ways, [id]: [...ways] } : save.ways };
-  return { save: next, points: p, stars: stars(p), way, before, cleared: !!doubt, rewards: openTools(next).filter(t => !had.includes(t)) };
+  return { save: next, points: p, stars: stars(p), way, used, before, cleared: !!doubt, rewards: openTools(next).filter(t => !had.includes(t)) };
 }
 
 const NOW = { chain: { water: 'salt' }, thaw: { fire: 'salt' } }; // раньше ток вела любая вода, теперь только солёная: найденный тогда способ засчитан как способ солью

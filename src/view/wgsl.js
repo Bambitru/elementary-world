@@ -5,6 +5,7 @@ import { T } from '../stages.js';
 import { bodyLooksWGSL } from '../objects.js';
 import { P as INK, PAINT, SHINES } from '../world/paint.js';
 import { faceWGSL } from './faces.js';
+import { fieldInk } from './field.js';
 
 // Свет: косые столбцы сверху вниз плюс свечение горячего. Заодно запоминает, где есть вещество, для курсора
 export const LIGHT = c => common(c) + `
@@ -250,6 +251,13 @@ export const GLASS = c => rcommon(c) + `
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f }
 @vertex fn vs(@location(0) p:vec3f,@location(1) k:u32)->VO{ var o:VO; var n=vec3f(0.0); n[k&3u]=select(1.0,-1.0,(k&4u)!=0u); o.w=(p-C.org.xyz)*S; o.n=n; o.p=C.vp*vec4f(o.w,1.0); if(dot(C.eye.xyz-o.w,n)<=0.0||C.view.w>0.5){ o.p=vec4f(0.0,0.0,2.0,1.0); } return o; }
 @fragment fn fs(i:VO)->@location(0) vec4f{ let q=i.w/S; let v=normalize(C.eye.xyz-i.w); let f=pow(1.0-abs(dot(v,i.n)),3.0); let s=fract((q.x+q.y+q.z)*0.27); let g=smoothstep(0.0,0.05,s)*(1.0-smoothstep(0.13,0.18,s))*0.13; let a=0.07+0.30*f+g; return vec4f(vec3f(0.80,0.94,1.0)*a,a*0.75); }`;
+
+// Силовое поле вокруг места, где можно лить
+export const FIELD = c => rcommon(c) + fieldInk + `
+@group(0) @binding(0) var<uniform> C:Cam;
+struct VO { @builtin(position) p:vec4f, @location(0) a:vec4f, @location(1) @interpolate(flat) c:vec4f, @location(2) @interpolate(flat) k:f32 }
+@vertex fn vs(@location(0) p:vec3f,@location(1) a:vec4f,@location(2) c:vec4f,@location(3) k:f32)->VO{ var o:VO; o.p=C.vp*vec4f((p-C.org.xyz)*S,1.0); o.a=a; o.c=c; o.k=k; if(C.view.w>0.5){ o.p=vec4f(0.0,0.0,2.0,1.0); } return o; }
+@fragment fn fs(i:VO)->@location(0) vec4f{ let v=min(1.0,fieldInk(i.a,i.k,C.view.x)*1.3)*i.c.a; return vec4f(mix(i.c.rgb,vec3f(1.0),v*v*0.35)*v,v*0.86); }`;
 
 // Рейки стеклянного каркаса: коробочка на экземпляр
 export const BARS = c => rcommon(c) + `

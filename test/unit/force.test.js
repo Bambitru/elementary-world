@@ -123,3 +123,21 @@ test('раздумья вырезаны: клавиша C срабатывает
   for (const wait of [1, 3, 30, 200, 400]) { const r = rec3([{ n: 90 }, { n: wait, finish: true, v: 5 }, { n: 300 }, { n: 30, down: true }, { n: 60 }]), t = tapeOf(r), hits = []; for (let n = 0; n < r.n; n++) if (t.input(n).finish) hits.push(n); assert.equal(hits.length, 1, `после ${wait} шагов: ${hits}`); assert.equal(hits[0], stepsOf(r)[0].to); }
   const twice = rec3([{ n: 90 }, { n: 40, finish: true, v: 5 }, { n: 400 }, { n: 40, finish: true, v: 5 }, { n: 60 }]), t = tapeOf(twice), hits = []; for (let n = 0; n < twice.n; n++) if (t.input(n).finish) hits.push(n); assert.deepEqual(hits, stepsOf(twice).map(s => s.to));
 });
+
+// ---------- где действует сила ----------
+const POT = { pour: { y: 4, top: 7.6, r: .5, x: [9, 10], z: [9, 10] }, price: { water: 10, hand: 10, fire: 10 } }, glow = (w, n = 40) => { let f = null; for (let i = 0; i < n; i++) f = w.tools.field(DT); return f && { n: f.count, power: f.data[10] }; };
+test('силовое поле горит, когда выбрано то, что льётся только внутри него, и гаснет с другим инструментом', () => {
+  const w = desk(['water', 'hand', 'fire'], POT); w.tools.choose('water', true); w.run(2); const on = glow(w); assert.ok(on && on.n > 20 && on.power > .5, JSON.stringify(on)); for (const id of ['hand', 'fire']) { w.tools.choose(id, true); w.run(2); assert.equal(glow(w), null, id); }
+  const v = desk(['water']); v.tools.choose('water', true); v.run(2); assert.equal(glow(v), null, 'лить можно везде, а поле горит');
+});
+test('поле загорается плавно, а от нажатия мимо него вспыхивает', () => {
+  const w = desk(['water'], POT); w.tools.choose('water', true); w.run(2); const first = w.tools.field(DT); assert.ok(!first || first.data[10] < .3); const calm = glow(w).power; w.press([9.5, 4, 9.5]); w.run(3); assert.ok(Math.abs(glow(w).power - calm) < .02, 'внутри поля вспыхивать незачем'); w.press([3, 4, 3]); w.run(3); assert.ok(glow(w).power > calm + .15);
+});
+test('нажали мимо поля: льётся с ближнего его края, и кольцо показывает откуда', () => {
+  const w = desk(['water'], POT); w.tools.choose('water', true); w.run(2); glow(w); w.press([3, 4, 9.5]); w.run(20); assert.ok(w.matter.poured.length > 20); for (const p of w.matter.poured) assert.ok(Math.hypot(p[0] / 3 - 9, p[2] / 3 - 9.5) < .75, `${p[0] / 3} ${p[2] / 3}`);
+  const ring = w.tools.marks(0).filter(m => Math.abs(m[1] - 7.6) < 1e-6); assert.ok(ring.length >= 8); for (const [x, , z] of ring) assert.ok(Math.abs(Math.hypot(x - 9, z - 9.5) - .5) < .02);
+});
+test('подскок из воды там, где сначала надо всплыть до края', () => {
+  const up = (y, hop) => { const w = desk(['water'], { trap: [3, 6, 6, 10], hop }), b = w.bodies.ball; w.run(30); b.rb.setTranslation({ x: 4.2, y, z: 8 }, true); b.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); b.rest = null; b.wet = 4; w.input.finish = true; w.tools.step(1e6, 0); return b.rb.linvel().y; };
+  assert.ok(up(4.86) > 3, 'без порога шар подпрыгивает'); assert.ok(up(4.86, 5.06) < 1.2, 'ещё не всплыл, а уже прыгает'); assert.ok(up(5.2, 5.06) > 3, 'всплыл, но не прыгает');
+});

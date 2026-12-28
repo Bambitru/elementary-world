@@ -157,7 +157,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
     if (g.stuck > STUCK && was <= STUCK && !g.showing) { const h = g.stage.help({ poured: g.poured, wet: b.wet > 1.5, y: t.y, open: mech.on }); if (h) { screen.pulse(!g.stage.back); screen.hint(h, 8000); } } if (g.stuck < .2) screen.pulse(false);
     if (!g.free) screen.score(g.points(), g.kicks);
   };
-  g.done = () => g.won >= WIN_STEPS; bodies.dress(skinOf(g.save));
+  g.done = () => g.won >= WIN_STEPS; bodies.buried = () => matter.touch.grain > 6; bodies.dress(skinOf(g.save));
   g.twin = twin; g.machines = (dt, put) => { for (const m of g.stage.twin ? [own, twin] : [mech]) if (put) m.marks(put); else m.step(dt); if (put) gear.marks(put); else gear.step(dt, { mech, twin }); if (put) sparks(bodies.list, g.land.at, put); }; // у шлюза механизмов два
 
   // ---------- гонка вдвоём ----------

@@ -25,7 +25,7 @@ export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, 
   };
   me.tune = fps => { tune.tick({ fps, ms: matter.time.draw, hz: beat.hz, top: top() }); }; // чёткость подстраивается, чтобы хватало кадров. Даль не трогаем: вся страна это мало граней, а обрезанная видна сразу
   me.strained = () => me.rich && tune.sharp <= LOW + .01; // чёткость уже снижена до предела
-  // view: { uniform, cam, time, seconds, mix, heat, bodies: { data, nb }, eye, dir, blend, marks: [[x, y, z, размер, [цвет]]] }; lite: только свет и ответ; shot: снять кадр
+  // view: { uniform, cam, time, seconds, mix, heat, bodies: { data, nb }, eye, dir, blend, marks: [[x, y, z, размер, [цвет]]], field: стенки силового поля, см. field.js, или null }; lite: только свет и ответ; shot: снять кадр
   me.frame = (view, { lite = false, shot = null } = {}) => {
     faces.step(view.seconds || 0); if (me.rich) effects.step(view.seconds || 0); else effects.clear();
     matter.write(matter.buf.body, view.bodies.data); const en = dev.createCommandEncoder(); matter.light(en, { nb: view.bodies.nb, blend: view.blend, eye: view.eye.map(v => v * cfg.S), dir: view.dir }); let grab = null;

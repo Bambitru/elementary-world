@@ -4,17 +4,19 @@ import { M } from '../materials.js';
 import { TOOL } from '../engine/matter.js';
 import { dot, jitter, mixPose } from '../math.js';
 import { FORCE } from './force.js';
+import { fieldMesh, fieldOf } from '../view/field.js';
 
 // что льётся: вещество, температура, радиус струи и скорость в блоках
 const POUR = { water: [M.water, 20, .8, 3.4], sand: [M.sand, 20, .8, 3.4], lava: [M.lava, 1250, .8, 3.4], oil: [M.oil, 20, .5, 3], powder: [M.powder, 20, .3, 2.4], salt: [M.salt, 20, .3, 2.4], steam: [M.steam, 135, .5, 2.4] }, PLACE = { stone: 'stone', crate: 'crate', ice: 'ice', iron: 'iron', domino: 'domino', barrel: 'barrel' };
 const RING = { hand: [1, 1, 1, .8], hammer: [1, 1, 1, .9], fire: [1, .55, .1, .95], cold: [.55, .9, 1, .95], water: [.4, .75, 1, .9], sand: [1, .88, .55, .9], lava: [1, .5, .15, .9], oil: [1, .75, .2, .9], powder: [.55, .55, .62, .9], salt: [.96, .97, 1, .95], steam: [.95, .97, 1, .9], spark: [.55, .95, 1, .95], magnet: [1, .36, .30, .95], wind: [.86, .96, 1, .95] }, PALE = [.85, .85, .9, .9];
+const GLOW = { water: [.10, .56, 1], sand: [1, .70, .10], lava: [1, .32, .05], oil: [1, .58, .08], powder: [.50, .46, .86], salt: [.40, .82, 1], steam: [.45, .80, 1] }; // цвет силового поля: гуще кольца, чтобы было видно и на белых облаках
 const PULL = 3.4, MIN_PULL = .45, TWICE = 420; // на сколько блоков тянут для полного толчка и меньше чего толчок не считается; два касания не дальше этого, мс, это одно двойное
 
 export function createTools({ cfg, matter, bodies, camera, input, game, screen, bus }) {
   const { S, NY } = cfg, me = { id: '', aim: null /* показ записи: { eye, dir, kick } откуда и куда смотрел игрок, взялся ли за шар */, act: { tool: 0, power: 0, radius: S, dir: [0, 0, 0] } }; let share = 1 /* во сколько раз это нажатие сильнее и дороже обычного */, took = false, hold = null, kick = null, cursor = null, sweep = null, gust = null, iron = null, lastHit = -1e9, hitWith = 0 /* с какой силой ударили в прошлый раз */, lastZap = -1e9, tapped = -1e9 /* когда шара коснулись и отпустили */, pourY = 4, drip = 0, owed = 0;
   me.bends = (id = me.id) => !!FORCE[id]; /* меняется ли у инструмента сила */ me.over = () => !!matter.pick || !!bodies.ray(camera.eye, camera.ray(input.x, input.y)); // есть ли под курсором остров
   me.setForce = k => { input.mode = k; }; // сила, которую включили касанием инструмента
-  me.choose = (id, quiet) => { if (id !== me.id) me.setForce(1); me.id = id; gust = iron = null; drop(); screen.picked(id); if (!quiet) screen.hint(screen.toolPrice(id, game.priceOf(id), me.how ? me.how() : '')); };
+  me.choose = (id, quiet) => { if (id !== me.id) me.setForce(1); me.id = id; gust = iron = null; drop(); screen.picked(id); if (!quiet) screen.hint(screen.toolPrice(id, game.priceOf(id), me.how ? me.how() : '', !!game.stage.pour && !!POUR[id])); };
   me.twice = false; me.reset = () => { me.twice = false; tapped = -1e9; hold = null; kick = null; cursor = null; sweep = null; gust = iron = null; pourY = game.stage.pour ? game.stage.pour.y : 4; bodies.held = null; };
   input.onWheel = dy => { if (!hold) return false; hold.h = Math.max(.2, Math.min(5, hold.h - dy * .003)); return true; };
 
@@ -34,7 +36,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     if (hold.o.K.stand) upright(hold.o); if (!input.down) { if (now - hold.since < 170) tap(); else drop(); }
   }
   function stuck(b, dx, dz) { // застрял ли шар: он в яме, впереди край, через который не перекатиться, или прошлый толчок упёрся в кучу. На ровном месте ни песок, ни вода его не подбрасывают
-    const q = game.from; if (q && Math.hypot(b.x - q[0], b.z - q[1]) < q[2] * .3) return true; const t = game.stage.trap; if (t && b.x > t[0] - .2 && b.x < t[1] + .2 && b.z > t[2] - .2 && b.z < t[3] + .2) return true; const h = bodies.probe([b.x, b.y - .7, b.z], [dx, 0, dz], 1.8); return !!h && Math.abs(h.normal.y) < .5;
+    if (b.y < (game.stage.hop || 0)) return false; /* в «Сосудах» через край прыгают, только когда вода уже подняла шар: иначе хватило бы двух толчков без воды */ const q = game.from; if (q && Math.hypot(b.x - q[0], b.z - q[1]) < q[2] * .3) return true; const t = game.stage.trap; if (t && b.x > t[0] - .2 && b.x < t[1] + .2 && b.z > t[2] - .2 && b.z < t[3] + .2) return true; const h = bodies.probe([b.x, b.y - .7, b.z], [dx, 0, dz], 1.8); return !!h && Math.abs(h.normal.y) < .5;
   }
   function push([dx, dz], pull) { // толчок: куда и насколько оттянули, от 0 до 1
     const ball = bodies.ball, b = ball.rb.translation(), { max, up } = game.stage.kick, m = ball.rb.mass(), w = ball.rb.linvel(), help = !ball.rest && (ball.wet > 1.2 || matter.touch.grain > 6) && stuck(b, dx, dz), deep = help && ball.wet > 1.2, grain = help && matter.touch.grain > 6; // rest: шар только что вернули
@@ -57,7 +59,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     share = me.bends() && input.force || 1; const act = me.act; act.tool = TOOL.NONE; act.power = 0; act.radius = S; act.dir = [0, 0, 0];
     const o = me.aim ? me.aim.eye : camera.eye, d = me.aim ? me.aim.dir : camera.ray(input.x, input.y), at = t => ({ x: o[0] + d[0] * t, y: o[1] + d[1] * t, z: o[2] + d[2] * t }), /* в лабиринте камера стоит за шаром, и курсор сквозь него видит то, что за ним */ hit = bodies.ray(o, d, game.quest.on ? bodies.ball : null, game.quest.on ? game.quest.faded : null), ht = hit ? hit.t : 1e9;
     const pick = matter.pick, pt = pick ? dot(pick.map((v, i) => v / S - o[i]), d) : 1e9, near = Math.min(ht, pt), body = hit && hit.body && ht < pt + .45 ? hit.body : null; cursor = near < 1e8 ? at(near) : null;
-    if (hold && gone(hold.o)) drop(); if (hold) carry(o, d, at, dt, now); if (game.stage.pad && game.won) { drop(); kick = null; game.aiming = false; input.used(); return; } // шар на площадке: лишнего не тратим
+    field.spot = game.stage.pour && POUR[me.id] && input.over ? target(o, d, at, game.stage.pour.y) : null; if (hold && gone(hold.o)) drop(); if (hold) carry(o, d, at, dt, now); if (game.stage.pad && game.won) { drop(); kick = null; game.aiming = false; input.used(); return; } // шар на площадке: лишнего не тратим
     if (input.finish && game.stage.pad && !game.quest.on) { if (kick) { kick = null; input.down = input.up = false; } toFinish(); } // клавиша C
     if (input.start && !game.quest.on) { const b = bodies.ball.rb.translation(), r = [b.x - o[0], b.y - o[1], b.z - o[2]], t = dot(r, d), miss = Math.hypot(r[0] - d[0] * t, r[1] - d[1] * t, r[2] - d[2] * t); kick = (me.aim ? me.aim.kick : !input.right && miss < (input.touch ? 1.15 : .85) && t < near + 1.6) ? { dir: [0, 0], pull: 0 } : null; }
     game.aiming = !!kick; if (kick) { aimKick(o, d, at, now); input.used(); return; }
@@ -97,11 +99,21 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     if (!input.down) { iron = null; return; } if (iron && bodies.list[iron.slot] !== iron) iron = null; if (!iron && cursor) iron = game.gear.near([cursor.x, cursor.y, cursor.z]); /* поймали: теперь ведём, даже если курсор ушёл за край острова */ if (!iron) { if (input.start) screen.hint('Магнит тянет только железо. Нажмите рядом с ним и ведите', 3000); return; }
     const t = iron.rb.translation(), q = plane(o, d, at, t.y), x = q.x - t.x, z = q.z - t.z, k = Math.min(1, 3 / (Math.hypot(x, z) || 1)), p = [t.x + x * k, t.y, t.z + z * k]; /* курсор убежал: железо догоняет */ if (cursor) game.travel.act(cursor); game.gear.tug(p, share); game.pay('magnet', dt * share);
   }
+  function target(o, d, at, y) { // над каким местом откроется струя. Если на этапе лить можно не везде, это ближайшее место внутри поля; out: насколько курсор снаружи
+    if (d[1] >= -.02 && !cursor) return null; const P = game.stage.pour, q = d[1] < -.02 ? at(Math.min(60, (y - o[1]) / d[1])) : { ...cursor }; if (!P) return q;
+    const x = Math.max(P.x[0], Math.min(P.x[1], q.x)), z = Math.max(P.z[0], Math.min(P.z[1], q.z)); q.out = Math.hypot(q.x - x, q.z - z); q.x = x; q.z = z; return q;
+  }
+  // Силовое поле: светится, пока выбрано то, что льют или сыплют только внутри него. Нажали мимо: вспыхивает
+  const field = { box: null, key: '', color: GLOW.water, shine: 0, flash: 0, spot: null };
+  me.field = (seconds = 0) => {
+    const P = game.stage.pour, on = !!P && !!POUR[me.id] && !game.won && !hold && !kick, ease = k => 1 - Math.exp(-seconds / k); if (on) { const key = game.stage.id + me.id; if (key !== field.key) { field.key = key; field.box = fieldOf(P, POUR[me.id][2], (x, y, z) => game.land.at(x, y, z)); } field.color = GLOW[me.id]; }
+    if (!P) field.key = ''; field.shine += ((on ? 1 : 0) - field.shine) * ease(.14); field.flash += ((on && input.down && field.spot && field.spot.out > .5 ? 1 : 0) - field.flash) * ease(.09); if (!field.key || field.shine < .01) return null; return fieldMesh(field.box, field.color, field.shine * (.72 + .28 * field.flash));
+  };
   function pour(id, o, d, at, hp, dt) { // широкая спокойная струя с высоты 2,5 блока
     const P = game.stage.pour; if (input.start) pourY = P ? P.y : hp ? hp.y : cursor ? cursor.y : 4; if (!input.down) return;
     if (matter.alive() > matter.budget * 1.3) { if (!screen.hinting()) screen.hint('Кубиков слишком много, кран закрыт. Сейчас они склеятся', 2500); return; }
-    if (d[1] >= -.02 && !cursor) return; const q = d[1] < -.02 ? at(Math.min(60, (pourY - o[1]) / d[1])) : { ...cursor }, [m, temp, wide, fast] = POUR[id], r = (P && P.r || wide) * S, quick = share > 1 ? 1.5 : 1, /* втрое: вдвое шире и в полтора раза быстрее */ sp = fast * S * quick;
-    if (P) { q.x = Math.max(P.x[0], Math.min(P.x[1], q.x)); q.z = Math.max(P.z[0], Math.min(P.z[1], q.z)); } const y = Math.min(P && P.top ? P.top * S : (pourY + 2.5) * S, matter.origin[1] * S + NY - (game.free ? 5.5 : 4)); let n = 0;
+    const q = target(o, d, at, pourY); if (!q) return; const [m, temp, wide, fast] = POUR[id], r = (P && P.r || wide) * S, quick = share > 1 ? 1.5 : 1, /* втрое: вдвое шире и в полтора раза быстрее */ sp = fast * S * quick;
+    const y = Math.min(P && P.top ? P.top * S : (pourY + 2.5) * S, matter.origin[1] * S + NY - (game.free ? 5.5 : 4)); let n = 0;
     drip += sp * dt; if (drip < .5) return; drip = Math.min(drip - .5, .5);
     let disc = round(r); if (share !== 1) { owed += disc.length * share / quick; const need = Math.floor(owed); owed -= need; disc = (share > 1 ? round(r * 1.5 + 1).filter(([a, c]) => !game.land.at(Math.floor(q.x + a / S), Math.floor(y / S), Math.floor(q.z + c / S))) : disc).sort((p, q) => Math.hypot(...p) - Math.hypot(...q)).slice(0, need); } // ровно столько крупинок, сколько положено этой силе, ближних к середине и не внутри стен
     for (const [a, c] of disc) { matter.add(q.x * S + a + jitter(.08), y + jitter(.08), q.z * S + c + jitter(.08), m, 0, -sp, 0, temp); n++; }
@@ -112,6 +124,9 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
   me.marks = now => {
     const out = [], put = (x, y, z, k, c) => out.push([x, y, z, k, c]);
     if (me.act.tool === TOOL.SPARK && cursor) { const a = [cursor.x + jitter(1.6), cursor.y + 3.8, cursor.z + jitter(1.6)]; let p = a; for (let i = 1; i <= 7; i++) { const k = i / 7, q = [a[0] + (cursor.x - a[0]) * k + jitter(.7 * (1 - k)), a[1] + (cursor.y - a[1]) * k, a[2] + (cursor.z - a[2]) * k + jitter(.7 * (1 - k))]; for (let j = 0; j < 5; j++) put(...p.map((v, n) => v + (q[n] - v) * j / 5), .05, [.72, .96, 1, .95]); p = q; } } // молния из руки
+    if (field.spot && field.shine > .3 && !kick) { // откуда польётся: кольцо наверху поля и отвес до земли. Курсор может быть и снаружи
+      const P = game.stage.pour, { x, z } = field.spot, r = P.r || POUR[me.id][2], y = P.top || P.y + 2.5, q = bodies.ray([x, y, z], [0, -1, 0]), l = Math.min(q ? q.t : 9, 9), n = r > .6 ? 14 : 8, c = [...RING[me.id].slice(0, 3), .95 * field.shine]; for (let i = 0; i < n; i++) { const a = (i / n + now / 9000) * Math.PI * 2; put(x + Math.cos(a) * r, y, z + Math.sin(a) * r, .045, c); } for (let s = .3; s < l; s += .3) put(x, y - s, z, .03, [...c.slice(0, 3), .8 * field.shine]);
+    }
     if (hold && hold.at && !gone(hold.o)) { const t = hold.o.rb.translation(), q = bodies.ray([t.x, t.y, t.z], [0, -1, 0], hold.o), l = q ? q.t : 6; for (let y = .7; y < l; y += .3) put(t.x, t.y - y, t.z, .026, [1, 1, 1, .8]); if (q) for (const [a, c] of [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]) put(t.x + a, t.y - l + .02, t.z + c, .045, [1, 1, 1, .95]); }
     else if (kick && kick.pull > .3) { // чем сильнее тянут, тем длиннее, толще и краснее
       const t = bodies.ball.s1 ? bodies.ball.s1.t : bodies.ball.rb.translation(), c = Math.min(1, kick.pull / PULL), [dx, dz] = kick.dir, n = Math.max(3, Math.round(kick.pull * 2.6)), col = [1, .86 - .62 * c, .12, .97], end = .85 + kick.pull;
@@ -119,7 +134,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     }
     else if (game.stage.n === 1 && !game.kicks && !game.save.best[game.stage.id]) { const t = bodies.ball.rb.translation(), f = now / 900 % 1; for (let i = 0; i < 6; i++) { const s = (i + f) / 6; put(t.x + 1 + s * 2.4, t.y, t.z, .034 + .034 * s, [1, .84, .18, Math.sin(s * Math.PI) * .95]); } }
     else if (gust && gust.dir) { const [x, y, z] = gust.p, [a, , c] = gust.dir; for (let i = 0; i < 6; i++) put(x + a * i * .24, y + .12, z + c * i * .24, .045, RING.wind); for (const k of [1, 2]) for (const e of [1, -1]) put(x + a * (1.3 - .15 * k) - c * e * .15 * k, y + .12, z + c * (1.3 - .15 * k) + a * e * .15 * k, .045, RING.wind); }
-    else if (cursor && input.over && !kick) { const c = me.far ? [1, .25, .2, .55] : RING[me.id] || PALE, { r, u, f } = camera, force = me.bends() ? input.down ? share : input.mode : 1, ring = force < 1 ? .19 : force > 1 ? .42 : .28; /* по кольцу видно силу */ for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, p = [cursor.x, cursor.y, cursor.z].map((v, k) => v + (r[k] * Math.cos(a) + u[k] * Math.sin(a)) * ring - f[k] * .15); put(...p, .036, c); } }
+    else if (cursor && input.over && !kick) { const c = me.far ? [1, .25, .2, .55] : field.spot && field.spot.out > .5 ? [...RING[me.id].slice(0, 3), .35] : RING[me.id] || PALE, { r, u, f } = camera, force = me.bends() ? input.down ? share : input.mode : 1, ring = force < 1 ? .19 : force > 1 ? .42 : .28; /* по кольцу видно силу */ for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, p = [cursor.x, cursor.y, cursor.z].map((v, k) => v + (r[k] * Math.cos(a) + u[k] * Math.sin(a)) * ring - f[k] * .15); put(...p, .036, c); } }
     return out;
   };
   me.using = () => input.down && cursor && (me.id === 'fire' || me.id === 'cold' || me.id === 'spark' || me.id === 'wind' && gust && gust.dir || me.id === 'magnet' && iron) && !me.far ? { id: me.id, ...cursor } : null; /* чем сейчас греют или студят: это слышно */ me.holding = () => hold && !gone(hold.o) ? hold.o : null; me.kicking = () => !!kick;

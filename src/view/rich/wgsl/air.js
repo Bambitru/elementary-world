@@ -1,6 +1,7 @@
 // Воздух: облака под островом, светящаяся дымка, пар и пламя, пылинки, стрелка с курсором и праздничные кубики
 import { base, skyFn, lightFn } from './base.js';
 import { full } from './water.js';
+import { fieldInk } from '../../field.js';
 import { propsWGSL, looksWGSL } from '../../../materials.js';
 
 // Фон считается вчетверо мельче: он мягкий и медленный
@@ -56,6 +57,16 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @inte
   let q=i.w/S; let v=normalize(V.eye.xyz-i.w); let c=max(dot(v,i.n),0.0); let F=0.04+0.96*pow(1.0-c,5.0); let sh=shadowAt(i.w,i.n); let h=normalize(v+V.sun.xyz);
   let s=fract((q.x+q.y*0.9+q.z)*0.21+V.eye.x*0.0011); let sheen=mix(0.12,1.0,smoothstep(0.03,0.24,V.zen.r+V.zen.g+V.zen.b))*(smoothstep(0.0,0.04,s)*(1.0-smoothstep(0.12,0.16,s))+0.5*smoothstep(0.20,0.22,s)*(1.0-smoothstep(0.24,0.26,s))); let dust=noise4(q.xz*0.09+q.y*0.13).r;
   let col=sky(reflect(-v,i.n))*(F*0.9+0.05*sheen+0.025)+V.sunC.rgb*sh*(pow(max(dot(i.n,h),0.0),160.0)*1.6+0.035*sheen)+mix(V.hor.rgb,V.zen.rgb,0.5)*(0.018+0.03*dust); return vec4f(col,0.05+0.55*F+0.05*sheen+0.03*dust);
+}`;
+
+// Силовое поле вокруг места, где можно лить. Там, где стенка входит в песок, воду или предмет, она светится ярче
+export const FIELD = c => base(c) + fieldInk + `
+struct VO { @builtin(position) p:vec4f, @location(0) a:vec4f, @location(1) @interpolate(flat) c:vec4f, @location(2) @interpolate(flat) k:f32, @location(3) z:f32 }
+@vertex fn vs(@location(0) p:vec3f,@location(1) a:vec4f,@location(2) c:vec4f,@location(3) k:f32)->VO{ var o:VO; let w=(p-V.org.xyz)*S; o.p=V.vp*vec4f(w,1.0); o.a=a; o.c=c; o.k=k; o.z=dot(w-V.eye.xyz,V.f.xyz); return o; }
+@fragment fn fs(i:VO)->@location(0) vec4f{
+  let p=vec2i(i.p.xy); let far=textureLoad(lin,p,0).r; let sea=textureLoad(ws,p,0).r; if(i.z>far+0.05||(sea>0.0&&sea<i.z-0.1)){discard;}
+  var touch=exp(-max(far-i.z,0.0)/(0.07*S)); if(sea>0.0){ touch=max(touch,exp(-abs(sea-i.z)/(0.07*S))); }
+  let v=min(1.0,fieldInk(i.a,i.k,V.eye.w)+0.55*touch)*i.c.a; return vec4f(lin3(mix(i.c.rgb,vec3f(1.0),v*v*0.30))*v*1.5,v*0.86);
 }`;
 
 // Пылинки: днём пыльца, у вулкана искры, зимой снег. Последние поднимаются над площадкой

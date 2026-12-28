@@ -49,7 +49,7 @@ export const SECOND = [
   {
     id: 'vessels', n: 10, name: 'Сосуды', theme: 0, light: 'lagoon', tools: ['water', 'hand'], price: { water: 27, hand: 32 }, gives: [],
     hint: 'Трубы соединены внизу. Лейте воду в левую или бросайте в неё камни, и шар всплывёт в правой',
-    ball: [8, 5.1, 9], pad: [10.7, 13, 7, 10], top: 5, trap: [7, 9, 8, 10], trapTop: 6.2, cam: { yaw: -.24, pitch: .66, dist: 19, tx: 7.6, ty: 4.2, tz: 8.2 }, kick: { max: 8.2, up: .12 }, pour: { y: 4, top: 8.4, r: .5, x: [3.6, 4.4], z: [8.6, 9.4] },
+    ball: [8, 4.86, 9], hop: 5.06, pad: [10.7, 13, 7, 10], top: 5, trap: [7, 9, 8, 10], trapTop: 6.2, cam: { yaw: -.24, pitch: .66, dist: 19, tx: 7.6, ty: 4.2, tz: 8.2 }, kick: { max: 8.2, up: .12 }, pour: { y: 4, top: 8.4, r: .5, x: [3.6, 4.4], z: [8.6, 9.4] },
     help: () => 'Шар ниже края. Поднимите воду: долейте её в левую трубу или бросьте туда камни',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.set(3, 8, 1, 2, 7, 10, T.STONE); g.set(3, 4, 2, 3, 8, 9, 0); g.set(5, 8, 3, 3, 8, 9, 0);      // две трубы и ход между ними

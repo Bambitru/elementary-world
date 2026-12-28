@@ -20,6 +20,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     list: new Array(MAXB).fill(null), ball: null, held: null, newborn: [], get world() { return world; },
     origin: [0, 0, 0], pull: G, // начало окна физики: видеокарта считает от него; pull: притяжение, на Луне слабое
     skin: SKINS[0], // наряд шара
+    buried: () => false, // засыпан ли шар: это знает игра
     lead: null, // показ записи: lead(o) говорит, где предмет должен быть в конце шага: [x, y, z, поворот], или null
   }, gone = [], near = new Map(); let puff = null, land = null, soon = []; // near: куски земли, которые сейчас есть у Rapier; soon: понадобятся скоро, строим по одному за шаг
 
@@ -185,15 +186,15 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   }
 
   // ---------- шар на место ----------
-  // Вернули шар: он сразу стоит, а не падает сверху и не отскакивает. Место залило или засыпало: спокойно всплывает. Под местом пусто: спокойно опускается
+  // Вернули шар: он сразу стоит, а не падает сверху и не отскакивает. Место залило: спокойно всплывает. Место засыпало: поднимается сквозь песок наверх. Под местом пусто: спокойно опускается
   const RISE = 1.4, SINK = 3, HOLD = 30; let form = null; // с какой скоростью всплывать и опускаться; сколько шагов стоять, пока вещества вокруг расступятся
   function seat(o, { x, y, z }, far = 1.1) { // far: на сколько ниже искать землю, чтобы встать точно на неё
     const rb = o.rb, busy = h => world.intersectionWithShape({ x, y: h, z }, { x: 0, y: 0, z: 0, w: 1 }, form ||= new RAPIER.Ball(.73), undefined, undefined, undefined, rb, c => byCollider.has(c.handle)); let h = y; while (h < y + 2.6 && busy(h)) h += .05; // место заняли предметом: встанет на него
     if (h === y) { const g = probe([x, y, z], [0, -1, 0], far); if (g) h = y + .752 - g.t; } rb.setTranslation({ x, y: h, z }, true); rb.setLinvel(ZERO, true); rb.setAngvel(ZERO, true); rb.setLinearDamping(.05); o.s1 = null;
-    o.age = 0; o.used = []; o.now = o.mean = null; o.wet = 0; me.newborn.push(o.slot); /* силы с прежнего места сюда не приносим */ o.rest = HOLD; o.tied = true; o.lid = RISE;
+    o.age = 0; o.used = []; o.now = o.mean = null; o.wet = 0; me.newborn.push(o.slot); /* силы с прежнего места сюда не приносим */ o.rest = HOLD; o.tied = true; o.lid = RISE; o.dig = o.air = 0;
   }
   function hush(o, wet) { // rest: сколько шагов ещё беречь его покой; tied: держим на месте, пока не толкнут; lid: быстрее вверх нельзя, даже если вещество выталкивает. wet: на него сейчас давит вещество
-    if (me.held === o) { o.rest = 0; o.tied = false; return; } const v = o.rb.linvel(), y = Math.max(-SINK, Math.min(v.y, o.tied && !wet ? 0 : o.lid)); if (o.tied) { o.rb.setLinvel({ x: 0, y, z: 0 }, true); o.rb.setAngvel(ZERO, true); } else if (y < v.y) o.rb.setLinvel({ x: v.x, y, z: v.z }, true);
+    if (me.held === o) { o.rest = 0; o.tied = false; return; } const v = o.rb.linvel(), up = o.tied && o.dig < 240 && o.wet > (o.dig ? .4 : 3) && me.buried(), over = !up && o.tied && o.air > 0, y = up ? o.lid : over ? me.pull * tick : Math.max(-SINK, Math.min(v.y, o.tied && !wet ? 0 : o.lid)); if (up) { o.dig++; o.air = 20; } else if (over && --o.air === 0) o.dig = 999; if (up || over) o.rest = Math.max(o.rest, 10); /* засыпан: сам песок не вытолкнет. Поднимаем, ждём, пока он сойдётся внизу, и опускаем на него */ if (o.tied) { o.rb.setLinvel({ x: 0, y, z: 0 }, true); o.rb.setAngvel(ZERO, true); } else if (y < v.y) o.rb.setLinvel({ x: v.x, y, z: v.z }, true);
     if (--o.rest > 0) return; if (o.tied && (v.y < -.6 || wet && v.y > o.lid * .6)) o.rest = 1; else { o.rest = 0; o.tied = false; }
   }
 

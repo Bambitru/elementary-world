@@ -3,19 +3,20 @@ import * as W from './wgsl.js';
 import { glassOf } from '../engine/ground.js';
 import { PANE_BUF, paneMesh } from './glass.js';
 import { FACE_BUF, seer } from './faces.js';
+import { FIELD_BUF, FIELD_BYTES } from './field.js';
 import { T } from '../stages/blocks.js';
 
 const DAY = [1, 1, 1, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], TONE = { // время суток: оттенок неба, оттенок солнца, горизонт и ночь ли, зенит
   dusk: [.86, .70, .80, 0, 1.16, .70, .42, 0, .97, .62, .43, 0, .30, .27, .52, 1], dunes: [1.06, .96, .82, 0, 1.12, 1, .80, 0, .98, .84, .62, 0, .40, .62, .86, 1], swamp: [.72, .86, .70, 0, .70, .80, .56, 0, .52, .62, .44, 0, .20, .30, .26, 1], frost: [.92, 1.02, 1.18, 0, .90, .96, 1.06, 0, .80, .90, 1, 0, .38, .58, .86, 1], ember: [.92, .62, .58, 0, 1, .62, .42, 0, .56, .24, .16, 0, .12, .07, .11, 1], space: [.56, .60, .78, 0, .92, .94, 1.02, 0, .05, .06, .12, 0, .01, .01, .03, 1],
   midnight: [.46, .58, .92, 0, .32, .42, .68, 0, .24, .32, .58, 1, .03, .05, .16, 1]
 };
-export const MARKS = 160; // стрелка, курсор и провод механизма
+export const MARKS = 224; // стрелка, курсор, место струи и провод механизма
 const CUBE = [0, 1, 2, 2, 1, 3, 4, 5, 6, 6, 5, 7, 8, 9, 10, 10, 9, 11], DISC = [0, 4, 8, 0, 2, 4, 4, 6, 8, 8, 10, 0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 0]; // три видимые грани и круглая капля
 export const INDEX = new Uint16Array([...CUBE, ...DISC]);
 
 export function createSimple(gpu, cfg, matter, { fmt, smooth, faces }) {
   const { dev } = gpu, { S, VSLOT } = cfg, B = gpu.buffer, U = GPUBufferUsage, DF = 'depth24plus', MS = smooth ? 4 : 1;
-  const cam = B(288, U.UNIFORM | U.COPY_DST), marks = B(MARKS * 32, U.STORAGE | U.COPY_DST), idx = B(96, U.INDEX | U.COPY_DST), samp = dev.createSampler({ magFilter: 'linear', minFilter: 'linear' }); dev.queue.writeBuffer(idx, 0, INDEX);
+  const cam = B(288, U.UNIFORM | U.COPY_DST), marks = B(MARKS * 32, U.STORAGE | U.COPY_DST), walls = B(FIELD_BYTES, U.VERTEX | U.COPY_DST), idx = B(96, U.INDEX | U.COPY_DST), samp = dev.createSampler({ magFilter: 'linear', minFilter: 'linear' }); dev.queue.writeBuffer(idx, 0, INDEX);
   const over = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } };
   function pipe(code, label, list, { fs = 'fs', buffers = [], blend, mask = 15, write = true, test = 'less' } = {}) {
     const m = gpu.module(code(cfg), label), h = gpu.pipeline('render', { layout: 'auto', label, vertex: { module: m, entryPoint: 'vs', buffers }, fragment: { module: m, entryPoint: fs, targets: [{ format: fmt, blend, writeMask: mask }] }, primitive: { topology: 'triangle-list' }, multisample: { count: MS }, depthStencil: { format: DF, depthWriteEnabled: write, depthCompare: test } });
@@ -28,7 +29,7 @@ export function createSimple(gpu, cfg, matter, { fmt, smooth, faces }) {
     bars: pipe(W.BARS, 'рейки', [[0, cam]], { buffers: [{ arrayStride: 24, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }] }] }),
     body: pipe(W.VOX, 'предметы', [[0, cam], [1, b.body], [2, b.vox], ...lit]), cube: pipe(W.PART, 'кубики', [...cubes, ...lit]),
     dropZ: pipe(W.DROP, 'капли: глубина', cubes, { fs: 'fz', mask: 0 }), drop: pipe(W.DROP, 'капли', [...cubes, ...lit], { write: false, test: 'equal', blend: over }),
-    glass: pipe(W.GLASS, 'стекло', [[0, cam]], { buffers: PANE_BUF, write: false, blend: over }), mark: pipe(W.GIZ, 'значки', [[0, cam], [1, marks]], { write: false, blend: over })
+    glass: pipe(W.GLASS, 'стекло', [[0, cam]], { buffers: PANE_BUF, write: false, blend: over }), field: pipe(W.FIELD, 'силовое поле', [[0, cam]], { buffers: FIELD_BUF, write: false, blend: over }), mark: pipe(W.GIZ, 'значки', [[0, cam], [1, marks]], { write: false, blend: over })
   };
   let color = null, depth = null, bars = null, barN = 0, panes = null, paneN = 0, tone = DAY; const me = { setLight: name => { tone = TONE[name] || DAY; } };
   let ground = null; me.setGround = land => { tone = DAY; ground = land; me.glass(); }; me.glass = () => { const land = ground, has = land.map.includes(T.GLASS), q = new Float32Array(has ? glassOf(land.map, land.size).bars.flat() : []); if (bars) bars.destroy(); bars = B(Math.max(48, q.byteLength), U.VERTEX | U.COPY_DST); if (q.length) dev.queue.writeBuffer(bars, 0, q); barN = q.length / 6; const g = has ? paneMesh(land.map, land.size) : { data: new Float32Array(4), count: 0 }; if (panes) panes.destroy(); panes = B(Math.max(16, g.data.byteLength), U.VERTEX | U.COPY_DST); if (g.count) dev.queue.writeBuffer(panes, 0, g.data); paneN = g.count; };
@@ -44,6 +45,7 @@ export function createSimple(gpu, cfg, matter, { fmt, smooth, faces }) {
     use(R.sky); r.draw(3); use(R.land); faces.draw(r, seer(view.uniform, S, org), view.eye); if (barN) { use(R.bars); r.setVertexBuffer(0, bars); r.draw(36, barN); } r.setIndexBuffer(idx, 'uint16');
     use(R.body); r.drawIndexed(18, view.bodies.nb * VSLOT); use(R.cube); r.drawIndexedIndirect(b.args, 16); use(R.dropZ); r.drawIndexedIndirect(b.args, 36); use(R.drop); r.drawIndexedIndirect(b.args, 36);
     if (paneN) { use(R.glass); r.setVertexBuffer(0, panes); r.draw(paneN); }
+    if (view.field) { dev.queue.writeBuffer(walls, 0, view.field.data); use(R.field); r.setVertexBuffer(0, walls); r.draw(view.field.count); }
     if (list.length) { use(R.mark); r.drawIndexed(18, list.length); } r.end();
   };
   return me;
