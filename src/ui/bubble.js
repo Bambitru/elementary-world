@@ -2,6 +2,7 @@
 // Слова: из таблицы по id кнопки или из её data-tip и data-key, если они меняются на ходу
 import { clamp } from '../math.js';
 import { capOf } from '../play/keys.js';
+import { words } from './words.js';
 
 export const TIPS = { // кнопка: [что делает, клавиша]
   back: ['Держите, и время пойдёт назад', 'Z'], return: ['Шар вернётся на старт', 'B'], again: ['Начать этап заново', 'V'], tip: ['Робот покажет, что делать', 'H'], places: ['Карта страны', 'M'], more: ['Этапы, записи и настройки', ''],
@@ -23,7 +24,7 @@ export function createBubble(root, who) { // who(): каким по счёту �
   for (const [id, [, key]] of Object.entries(TIPS)) if (key) $(id).setAttribute('aria-keyshortcuts', { Пробел: 'Space', Esc: 'Escape' }[key] || key); // для программ чтения с экрана
   me.hide = () => { clearTimeout(timer); if (!box.hidden) { gone = performance.now(); box.hidden = true; } };
   function show(b) {
-    const [words = '', key = ''] = TIPS[b.id] || [], say = b.dataset.tip ?? words, press = capOf(b.dataset.key ?? key, who()); if (!say && !press || !b.isConnected || !b.getClientRects().length) return;
+    const [about = '', key = ''] = TIPS[b.id] || [], say = words(b.dataset.tip ?? about, false, who()), press = capOf(b.dataset.key ?? key, who()); if (!say && !press || !b.isConnected || !b.getClientRects().length) return;
     text.textContent = say; text.hidden = !say; cap.textContent = press; cap.hidden = !press; box.style.left = box.style.top = '0'; box.hidden = false; const g = game.getBoundingClientRect(), panel = b.closest('#panel'), w = box.offsetWidth, h = box.offsetHeight, { x, y } = spot({ w, h }, b.getBoundingClientRect(), g, panel && panel.getBoundingClientRect());
     box.style.left = (me.flip ? g.width - x - w : x) + 'px'; box.style.top = (me.flip ? g.height - y - h : y) + 'px';
   }

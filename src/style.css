@@ -185,10 +185,11 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 /* медленное время: края синеют, сверху слово, под большим пальцем кнопка */
 #dusk{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#12307c00 46%,#12307c70 100%);opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}.slowed #dusk{opacity:1;visibility:visible;transition:opacity .2s}
 #talk{display:contents}#lull{display:none}
-.touch #talk{display:flex;align-items:flex-end;justify-content:center;gap:12px;width:100%;padding:0 18px}.touch #hint{margin:0 auto}
+.touch #talk{display:flex;align-items:flex-end;gap:12px;width:100%;padding:0 18px}.touch #hint{margin:0 auto}
 @container(max-width:760px){.touch #talk{padding:0 13px;gap:13px}#lull{font-size:8.5px}}
 @container(min-width:1121px){.touch.rolls #lull{margin-bottom:18px}}@container(max-height:640px) and (min-width:740px){.touch.rolls #lull{margin-bottom:24px}} /* в стране под ней джойстик */
-.taping #talk,.showing #talk{order:-1}
+.taping #talk,.showing #talk{order:-1}@container(max-height:480px){.taping #talk,.showing #talk{order:1}} /* в показе кнопка над лентой */
+.maze #lulled{left:14px;top:88px;transform:none}#quest:has(#news:not([hidden]))~#lulled{display:none}@container(max-width:900px){.maze #lulled{top:196px}}@container(max-height:480px){.maze #lulled{left:9px;top:66px}} /* в лабиринте посередине дорога и сумка */
 @container(max-height:480px){.touch:not(.rolls) #talk{flex:1 1 300px;width:auto;padding:0 0 3px 4px}#game.touch:not(.rolls) #hint.on{flex:0 1 auto}#lull canvas{width:26px;height:26px}#lull{gap:6px!important;font-size:7px}}
 .touch #lull:not([hidden]){display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:9px;pointer-events:auto}#lull canvas{width:36px;height:36px;image-rendering:pixelated}.slowed #lull{background:#3b63c4;box-shadow:0 0 0 4px var(--edge),inset 0 5px 0 #274690}
 /* книга открытий */
@@ -272,5 +273,5 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #steps i{display:flex;align-items:center;gap:3px;font-style:normal}#steps kbd{padding:4px 6px 7px;font:400 11px/1 var(--pix)}#steps small{color:var(--dim);font-variant-numeric:tabular-nums}#steps canvas{width:30px;height:30px;image-rendering:pixelated}#steps canvas.mouse{width:24px;height:24px}#steps b{font-weight:600}#steps span{color:#ffcf8a;font-variant-numeric:tabular-nums}#steps .was button{opacity:1}
 #steps .now button{opacity:1;background:var(--hi);color:var(--hiInk);box-shadow:inset 0 -3px 0 #c79a1d}#steps .now small,#steps .now span{color:var(--hiInk)}
 #noSteps{margin:0;color:var(--dim)}#steps:empty{display:none}.taping #hint,.taping #bar{display:none}
-@container(max-width:760px){#tape{width:calc(100cqw - 20px);padding:8px 10px;grid-template:"name copy pause stop" "time copy pause stop" "list list list list"/minmax(0,1fr) auto auto auto;gap:4px 8px}#tapeName{font-size:10px}#tapeCopy span{display:none}#tapeCopy canvas{margin:0}#steps{margin-top:5px}#steps button{min-width:66px;padding:5px;font-size:12.5px}#steps canvas{width:26px;height:26px}}
+@container(max-width:760px){#tape{width:calc(100cqw - 20px);padding:8px 10px;grid-template:"name copy pause stop" "time copy pause stop" "list list list list"/minmax(0,1fr) auto auto auto;gap:4px 8px}#tapeName{font-size:10px;line-height:1.35;white-space:normal}#tapeCopy span{display:none}#tapeCopy canvas{margin:0}#steps{margin-top:5px}#steps button{min-width:66px;padding:5px;font-size:12.5px}#steps canvas{width:26px;height:26px}}
 @container(max-height:480px){#tape{padding:6px 9px 5px}#steps canvas{width:22px;height:22px}#steps button{padding:4px 6px;gap:2px}}
