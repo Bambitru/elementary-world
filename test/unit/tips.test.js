@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTips } from '../../src/play/tips.js';
 import { stageById } from '../../src/stages.js';
+import { toolsOf } from '../../src/score.js';
 
 function rig(id = 'pit', ways = {}) {
-  const log = [], stage = stageById(id); let won = false; const game = { stage, racing: null, showing: null, save: { ways }, done: () => won, startShow: () => { log.push('start'); game.showing = {}; won = false; return { mark: 1 }; }, endShow: m => { log.push('back' + m.mark); game.showing = null; won = false; } };
+  const log = [], stage = stageById(id); let won = false; const game = { stage, get tools() { return toolsOf(this.stage, this.save); }, racing: null, showing: null, save: { best: {}, ...(ways.save || { ways }) }, done: () => won, startShow: () => { log.push('start'); game.showing = {}; won = false; return { mark: 1 }; }, endShow: m => { log.push('back' + m.mark); game.showing = null; won = false; } };
   const screen = { hint: t => log.push('say ' + t), point: t => log.push('point ' + t), show: on => log.push('show ' + on), said: () => log.filter(t => t.startsWith('say ')).at(-1) }, input = { lock: on => log.push('lock ' + on) }, camera = { goal: { yaw: 1, pitch: .5, dist: 9, tx: 1, ty: 2, tz: 3 } }, tools = { id: 'sand', choose: t => { tools.id = t; } };
   let script = function* () { for (let i = 0; i < 5; i++) yield; won = true; }; const actor = { play: w => { log.push('play ' + w.tool); return script(w); }, track() { }, drop() { } }, tips = createTips({ game, screen, input, camera, tools, actor }); return { tips, game, log, screen, camera, tools, set script(f) { script = f; }, until(n = 6000) { let k = 0; while (tips.on && k < n) { tips.step(); k++; } return k; } };
 }
@@ -18,3 +19,7 @@ test('показ можно прервать, и он не бывает беск
 test('робот споткнулся: мир возвращается, а игра говорит честно', () => { const r = rig(); for (let i = 0; i < 2; i++) r.tips.ask(); r.script = function* () { yield; throw new Error('бочка не взорвалась'); }; r.tips.ask(); r.until(); assert.ok(r.log.includes('back1')); assert.match(r.screen.said(), /не вышло/); });
 test('в стране, лабиринте, гонке и после победы подсказок нет', () => { for (const id of ['sandbox', 'maze']) { const r = rig(id); r.tips.ask(); assert.equal(r.log.length, 0, id); assert.equal(r.tips.may(), false); } const r = rig(); r.game.racing = {}; r.tips.ask(); assert.equal(r.log.length, 0); });
 test('во время показа перешли на другой этап: робот бросает дело, а новый этап не портит', () => { const r = rig(); for (let i = 0; i < 3; i++) r.tips.ask(); r.tips.step(); r.game.stage = stageById('ice'); r.game.showing = null; r.tips.check(); /* игра может стоять на паузе, шагов нет */ assert.ok(!r.tips.on); assert.ok(!r.log.includes('back1')); assert.ok(r.log.includes('lock false') && r.log.includes('show false')); });
+test('в FUN-режиме подсказка показывает и лишние материалы, но сперва обычные способы', () => {
+  const fun = more => ({ save: { all: true, ways: { pit: ['water', 'sand'] }, fun: { on: true, best: {}, ways: {}, ...more } } }), first = o => { const r = rig('pit', o); r.tips.ask(); return r.screen.said(); };
+  assert.match(first({ save: { all: true, ways: { pit: ['water'] }, fun: { on: true, best: {}, ways: {} } } }), /песок/); assert.match(first(fun()), /лаву/); assert.match(first(fun({ ways: { pit: ['lava'] } })), /камень/); assert.match(first(fun({ on: false })), /воду/, 'режим выключен');
+});
