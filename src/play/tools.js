@@ -4,7 +4,7 @@ import { M } from '../materials.js';
 import { TOOL } from '../engine/matter.js';
 import { dot, jitter, mixPose } from '../math.js';
 import { FORCE } from './force.js';
-import { fieldMesh, fieldOf } from '../view/field.js';
+import { FIELD_BYTES, fieldMesh, fieldOf } from '../view/field.js';
 
 // что льётся: вещество, температура, радиус струи и скорость в блоках
 const POUR = { water: [M.water, 20, .8, 3.4], sand: [M.sand, 20, .8, 3.4], lava: [M.lava, 1250, .8, 3.4], oil: [M.oil, 20, .5, 3], powder: [M.powder, 20, .3, 2.4], salt: [M.salt, 20, .3, 2.4], steam: [M.steam, 135, .5, 2.4] }, PLACE = { stone: 'stone', crate: 'crate', ice: 'ice', iron: 'iron', domino: 'domino', barrel: 'barrel' };
@@ -104,10 +104,10 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     const x = Math.max(P.x[0], Math.min(P.x[1], q.x)), z = Math.max(P.z[0], Math.min(P.z[1], q.z)); q.out = Math.hypot(q.x - x, q.z - z); q.x = x; q.z = z; return q;
   }
   // Силовое поле: светится, пока выбрано то, что льют или сыплют только внутри него. Нажали мимо: вспыхивает
-  const field = { box: null, key: '', color: GLOW.water, shine: 0, flash: 0, spot: null };
+  const field = { box: null, key: '', color: GLOW.water, shine: 0, flash: 0, spot: null, mesh: new Float32Array(FIELD_BYTES / 4) };
   me.field = (seconds = 0) => {
     const P = game.stage.pour, on = !!P && !!POUR[me.id] && !game.won && !hold && !kick, ease = k => 1 - Math.exp(-seconds / k); if (on) { const key = game.stage.id + me.id; if (key !== field.key) { field.key = key; field.box = fieldOf(P, POUR[me.id][2], (x, y, z) => game.land.at(x, y, z)); } field.color = GLOW[me.id]; }
-    if (!P) field.key = ''; field.shine += ((on ? 1 : 0) - field.shine) * ease(.14); field.flash += ((on && input.down && field.spot && field.spot.out > .5 ? 1 : 0) - field.flash) * ease(.09); if (!field.key || field.shine < .01) return null; return fieldMesh(field.box, field.color, field.shine * (.72 + .28 * field.flash));
+    if (!P) field.key = ''; field.shine += ((on ? 1 : 0) - field.shine) * ease(.14); field.flash += ((on && input.down && field.spot && field.spot.out > .5 ? 1 : 0) - field.flash) * ease(.09); if (!field.key || field.shine < .01) return null; return fieldMesh(field.box, field.color, field.shine * (.72 + .28 * field.flash), field.mesh);
   };
   function pour(id, o, d, at, hp, dt) { // широкая спокойная струя с высоты 2,5 блока
     const P = game.stage.pour; if (input.start) pourY = P ? P.y : hp ? hp.y : cursor ? cursor.y : 4; if (!input.down) return;
