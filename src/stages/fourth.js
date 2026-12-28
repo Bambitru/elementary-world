@@ -105,7 +105,7 @@ export const FOURTH = [
     ball: [4, 6, 9], back: [4, 4.9, 9], pad: [10.7, 13, 8, 10], trap: null, cam: { yaw: -.30, pitch: .66, dist: 21, tx: 7.6, ty: 4.4, tz: 8 }, kick: KICK, help: () => '',
     ground(g) {
       g.base(T.SNOW, T.DIRT); g.set(1, 14, 2, 2, 12, 14, T.DIRT); g.set(1, 14, 3, 3, 12, 14, T.SNOW); g.set(2, 13, 4, 6, 7, 7, T.FROST); g.set(2, 2, 4, 6, 7, 10, T.FROST); g.set(3, 13, 4, 6, 10, 10, T.GLASS); g.set(13, 13, 4, 6, 7, 10, T.FROST); g.set(6, 6, 6, 7, 7, 10, T.FROST); g.set(11, 12, 3, 3, 8, 9, T.PAD); // затопленная дорожка, посередине стенка с проходом внизу
-      g.set(8, 10, 4, 4, 10, 10, 0); g.set(8, 10, 1, 3, 10, 12, 0); g.set(3, 4, 4, 5, 5, 6, P.SILVER); g.set(1, 2, 5, 5, 5, 5, PIPE); // пробка, под ней сток вниз, и насос
+      g.set(8, 10, 4, 4, 10, 10, 0); g.set(8, 10, 1, 3, 10, 11, 0); g.set(3, 4, 4, 5, 5, 6, P.SILVER); g.set(1, 2, 5, 5, 5, 5, PIPE); // пробка, под ней сток вниз, и насос
       line(g, 'bwwowwwc', 2, 13); g.tree(12, 3, 1, T.SPRUCE);
     },
     bodies: [['ice', 8.5, 4.5, 10.5, { pinned: true, T: -4 }], ['ice', 9.5, 4.5, 10.5, { pinned: true, T: -4 }], ['ice', 10.5, 4.5, 10.5, { pinned: true, T: -4 }], ['iron', 12.2, 4.5, 12.4, HOME]], fills: [pit(5, 'water', 3.85, 13), [[3, 4, 8, 13, 5.55, 10], 'water', 3]], gear: [{ kind: 'pump', on: 'mech', from: [3, 4, 8, 9, 4.9, 9.95], to: [.9, 5.5, 5.5], dir: [-1, -.2, 0], r: .6, v: 6, pipe: [[2.6, 6.06, 5.5], [1, 6.06, 5.5]] }],
