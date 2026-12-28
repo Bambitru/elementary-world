@@ -1,7 +1,7 @@
 // Все проверки роботом подряд: node test/robot/all.mjs [--fine]. На программной видеокарте это час с лишним, на настоящей минуты
 import { spawnSync } from 'node:child_process'; import path from 'node:path';
-const fine = process.argv.includes('--fine'), FINE = new Set(['world', 'ways', 'idle', 'salt', 'power', 'undo', 'memory', 'tips', 'rewind', 'sandbox', 'country', 'quest', 'beauty']), bad = [];
-for (const name of ['smoke', 'world', 'ways', 'idle', 'salt', 'power', 'undo', 'rewind', 'sandbox', 'country', 'memory', 'tips', 'quest', 'live', 'sound', 'book', 'race', 'screen', 'tablet', 'touch', 'beauty']) {
+const fine = process.argv.includes('--fine'), FINE = new Set(['world', 'ways', 'idle', 'salt', 'power', 'undo', 'memory', 'tips', 'rewind', 'sandbox', 'country', 'quest', 'beauty', 'replay', 'air']), bad = [];
+for (const name of ['smoke', 'world', 'ways', 'idle', 'salt', 'power', 'undo', 'rewind', 'sandbox', 'country', 'memory', 'tips', 'replay', 'air', 'quest', 'live', 'sound', 'book', 'race', 'screen', 'tablet', 'touch', 'beauty']) {
   console.log(`\n== ${name}`); const run = spawnSync(process.execPath, [path.join(import.meta.dirname, name + '.mjs'), ...(fine && FINE.has(name) ? ['--fine'] : [])], { stdio: 'inherit' });
   if (run.status !== 0) bad.push(name);
 }
