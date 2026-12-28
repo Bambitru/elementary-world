@@ -68,3 +68,8 @@ test('гейзер бьёт в небо, запасной выход под ко
   for (let y = 4; y < 11; y++) assert.ok(!g.at(Math.floor(vent.at[0]), y, Math.floor(vent.at[2])), 'над гейзером чистое небо'); assert.ok(z[0] - vent.at[0] > 2.5, 'колпак поодаль');
   const { G2P } = await import('../../src/engine/wgsl/flow.js'), { makeConfig } = await import('../../src/config.js'); assert.ok(s.sky, 'пар улетает в небо'); assert.match(G2P(makeConfig(3)), /gas&&\(U\.late\.w&1u\)>0u\)\{ gone\(i\); return; \}/, 'пар у потолка острова исчезает, а не проливается дождём'); assert.deepEqual(STAGES.filter(q => q.sky).map(q => q.id), ['geyser']);
 });
+
+test('FUN-режим: у каждого лишнего материала есть подсказка и показ, лишнего без показа нет', async () => {
+  const { FUN_WAYS, wayOf } = await import('../../src/play/ways.js'); for (const s of STAGES) for (const t of Object.keys(s.fun || {})) { const w = wayOf(s.id, t); assert.ok(w && FUN_WAYS.includes(w), `${s.id}: ${t} без способа`); assert.ok(w.take && w.place && w.at.length, s.id); }
+  for (const w of FUN_WAYS) { const s = STAGES.find(s => s.id === w.stage); assert.ok(s && s.fun && s.fun[w.tool], `${w.stage}: ${w.tool} есть в показах, но не в игре`); }
+});
