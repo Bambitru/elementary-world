@@ -8,7 +8,7 @@ import { copyText } from './copy.js';
 import { lasting, many, num } from './screen.js';
 
 const NO = { none: 'Это не похоже на запись. Скопируйте строку целиком, она начинается с EW1', torn: 'Строка пришла не целиком или испорчена. Попросите прислать её ещё раз', newer: 'Эта запись из более новой игры. Обновите свою', stage: 'Такого этапа в вашей игре нет. Обновите её', fake: 'Читер? Очки в этой записи не сходятся с тем, что в ней сделано' }; // почему строку не взять
-export const about = g => `${many(g.points, 'очко', 'очка', 'очков')} ${'★'.repeat(stars(g.points))}${g.n ? `, ${lasting(g.n)}` : ''}${g.kicks === undefined ? '' : `, ${g.kicks ? many(g.kicks, 'толчок', 'толчка', 'толчков') : 'без толчков'}`}`; // итог записи одной строкой
+export const about = g => [g.points ? `${many(g.points, 'очко', 'очка', 'очков')} ${'★'.repeat(stars(g.points))}`.trim() : 'Без финиша', g.n && lasting(g.n), g.kicks !== undefined && (g.kicks ? many(g.kicks, 'толчок', 'толчка', 'толчков') : 'без толчков'), g.lost && 'шар улетел' + (g.lost > 1 ? ` ${many(g.lost, 'раз', 'раза', 'раз')}` : '')].filter(Boolean).join(', '); // итог записи одной строкой. points: 0, если шар не дошёл
 const MESSAGE = 4096; // столько знаков помещается в одно сообщение Telegram
 
 export function createTapes(root, ask) {

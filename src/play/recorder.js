@@ -1,7 +1,8 @@
 // Запись прохождения: что нажимал игрок, куда смотрел и где в это время были шар, предметы и ворота. Ни экрана, ни видеокарты здесь нет.
 // Время считаем шагами мира. Места хранятся ключами: между двумя ключами предмет ехал почти по прямой
 const EPS = .012, TURN = .012, WAIT = 40, STILL = 1e-4; // насколько прямая между ключами может отойти от настоящего пути, в блоках и в долях поворота; сколько точек ждут проверки
-export const LIMIT = 36000, RAW = 108000; // десять минут дела: длиннее не храним. Полчаса вместе с раздумьями: дольше не пишем
+export const LIMIT = 72000, RAW = 108000; // двадцать минут дела: длиннее не храним. Полчаса вместе с раздумьями: дольше не пишем
+const EMPTY = 3600; // минуту с самого начала ничего не нажимали: пишем заново, терять нечего
 const GAP = 72, SWEEP = 18, MOMENT = 14; // одинаковые нажатия не реже этого в ленте вместе; рука, которая гребёт, нажата не меньше; короче этого сила между двумя кнопками не в счёт
 const LEAD = 60, AFTER = 45, TAIL = 20, SHORT = 30, GLIDE = 20, PULL = 40, HALF = 15; // секунда перед действием; сколько покоя оставить после дела и после движения; короче этого не вырезаем; за столько шагов курсор, камера и предметы переезжают через вырезанное; за сколько до толчка шар берут, если целились дольше; движение меряем за полсекунды
 
@@ -24,17 +25,17 @@ export function createTrack() { // место одного предмета: [x,
 }
 
 export function createRecorder() {
-  let log = null, on = false; const me = { get on() { return on; }, get length() { return log ? log.n : 0; } };
-  const blank = ({ id, S }) => ({ id, S, n: 0, tools: [], aims: [], cams: [], keys: [], pays: [], events: [], flows: [], things: [], mechs: [[], []], live: new Map() });
-  me.start = stage => { log = blank(stage); on = true; }; me.stop = () => { on = false; log = null; };
+  let log = null, on = false; const me = { get on() { return on; }, get length() { return log ? log.n : 0; }, get key() { return log ? log.key : ''; } /* ключ попытки: по нему она находит себя среди недавних */, get deeds() { return log ? log.pays.length + log.events.filter(e => e[1] === 'kick' || e[1] === 'grab').length : 0; } /* сколько дел в ней уже есть */ };
+  const blank = ({ id, S }, key) => ({ id, S, key, busy: false, n: 0, tools: [], aims: [], cams: [], keys: [], pays: [], events: [], flows: [], things: [], mechs: [[], []], live: new Map() });
+  me.start = (stage, key = '') => { log = blank(stage, key); on = true; }; me.fork = key => { if (log) log.key = key; }; /* дальше это уже другая попытка */ me.stop = () => { on = false; log = null; };
   me.mark = () => log && { log, n: log.n }; me.resume = m => { if (!m) { me.stop(); return; } log = m.log; on = m.n < RAW; cut(log, m.n); };
   const same = (row, v, eps) => row && v.every((q, i) => Math.abs(q - row[i + 1]) <= eps), step = (list, v, eps) => { if (!same(list[list.length - 1], v, eps)) list.push([log.n, ...v]); }; // пишем только перемены
   me.input = ({ eye, dir, cam, down, start, up, tool, slow, touch, force = 1, finish }) => {
-    if (!on) return; if (log.n >= RAW) { on = false; return; } let k = log.tools.indexOf(tool); if (k < 0) k = log.tools.push(tool) - 1;
+    if (!on) return; if (down || finish) log.busy = true; else if (!log.busy && log.n >= EMPTY) log = blank(log, log.key); /* закладки держат прежнюю запись */ if (log.n >= RAW) { on = false; return; } let k = log.tools.indexOf(tool); if (k < 0) k = log.tools.push(tool) - 1;
     step(log.aims, [...eye, ...dir], 1e-5); step(log.cams, cam, 1e-4); step(log.keys, [(down ? 1 : 0) | (start ? 2 : 0) | (up ? 4 : 0) | (slow ? 8 : 0) | (touch ? 16 : 0) | (force === .5 ? 32 : force === 3 ? 64 : 0) | (finish ? 128 : 0), k], 0);
   };
   me.pay = (tool, units) => { if (!on) return; const l = log.pays[log.pays.length - 1]; if (l && l[0] === log.n && l[1] === tool) l[2] += units; else log.pays.push([log.n, tool, units]); };
-  me.event = (kind, more = {}) => { if (on) log.events.push([log.n, kind, more]); };
+  me.event = (kind, more = {}) => { if (on) { log.busy = true; log.events.push([log.n, kind, more]); } }; // kick, grab, return (вернули шар), lost (улетел), burn (сгорел)
   me.frame = ({ things, mechs, flow = 0 }) => { // после шага мира. flow: сколько блоков вещества течёт, сыплется и горит
     if (!on) return; const n = log.n; step(log.flows, [Math.round(flow * 20) / 20], 0);
     for (const [slot, kind, v] of things) { let r = log.live.get(slot); if (!r || r.kind !== kind || r.to !== n - 1) { r = { slot, kind, from: n, to: n, track: createTrack() }; log.live.set(slot, r); log.things.push(r); } r.to = n; r.track.add(n, v); }
@@ -44,19 +45,20 @@ export function createRecorder() {
     for (const list of [l.aims, l.cams, l.keys, l.pays, l.events, l.flows, ...l.mechs]) while (list.length && list[list.length - 1][0] >= n) list.pop(); l.things = l.things.filter(r => r.from < n); l.live = new Map(); for (const r of l.things) { if (r.to >= n) { r.to = n - 1; r.track.cut(n); } if (r.to === n - 1) l.live.set(r.slot, r); } l.n = n;
   }
   me.skipTo = n => { log.n = n; }; // для проверки
-  me.finish = result => { const r = me.pack(result), s = r && squeeze(r); return s && s.n <= LIMIT ? s : null; }; // готовая запись, без раздумий. null: попытка вышла слишком длинной
-  me.pack = ({ points, spent, kicks }) => { // всё, что записано, шаг за шагом, простыми массивами: такие можно хранить
+  me.finish = result => { return tidy(me.pack(result)); }; // готовая запись, без раздумий. null: попытка вышла слишком длинной
+  me.pack = ({ points, spent, kicks }) => { // points: 0, если шар не дошёл. Всё, что записано, шаг за шагом, простыми массивами: такие можно хранить
     if (!log || !on || !log.n) return null; const flat = list => Float32Array.from(list.flat()); return { v: 1, id: log.id, S: log.S, n: log.n, points, spent: { ...spent }, kicks, tools: [...log.tools], aims: flat(log.aims), cams: flat(log.cams), keys: Int32Array.from(log.keys.flat()), pays: log.pays.map(r => [...r]), events: log.events.map(r => [...r]), things: log.things.map(({ slot, kind, from, to, track }) => ({ slot, kind, from, to, ...track.pack() })), mechs: log.mechs.map(flat), flows: flat(log.flows) };
   };
   return me;
 }
 
 // ---------- готовая запись ----------
+export const tidy = raw => { const s = raw && squeeze(raw); return s && s.n <= LIMIT ? s : null; };
 const rows = (a, w) => ({ n: a.length / w, at: (k, i) => a[k * w + i], find: n => before(n, a.length / w, k => a[k * w]), row: k => Array.from(a.subarray(k * w + 1, k * w + w)) }), seven = (a, k) => Array.from(a.subarray(k * 7, k * 7 + 7));
 const placeOf = (t, n) => { const k = Math.max(0, before(n, t.t.length, i => t.t[i])); return k + 1 >= t.t.length || n <= t.t[k] ? seven(t.p, k) : mixed(seven(t.p, k), seven(t.p, k + 1), (n - t.t[k]) / (t.t[k + 1] - t.t[k])); }; // где предмет был на шаге n
 const stateOf = (m, n) => { const a = Math.max(0, m.find(n)), b = Math.min(m.n - 1, a + 1), q = b > a ? Math.min(1, Math.max(0, (n - m.at(a, 0)) / (m.at(b, 0) - m.at(a, 0)))) : 0; return [1, 2, 3, 4, 5, 6].map(i => i === 3 ? m.at(a, i) : m.at(a, i) + (m.at(b, i) - m.at(a, i)) * q); }; // ворота, набралось, включено, угол, обороты, скорость
 export function readRecord(r, id) { // чужое, старое и испорченное не берём
-  const F = (a, w) => a instanceof Float32Array && a.length % w === 0, ok = r && typeof r === 'object' && r.v === 1 && r.id === id && r.n > 0 && r.n <= LIMIT && r.points > 0 && Array.isArray(r.tools) && F(r.aims, 7) && r.aims.length && F(r.cams, 7) && r.cams.length && r.keys instanceof Int32Array && r.keys.length % 3 === 0 && r.keys.length && Array.isArray(r.pays) && Array.isArray(r.events) && Array.isArray(r.mechs) && r.mechs.every(m => F(m, 7)) && Array.isArray(r.things) && r.things.every(t => t && t.t instanceof Int32Array && t.t.length && F(t.p, 7) && t.p.length === t.t.length * 7);
+  const F = (a, w) => a instanceof Float32Array && a.length % w === 0, ok = r && typeof r === 'object' && r.v === 1 && r.id === id && r.n > 0 && r.n <= LIMIT && r.points >= 0 && Array.isArray(r.tools) && F(r.aims, 7) && r.aims.length && F(r.cams, 7) && r.cams.length && r.keys instanceof Int32Array && r.keys.length % 3 === 0 && r.keys.length && Array.isArray(r.pays) && Array.isArray(r.events) && Array.isArray(r.mechs) && r.mechs.every(m => F(m, 7)) && Array.isArray(r.things) && r.things.every(t => t && t.t instanceof Int32Array && t.t.length && F(t.p, 7) && t.p.length === t.t.length * 7);
   return ok ? r : null;
 }
 const forceOf = b => b & 64 ? 3 : b & 32 ? .5 : 1;
@@ -84,12 +86,14 @@ function actsOf(r) { // нажатия и что из них вышло. kick и
   return [...presses(r).map(([a, b, id, parts, touch]) => { const near = r.events.filter(e => e[0] >= a && e[0] <= b + 1 && !taps.includes(e)), kick = near.find(e => e[1] === 'kick') || null, grab = near.find(e => e[1] === 'grab') || null, units = r.pays.reduce((s, [n, tool, u]) => s + (tool === id && n >= a && n <= b ? u : 0), 0), sweep = id === 'hand' && !kick && !grab && b - a >= SWEEP; return { a, b, id, parts, touch, kick, grab, units, sweep, idle: !kick && !grab && !(units > 0) && !sweep }; }), ...solo].sort((p, q) => p.a - q.a);
 }
 // Лента действий: { id: инструмент, 'kick' или 'return', from, to: шаги, secs: сколько держали, times: сколько нажатий, what: что взяла рука, power: сила толчка,
-// force: .5 вполсилы или 3 втрое, touch: пальцем, key: толчок клавишей C }
+// force: .5 вполсилы или 3 втрое, touch: пальцем, key: толчок клавишей C }. Ещё 'lost' и 'burn': шар улетел и сгорел
+const FATE = ['return', 'lost', 'burn']; // что случалось с шаром
+export const momentOf = s => ['kick', 'lost', 'burn'].includes(s.id) ? s.to : s.from; // когда это случилось. Толчок это миг, когда шар отпустили
 export function stepsOf(r) {
-  const list = []; for (const [n, kind] of r.events) if (kind === 'return') list.push({ id: 'return', from: n, to: n, secs: 0, times: 1 });
+  const list = []; for (const [n, kind] of r.events) if (FATE.includes(kind)) list.push({ id: kind, from: kind === 'return' ? n : Math.max(0, n - LEAD), to: n, secs: 0, times: 1 }); // улетел и сгорел: показываем с того, как он туда летел
   const paid = (id, a, b) => r.pays.reduce((s, [n, tool, u]) => s + (tool === id && n >= a && n < b ? u : 0), 0);
   for (const { a, b, id, parts, touch, key, kick, grab, units, sweep } of actsOf(r)) { const one = { id, from: a, to: b, secs: (b - a) / 60, times: 1, ...(touch ? { touch } : {}) }; if (kick) list.push({ ...one, id: 'kick', to: kick[0], power: kick[2].power, ...(key && !touch ? { key } : {}) }); else if (grab) list.push({ ...one, what: grab[2].what }); else if (units > 0) for (const [from, to, force] of parts) { const u = parts.length > 1 ? paid(id, from, to) : units; list.push({ ...one, from, to, secs: (to - from) / 60, units: u, ...(force !== 1 ? { force } : {}) }); } else if (sweep) list.push({ ...one, what: 'sweep' }); }
-  const moment = s => s.id === 'kick' ? s.to : s.from; list.sort((a, b) => moment(a) - moment(b)); /* толчок это миг, когда шар отпустили */ const out = []; for (const s of list) { const l = out[out.length - 1]; if (l && l.id === s.id && l.force === s.force && s.units && l.units && s.from - l.to < GAP) { l.to = s.to; l.secs += s.secs; l.times++; l.units += s.units; } else out.push({ ...s }); } return out;
+  list.sort((a, b) => momentOf(a) - momentOf(b)); const out = []; for (const s of list) { const l = out[out.length - 1]; if (l && l.id === s.id && l.force === s.force && s.units && l.units && s.from - l.to < GAP) { l.to = s.to; l.secs += s.secs; l.times++; l.units += s.units; } else out.push({ ...s }); } return out;
 }
 
 // ---------- без раздумий ----------
@@ -115,7 +119,7 @@ function quick(r) { // целился долго: курсор едет к ша�
   return { ...r, aims: Float32Array.from(aims), keys: Int32Array.from(keys.sort((x, y) => x[0] - y[0]).flat()) };
 }
 export function squeeze(r) { // запись без раздумий: шаги идут подряд, время в ленте считается по ним. Место разреза сглажено
-  if (r.tidy) return r; r = quick(r); const { flows: _, ...rest } = r, all = actsOf(r), idle = all.filter(q => q.idle), need = needed(r, all.filter(q => !q.idle), r.events.filter(e => e[1] === 'return').map(e => e[0])); if (!need) return { ...rest, tidy: true };
+  if (r.tidy) return r; r = quick(r); const { flows: _, ...rest } = r, all = actsOf(r), idle = all.filter(q => q.idle), need = needed(r, all.filter(q => !q.idle), r.events.filter(e => FATE.includes(e[1])).map(e => e[0])); if (!need) return { ...rest, tidy: true };
   const N = r.n, to = new Int32Array(N + 1), parts = []; for (let n = 0; n < N; n++) { to[n + 1] = to[n] + need[n]; if (!need[n]) continue; const l = parts[parts.length - 1]; if (l && l[1] === n) l[1]++; else parts.push([n, n + 1]); } // [с какого, по какой)
   const smooth = (list, w, mix) => { // курсор и камера: в начале куска плавно доезжают оттуда, где были до разреза
     const src = rows(list, w), out = [], at = n => src.row(Math.max(0, src.find(n))); let last = null; for (const [a, b] of parts) { let from = a; if (last && b - a > 1) { const g = Math.min(GLIDE, b - a - 1), now = at(a); if (now.some((v, i) => Math.abs(v - last[i]) > 1e-4)) { for (let i = 0; i < g; i++) out.push(to[a + i], ...mix(last, at(a + i), ease((i + 1) / (g + 1)))); from = a + g; } } out.push(to[from], ...at(from)); for (let i = src.find(from) + 1; i < src.n && src.at(i, 0) < b; i++) out.push(to[src.at(i, 0)], ...src.row(i)); last = at(b - 1); } return Float32Array.from(out);
