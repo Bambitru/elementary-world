@@ -25,8 +25,8 @@ export function createTapes(root, ask) {
   document.addEventListener('paste', e => { if (!me.on || (e.composedPath()[0] || {}).tagName === 'TEXTAREA') return; const text = e.clipboardData && e.clipboardData.getData('text'); if (text) { e.preventDefault(); field.value = text; look(); } }); // Ctrl+V работает, где бы ни стоял курсор
 
   async function copy(t, b, small) { // строка в буфер, а если браузер не дал, то на экран: пусть скопируют сами
-    const line = ask.line(t), was = small.textContent, name = b.textContent, ok = await copyText(line); small.textContent = ok ? `Скопировано, ${many(line.length, 'знак', 'знака', 'знаков')}. ${line.length > MESSAGE ? 'В одно сообщение не поместится, отправьте файлом' : 'Отправьте строку другому игроку'}` : 'Скопируйте выделенную строку сами'; b.textContent = ok ? 'Готово' : name;
-    if (!ok) { const out = el('textarea', 'line'); out.readOnly = true; out.value = line; b.closest('.reel').append(out); out.select(); return; } setTimeout(() => { small.textContent = was; b.textContent = name; }, 6000);
+    if (b.back) b.back(); /* щёлкнули ещё раз: сначала вернуть прежние слова */ const line = ask.line(t), was = small.textContent, name = b.textContent, ok = await copyText(line); small.textContent = ok ? `Скопировано, ${many(line.length, 'знак', 'знака', 'знаков')}. ${line.length > MESSAGE ? 'В одно сообщение не поместится, отправьте файлом' : 'Отправьте строку другому игроку'}` : 'Скопируйте выделенную строку сами'; b.textContent = ok ? 'Готово' : name;
+    if (!ok) { const out = el('textarea', 'line'); out.readOnly = true; out.value = line; b.closest('.reel').append(out); out.select(); return; } const timer = setTimeout(() => b.back && b.back(), 6000); b.back = () => { clearTimeout(timer); b.back = null; small.textContent = was; b.textContent = name; };
   }
   function reel(s, head, text, buttons, cls = '') { const d = el('div', 'reel' + cls), words = el('div'), small = el('small', '', text), acts = el('div', 'acts'); words.append(el('b', '', head), small); d.append(el('i', '', String(s.n)), words, acts); acts.append(...buttons(small)); return d; }
   function draw() {
