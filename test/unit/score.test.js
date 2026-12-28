@@ -75,6 +75,7 @@ test('хорошее сохранение читается обратно', () =
 test('старые способы не пропадают: где раньше ток вела вода, теперь её солят', () => {
   const s = readSave(JSON.stringify({ v: 1, best: { chain: 700, thaw: 650 }, ways: { chain: ['water', 'hand'], thaw: ['fire'], pit: ['water'] } })); assert.deepEqual(s.ways.chain, ['salt', 'hand']); assert.deepEqual(s.ways.thaw, ['salt']); assert.deepEqual(s.ways.pit, ['water']); assert.equal(s.best.chain, 700);
   assert.deepEqual(readSave(JSON.stringify({ v: 1, best: {}, ways: { chain: ['salt', 'water'] } })).ways.chain, ['salt'], 'дважды один способ не считаем');
+  assert.deepEqual(readSave(JSON.stringify({ v: 1, best: {}, ways: { lock: ['cold', 'hand'] } })).ways.lock, ['magnet', 'hand'], '«Шлюз» морозом стал «Шлюзом» магнитом');
 });
 
 test('у каких этапов есть запись, помнит сохранение; мусор отбрасывается, две копии складываются', () => { const s = readSave(JSON.stringify({ v: 1, best: { pit: 800 }, ways: {}, tapes: { pit: 800, lava: -4, нет: 5, ice: 'x' } })); assert.deepEqual(s.tapes, { pit: 800 }); assert.equal(readSave(JSON.stringify({ v: 1, best: {}, ways: {} })).tapes, undefined); const m = JSON.parse(mergeSaves(JSON.stringify({ v: 1, best: {}, ways: {}, tapes: { pit: 700 } }), JSON.stringify({ v: 1, best: {}, ways: {}, tapes: { pit: 900, plate: 600 } }))); assert.deepEqual(m.tapes, { pit: 900, plate: 600 }); });

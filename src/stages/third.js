@@ -48,14 +48,14 @@ export const THIRD = [
     mech: { press: coil(9, { latch: true }, 13), moves: { kind: 'lift', at: [3.5, 4.5].flatMap(x => [8.5, 9.5].map(z => [x, 3.5, z])), by: [0, 3, 0], sec: 2.4 }, wire: [[9.5, 5.06, 13.5], [9.5, 5.06, 12.2], [9.5, 7.06, 12.05], [5.6, 7.06, 12.05], [5.6, 8.06, 11.5], [5, 9.06, 10.5]] }
   },
   {
-    id: 'lock', n: 20, name: 'Шлюз', theme: 0, light: 'night', power: true, tools: ['hand', 'cold'], price: { hand: 50, cold: 120 }, gives: [],
+    id: 'lock', n: 20, name: 'Шлюз', theme: 0, light: 'night', power: true, tools: ['hand', 'magnet'], price: { hand: 50, magnet: 60 }, gives: [],
     hint: 'Первые ворота ток открывает, вторые закрывает. Замкните цепь железом, закатите шар между воротами и снова разорвите цепь',
     ball: [4.1, 4.76, 8.5], pad: [10.7, 13, 7, 10], top: 3, trap: null, cam: VIEW, kick: KICK, help: () => '',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.walls(6, 10, T.STONE); for (const z of [6, 10]) { g.set(5, 5, 4, 5, z, z, T.STONE); g.set(9, 9, 4, 5, z, z, T.STONE); } g.set(6, 12, 3, 3, 7, 9, 0); g.set(6, 12, 2, 2, 7, 9, T.STONE); g.set(11, 12, 2, 2, 7, 9, T.PAD); // за первыми воротами пол ниже: обратно шар не выкатится
-      line(g, 'bwwwswowwc'); g.tree(12, 11, 1, T.LEAF);
+      g.set(4, 9, 2, 3, 1, 2, T.STONE); line(g, 'bwwwswowwc'); g.tree(12, 11, 1, T.LEAF); // железо лежит на полке за проводом: его возьмёт рука и дотянет магнит
     },
-    bodies: [['iron', 6.4, 4.5, 11.9, HOME]], fills: [pit(8, 'brine')],
+    bodies: [['iron', 6.5, 4.5, 2.4, HOME]], fills: [pit(8, 'brine')],
     mech: { press: coil(11), moves: { ...GATE, at: GATE.at.map(([, y, z]) => [5.5, y, z]) }, wire: wire(11, 5.5) },
     twin: { press: coil(11, { off: true }), moves: { ...GATE, at: GATE.at.map(([, y, z]) => [9.5, y - 1, z]) }, wire: [[11.5, 5.06, 5.6], [9.5, 5.06, 6.4], [9.5, 6.06, 6.4], [9.5, 6.06, 6.9]] }
   }

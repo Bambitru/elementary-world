@@ -39,7 +39,7 @@ export function finish(was, id, spent, kicks) {
   return { save: next, points: p, stars: stars(p), way, used, before, cleared: !!doubt, rewards: openTools(next).filter(t => !had.includes(t)) };
 }
 
-const NOW = { chain: { water: 'salt' }, thaw: { fire: 'salt' } }; // раньше ток вела любая вода, теперь только солёная: найденный тогда способ засчитан как способ солью
+const NOW = { chain: { water: 'salt' }, thaw: { fire: 'salt' }, lock: { cold: 'magnet' } }; // раньше ток вела любая вода, теперь только солёная: найденный тогда способ засчитан как способ солью. А «Шлюз» одним морозом не пройти, поэтому вместо него магнит
 const plain = o => o && typeof o === 'object' && !Array.isArray(o);
 // Чужие записи: { k: ключ, id: этап, points, n: шагов, kicks }, новые сверху. Сами строки лежат в базе, см. player.js
 export const GUESTS = 40; const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
