@@ -1,6 +1,7 @@
 // Всё, что поверх острова: счёт, меню, инструменты, подсказки, экран победы. Правил игры здесь нет
 import { drawIcon } from './icons.js';
 import { words } from './words.js';
+import { copyText } from './copy.js';
 import { MAZE, STAGES, SANDBOX } from '../stages.js';
 import { KEYS } from '../maze/lands.js';
 import { PAGES } from '../book.js';
@@ -143,9 +144,13 @@ export function createScreen(root) { // root: страница или тенев
   me.rewind = sec => { $('rewind').hidden = sec === null; if (sec !== null) $('rewindTime').textContent = sec.toFixed(1).replace('.', ',') + ' с'; };
   me.canRewind = on => { $('back').disabled = !on; };
   me.fps = v => { $('fps').textContent = Math.round(v); }; me.info = t => { $('info').textContent = t; }; me.gpuTip = on => { $('gpuTip').hidden = !on; };
-  me.loading = part => { $('load').lastElementChild.textContent = `Собираю остров… ${Math.round(part * 100)}%`; };
+  let words_ = 'Собираю остров…'; me.building = text => { words_ = text; me.loading(0); }; me.loading = part => { $('load').lastElementChild.textContent = `${words_} ${Math.round(part * 100)}%`; };
   me.clearFx = () => { $('fx').textContent = ''; }; me.ready = () => { $('load').hidden = true; };
-  me.fail = (text, title = 'Не получилось') => { $('load').hidden = true; $('stop').hidden = false; $('stop').firstElementChild.textContent = title; $('stopText').textContent = text; };
+  me.fail = (text, title = 'Не получилось', { tips = [], report = null, again = null } = {}) => { // report: обещание текста, который игрок скопирует и пришлёт
+    $('load').hidden = true; $('stop').hidden = false; $('stopTitle').textContent = title; $('stopText').textContent = text; $('stopTips').hidden = !tips.length; $('stopTips').replaceChildren(...tips.map(t => { const li = document.createElement('li'); li.textContent = t; return li; })); $('fault').hidden = !report; if (!report) return;
+    const area = $('faultText'), copy = $('faultCopy'); area.value = 'Собираю данные…'; copy.disabled = true; report.then(t => t, e => 'Данные собрать не вышло: ' + (e && e.message || e)).then(t => { area.value = t; copy.disabled = false; }); $('faultAgain').onclick = again;
+    copy.onclick = async () => { const ok = await copyText(area.value); if (!ok) { area.focus(); area.select(); } copy.textContent = ok ? 'Скопировано' : 'Текст выделен'; copy.classList.toggle('done', ok); setTimeout(() => { copy.textContent = 'Скопировать данные'; copy.classList.remove('done'); }, 3000); };
+  };
   me.on = (id, fn) => { $(id).onclick = fn; }; me.el = $;
   return me;
 }
