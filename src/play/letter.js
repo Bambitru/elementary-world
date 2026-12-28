@@ -1,10 +1,11 @@
 // Запись строкой: прохождение копируют, отправляют другому игроку, и он смотрит его у себя. Ни экрана, ни видеокарты здесь нет.
 // В строке только латинские буквы и цифры, мессенджеры её не портят. Вид: EW1, длина, проверочное число, дальше сама запись.
-// EW1 это победа, её понимают и прежние выпуски игры. EW2 это попытка без финиша или очень длинная: прежние выпуски попросят обновить игру
+// EW1 это победа, её понимают и прежние выпуски игры. EW2 это попытка без финиша или очень длинная: прежние выпуски попросят обновить игру. EW3 это FUN-режим: лишний материал знают с шестнадцатого
 // Короткая она потому, что места округлены, лишние ключи выброшены, а числа пишет арифметический кодер, который подстраивается под данные
 import { LIMIT, readRecord } from './recorder.js';
+import { stageById } from '../stages.js';
 
-const MARK = 'EW', VERSION = 2, MOST = 200000, FIRST = { n: 36000, bytes: 60000, events: ['kick', 'grab', 'return'] } /* что помещается в EW1 */, EVENTS = [...FIRST.events, 'lost', 'burn'], ABC = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'; // MOST: длиннее строк, в байтах, не берём
+const MARK = 'EW', VERSION = 3, MOST = 200000, FIRST = { n: 36000, bytes: 60000, events: ['kick', 'grab', 'return'] } /* что помещается в EW1 */, EVENTS = [...FIRST.events, 'lost', 'burn'], ABC = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'; // MOST: длиннее строк, в байтах, не берём
 const AIM = 2500, CAM = 1000, FAR = 100, PLACE = 100, TURN = 160, GEAR = 100, SPENT = 100; // на сколько делим единицу: взгляд и камера в радианах, места в блоках, поворот предмета, ворота, расход
 
 // ---------- арифметический кодер ----------
@@ -67,7 +68,7 @@ export function writeLetter(r) { // r: готовая запись без раз
   count('list', r.things.length); let ago = 0; for (const t of r.things) { word('id', t.kind); count('slot', t.slot); whole('from', t.from - ago); ago = t.from; count('to', N - 1 - t.to); const pts = thin(Array.from(t.t, (n, i) => [n, Array.from(t.p.subarray(i * 7, i * 7 + 7))]), follows); track(pts, t); }
   function track(pts, t) { let n = t.from, was = null, step = [0, 0, 0], turn = null; count('track', pts.length); for (const [k, v] of pts) { const dt = k - n; count('dt', dt); const q = [0, 1, 2].map(i => Math.round(v[i] * PLACE)), s = small3(v.slice(3)); if (!was) q.forEach((x, i) => whole('at' + i, x)); else q.forEach((x, i) => whole('go' + i, x - was[i] - Math.round(step[i] * dt))); count('axis', turn && s[0] === turn[0] ? 0 : s[0] + 1); s.slice(1).forEach((x, i) => whole(turn && s[0] === turn[0] ? 'spin' : 'face', turn && s[0] === turn[0] ? x - turn[i + 1] : x)); step = was && dt ? q.map((x, i) => (x - was[i]) / dt) : [0, 0, 0]; was = q; turn = s; n = k; } }
   count('list', r.mechs.length); for (const m of r.mechs) { const list = []; for (let i = 0; i < m.length; i += 7) { const v = Array.from(m.subarray(i + 1, i + 7)); if (!list.length || m[i] > list[list.length - 1][0]) list.push([m[i], v]); } path('gear', list.length ? thin(list, near([.006, .01, .01, .02, .02, .06])) : [], [GEAR, GEAR, 1, GEAR, GEAR, GEAR]); }
-  const bytes = p.done(); return bytes.length > MOST ? '' : seal(bytes, plain && bytes.length <= FIRST.bytes ? 1 : 2);
+  const bytes = p.done(); const own = stageById(r.id).tools, party = Object.keys(r.spent).some(t => r.spent[t] > 0 && !own.includes(t)); return bytes.length > MOST ? '' : seal(bytes, party ? 3 : plain && bytes.length <= FIRST.bytes ? 1 : 2);
 }
 
 export function readLetter(text) { // { rec, line: сама строка без лишнего } или { bad: 'empty' | 'none' | 'torn' | 'newer' }. Чужому не верим: всё проверяем

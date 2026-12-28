@@ -86,7 +86,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     }
     if (id === 'wind') blow(o, d, at, hit, dt); if (id === 'magnet') tug(o, d, at, dt);
     if (POUR[id]) pour(id, o, d, at, hp, dt);
-    if (PLACE[id] && input.start && hp) { const n = hit.normal; game.travel.act(hp); game.stir(); const made = bodies.make(PLACE[id], hp.x + n.x * .55, hp.y + n.y * .55 + .05, hp.z + n.z * .55); if (!made) screen.hint('Больше 48 предметов не помещается', 2500); else if (game.quest.on) game.quest.placed(made); }
+    if (PLACE[id] && input.start && hp) { const n = hit.normal; game.travel.act(hp); game.stir(); const made = bodies.make(PLACE[id], hp.x + n.x * .55, hp.y + n.y * .55 + .05, hp.z + n.z * .55); if (!made) screen.hint('Больше 48 предметов не помещается', 2500); else { game.pay(id, 1); if (game.quest.on) game.quest.placed(made); } }
     input.used();
   };
   const round = r => { const out = []; for (let a = -r; a <= r; a += .5) for (let c = -r; c <= r; c += .5) if (a * a + c * c <= r * r) out.push([a, c]); return out; }; // точки струи поперёк

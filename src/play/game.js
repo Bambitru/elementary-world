@@ -2,7 +2,7 @@
 import { MAZE, SANDBOX, STAGES, groundOf, stageById } from '../stages.js';
 import { gearAt } from '../maze/save.js';
 import { progressOf } from '../race.js';
-import { GUESTS, KEPT, TOOL_ORDER, emptySave, finish, isOpen, openTools, points, readTakes, spentAll } from '../score.js';
+import { GUESTS, KEPT, TOOL_ORDER, emptySave, finish, funOpen, isOpen, openTools, points, readTakes, spentAll, toolsOf } from '../score.js';
 import { G } from '../config.js';
 import { M } from '../materials.js';
 import { KINDS } from '../objects.js';
@@ -43,8 +43,8 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   g.points = () => points(g.spent, g.kicks);
   g.stir = () => { g.touched = true; stirred = 2; }; // игрок что-то сделал
   bus.on('kick', e => rec.event('kick', { power: e.pull }));
-  g.pay = (tool, units) => { g.stir(); rec.pay(tool, units); const p = g.stage.price[tool]; if (p) g.spent[tool] = (g.spent[tool] || 0) + p * units; };
-  g.priceOf = tool => g.stage.price[tool] || 0;
+  g.priceOf = tool => g.stage.price[tool] || g.stage.fun && g.stage.fun[tool] || 0; // цена лишних материалов FUN-режима лежит отдельно
+  g.pay = (tool, units) => { g.stir(); rec.pay(tool, units); const p = g.priceOf(tool); if (p) g.spent[tool] = (g.spent[tool] || 0) + p * units; };
 
   const newKey = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0'), write = (to, k, v) => { if (to) Promise.resolve(to(k, v)).catch(e => console.warn('запись не сохранилась', e)); }; // ключ новой попытки; положить на диск, null: убрать
   let stirred = 0, since = 0, writing = null, lost = 0; const lands = {}; // копают каждый в своей стране
@@ -61,7 +61,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
     if (!quest.on) screen.hint(worth(kept) ? 'Здесь всё, как вы оставили. «Заново» уберёт постройки' : (g.free ? '' : `Этап ${g.stage.n}. ${g.stage.name}. `) + g.stage.hint, 9000);
   };
   function place(s, race = null, kept = null) { // земля, камера и всё на своих местах
-    lost = 0; g.racing = race; g.stage = s; g.free = g.stage === SANDBOX || g.stage === MAZE; g.tools = g.stage === SANDBOX ? openTools(g.save) : g.stage.tools; g.world = s.world ? built[s.world] ||= WORLDS[s.world]() : null; g.land = g.world ? g.world.maze ? landOf(quest.prepare(g.world, race ? gearAt(g.world.parts, g.world.parts.findIndex(p => p.land === race.land)) : g.save.maze && g.save.maze.run), g.world.size, { big: true, sills: g.world.sills, ghost: g.world.ghost }) : lands[s.world] ||= landOf(new Uint8Array(g.world.map), g.world.size, { big: true }) : landOf(groundOf(s), [cfg.BX, cfg.BY, cfg.BZ]);
+    lost = 0; g.racing = race; g.stage = s; g.free = g.stage === SANDBOX || g.stage === MAZE; g.tools = g.stage === SANDBOX ? openTools(g.save) : race ? g.stage.tools : toolsOf(g.stage, g.save); g.world = s.world ? built[s.world] ||= WORLDS[s.world]() : null; g.land = g.world ? g.world.maze ? landOf(quest.prepare(g.world, race ? gearAt(g.world.parts, g.world.parts.findIndex(p => p.land === race.land)) : g.save.maze && g.save.maze.run), g.world.size, { big: true, sills: g.world.sills, ghost: g.world.ghost }) : lands[s.world] ||= landOf(new Uint8Array(g.world.map), g.world.size, { big: true }) : landOf(groundOf(s), [cfg.BX, cfg.BY, cfg.BZ]);
     matter.setGround(g.land, g.world ? home(s.ball) : undefined); draw.setGround(g.land, g.stage); camera.set({ ...g.stage.cam, ...(kept && kept.cam), land: g.world ? g.land : null }); if (kept) { camera.goal.ty = camera.target.ty = kept.cam.ty; camera.lift = kept.lift || 0; } dig.set(g.land); screen.world(!!g.world && !g.world.maze, !!g.world && g.world.maze); g.daytime(0); begin(kept); g.menu();
   }
   g.menu = () => { screen.doubt(!!g.save.doubt); screen.skins(g.save); screen.stages(g.save, g.stage, id => { screen.panel(false); g.load(id); }); screen.pages(g.save.book || []); };
@@ -95,6 +95,10 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   g.first = () => (STAGES.find(s => isOpen(g.save, s.id) && !g.save.best[s.id]) || STAGES[0]).id; // с чего начать при запуске
   g.openAll = on => { put({ ...g.save, all: on }); if (g.free) { if (openTools(g.save).length) { g.tools = openTools(g.save); if (g.onLoad) g.onLoad(true); } else g.load(STAGES[0].id); } else if (!isOpen(g.save, g.stage.id)) g.load(g.first()); g.menu(); };
 
+  g.setFun = on => { // FUN-режим: лишние материалы появляются и пропадают сразу, этап продолжается
+    if (on && !funOpen(g.save)) return false; put({ ...g.save, fun: { best: {}, ways: {}, ...g.save.fun, on } }); if (!g.free && !g.racing) { g.tools = toolsOf(g.stage, g.save); if (g.onLoad) g.onLoad(true); } g.menu(); return true;
+  };
+
   g.returnBall = () => { rec.event('return'); ballHome(); };
   function ballHome() {
     if (quest.on) return quest.again();
@@ -109,7 +113,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   g.lostBall = () => { rec.event('lost'); if (quest.on) return quest.fail('Шар упал вниз'); if (travel.on) { const [x, y, z] = g.stage.ball; travel.put({ x, y: y + .4, z }); travel.go(PLACES[0]); screen.hint('Шар упал с края страны и вернулся на стадион', 4000); return; } ballHome(); const again = ++lost === 2; screen.hint('Шар улетел с острова. Вот он снова' + (again ? '. Не успеваете? Держите Shift, и время замедлится' : ''), again ? 8000 : 3000); };
 
   function win() {
-    offer(null); screen.hint('', 0); const t = bodies.ball.rb.translation(), r = finish(g.save, g.stage.id, g.spent, g.kicks), tape = rec.finish({ points: r.points, spent: g.spent, kicks: g.kicks }), had = g.save; g.save = r.save; if (tape && r.points >= g.taped()) keepTape(tape); if (tape) stash(rec.key, tape, Date.now()); rec.stop(); /* победа записана, дальше писать нечего */ r.skins = freshSkins(had, g.save); put(g.save); g.menu(); bus.emit('win', { x: t.x, y: t.y, z: t.z, points: r.points });
+    offer(null); screen.hint('', 0); const t = bodies.ball.rb.translation(), r = finish(g.save, g.stage.id, g.spent, g.kicks), tape = rec.finish({ points: r.points, spent: g.spent, kicks: g.kicks }), had = g.save; g.save = r.save; if (tape && !r.fun && r.points >= g.taped()) keepTape(tape); /* лучшая запись этапа без лишних материалов */ if (tape) stash(rec.key, tape, Date.now()); rec.stop(); /* победа записана, дальше писать нечего */ r.skins = freshSkins(had, g.save); put(g.save); g.menu(); bus.emit('win', { x: t.x, y: t.y, z: t.z, points: r.points });
     g.result = r; const about = { stage: g.stage, spent: spentAll(g.spent), kicks: g.kicks, tape: g.taped() }; g.rewon = () => screen.won(r, about); if (!g.racing) g.rewon(); // в гонке итог показывает она
   }
   // ---------- запись лучшего прохождения ----------

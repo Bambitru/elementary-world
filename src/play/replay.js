@@ -31,7 +31,7 @@ export function createReplay({ game, screen, input, camera, tools, bodies }) {
 
   me.step = (still = false) => { // перед каждым шагом мира. still: только поставить всё по местам, шага не будет
     me.check(); if (!run) return; const { tape } = run; if (run.n >= tape.n) { input.release(); run.aim = null; return; }
-    if (!still) keep(); const n = run.now = run.n, q = tape.input(n); if (!still) run.n++; if (run.aim !== null && run.n >= run.aim) run.aim = null; if (q.tool && q.tool !== tools.id && game.tools.includes(q.tool)) tools.choose(q.tool, true);
+    if (!still) keep(); const n = run.now = run.n, q = tape.input(n); if (!still) run.n++; if (run.aim !== null && run.n >= run.aim) run.aim = null; if (q.tool && q.tool !== tools.id && (game.tools.includes(q.tool) || q.tool in (game.stage.fun || {}))) tools.choose(q.tool, true);
     CAM.forEach((k, i) => { camera.goal[k] = camera.target[k] = q.cam[i]; }); tools.aim = { eye: q.eye, dir: q.dir, kick: q.kick }; if (still) { me.track(); return; } Object.assign(input, { down: q.down, start: q.start, up: q.up, touch: q.touch, force: q.force, finish: q.finish, right: false, over: true }); me.slow = q.slow; me.track();
     game.mech.lead = tape.mech(0, n); if (game.stage.twin) game.twin.lead = tape.mech(1, n); for (const o of [...bodies.list]) if (o && !o.fixed && !o.isBall && bodies.list[o.slot] === o && tape.gone(o.slot, o.kind, n - 2)) { if (o.K.blast) o.fuse ||= .001; else bodies.chip(o, () => true, { dust: .5 }); } // в записи этот предмет уже рассыпался
     if (run.n >= tape.n && !run.seen) { run.seen = true; if (run.whole) run.whole(); }
