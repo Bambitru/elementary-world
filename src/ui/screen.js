@@ -73,7 +73,7 @@ export function createScreen(root) { // root: страница или тенев
     const w = $('ways'), got = save.ways[stage.id] || []; w.textContent = ''; if (!free && stage !== MAZE) for (const t of stage.tools) { const c = icon(t, got.includes(t) ? 'got' : ''); c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Способ ${BY[t]}: ${got.includes(t) ? 'найден' : 'не найден'}`); w.append(c); }
   };
 
-  const gift = list => { const text = list.filter(Boolean).join('\n'); $('gift').hidden = !text; $('gift').textContent = text; }, dress = list => !list || !list.length ? '' : `${list.length > 1 ? 'Новые наряды' : 'Новый наряд'} для шара: ${list.map(s => s.name.toLowerCase()).join(', ')}. Надеть можно в «Примерочной».`;
+  const gift = list => { const text = list.filter(Boolean).join('\n'); $('gift').hidden = !text; $('gift').textContent = text; }, dress = list => !list || !list.length ? '' : `${list.length > 1 ? 'Новые наряды' : 'Новый наряд'} для шара: ${list.map(s => s.name.toLowerCase()).join(', ')}. Надеть: меню «Ещё», «Примерочная».`;
   me.won = (r, { stage, spent, kicks, tape = 0 }) => { // r: итог из правил счёта; tape: сколько очков у записи, 0: записи нет
     $('tapeWon').hidden = !tape; $('tapeWon').textContent = tape === r.points ? 'Смотреть запись' : `Смотреть лучшую: ${num(tape)}`;
     [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i < r.stars ? 'got' : ''; });
