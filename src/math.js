@@ -21,3 +21,4 @@ export function hash3(x, y, z) {
   let n = Math.imul(x + 11, 73856093) ^ Math.imul(y + 7, 19349663) ^ Math.imul(z + 3, 83492791);
   n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296;
 }
+export const heapIn = ([x0, y0, z0, x1, y1, z1]) => (x, y, z) => Math.hypot((2 * x - x0 - x1) / (x1 - x0), (2 * z - z0 - z1) / (z1 - z0)) <= 1 - .72 * (y - y0) / (y1 - y0); // горка в этой коробке: внизу на всю ширину, вверху площадка поуже

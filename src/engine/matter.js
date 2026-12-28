@@ -1,6 +1,7 @@
 // Вещества на видеокарте: буферы, порядок проходов на каждый шаг и ответ процессору.
 // Наружу координаты в клетках сетки, скорости в клетках в секунду, заполнение областей в блоках
 import { LIMIT, G, PACKED } from '../config.js';
+import { heapIn } from '../math.js';
 import * as BINS from './wgsl/bins.js';
 import * as FLOW from './wgsl/flow.js';
 import * as HEAT from './wgsl/heat.js';
@@ -91,15 +92,15 @@ export function createMatter(gpu, cfg) {
     if (reqN >= REQ) { backlog.push([x, y, z, m, vx, vy, vz, temp]); return; }
     const k = reqN++ * 8; reqF[k] = x; reqF[k + 1] = y; reqF[k + 2] = z; reqF[k + 3] = m; reqF[k + 4] = vx; reqF[k + 5] = vy; reqF[k + 6] = vz; reqF[k + 7] = temp;
   }
-  function fill([x0, y0, z0, x1, y1, z1], m, temp, big = false, packed = false) { // область в блоках мира, плотно, с лёгким беспорядком. big: сразу склеенными кубиками, их в восемь раз меньше. packed: слежалось и само не осыпается. Вдали от окна вещество ждёт, пока оно приедет
-    let n = 0; const j = () => (Math.random() - .5) * .12, d = big ? 1 : .5;
-    for (let y = y0 * S + d / 2; y < y1 * S; y += d) for (let z = z0 * S + d / 2; z < z1 * S; z += d) for (let x = x0 * S + d / 2; x < x1 * S; x += d) { if (open && land.at(Math.floor(x / S), Math.floor(y / S), Math.floor(z / S))) continue; put(x + j() - org[0] * S, y + j() - org[1] * S, z + j() - org[2] * S, m + (big ? 112 : 0) + (packed ? PACKED : 0), 0, 0, 0, temp); n++; }
+  function fill([x0, y0, z0, x1, y1, z1], m, temp, big = false, packed = false) { // область в блоках мира, плотно, с лёгким беспорядком. big: сразу склеенными кубиками, их в восемь раз меньше. packed: слежалось и само не осыпается, 'heap': ещё и горкой, а не коробкой. Вдали от окна вещество ждёт, пока оно приедет
+    let n = 0; const j = () => (Math.random() - .5) * .12, d = big ? 1 : .5, heap = packed === 'heap' && heapIn([x0, y0, z0, x1, y1, z1]);
+    for (let y = y0 * S + d / 2; y < y1 * S; y += d) for (let z = z0 * S + d / 2; z < z1 * S; z += d) for (let x = x0 * S + d / 2; x < x1 * S; x += d) { if (open && land.at(Math.floor(x / S), Math.floor(y / S), Math.floor(z / S)) || heap && !heap(x / S, y / S, z / S)) continue; put(x + j() - org[0] * S, y + j() - org[1] * S, z + j() - org[2] * S, m + (big ? 112 : 0) + (packed ? PACKED : 0), 0, 0, 0, temp); n++; }
     return n;
   }
 
   // ---------- состояние ----------
   const me = {
-    buf, lightView, add, fill, budget: LIMIT, react: null, pick: null, touch: { burn: 0, grain: 0, wet: 0 }, air: [], pumps: [], sky: false, /* sky: пар у потолка острова улетает, а не остывает дождём */ /* струи ветра и насосы этого шага */ zones: [], sounds: {}, power: false, zap: 0, charged: null, stale: false, blind: 0, /* blind: после перемотки ответы видеокарты ещё не пришли, верить местам рано */ /* power: на этапе есть батарея; zap: сколько шагов ещё считать ток после удара инструментом */ salty: false, /* есть ли в мире соль: без неё её проходы не работают */ turned: new Array(LIVE + 1).fill(0), boom: null, time: { sim: 0, draw: 0, known: gpu.timing }, frame: 0, applied: 0, clock: 0, // applied: силы до этого шага процессор уже учёл
+    buf, lightView, add, fill, budget: LIMIT, react: null, pick: null, touch: { burn: 0, grain: 0, wet: 0 }, air: [], pumps: [], sky: false, /* sky: пар у потолка острова улетает, а не остывает дождём */ /* струи ветра и насосы этого шага */ zones: [], sounds: {}, power: false, zap: 0, charged: null, stale: false, blind: 0, /* blind: после перемотки ответы видеокарты ещё не пришли, верить местам рано */ /* power: на этапе есть батарея; zap: сколько шагов ещё считать ток после удара инструментом */ salty: false, /* есть ли в мире соль: без неё её проходы не работают */ turned: new Array(LIVE + 1).fill(0), boom: null, time: { sim: 0, draw: 0, known: gpu.timing }, frame: 0, born: 0, /* born: на каком шаге мир насыпали заново */ applied: 0, clock: 0, // applied: силы до этого шага процессор уже учёл
     pull: G, alive: () => Math.max(0, seen.n - seen.free), pending: () => reqN + backlog.length,
     origin: org, setGround(l, at = [0, 0, 0]) { land = l; open = l.big; org.splice(0, 3, ...at); nodes(); }, redraw: nodes,
     moveTo(at, forget = 0, west = false, keep = null) { // окно едет за игроком; forget: дальше скольких блоков забытые кубики исчезают; keep: кому их отдать, чтобы вернуть потом; west: и всё, что западнее окна: лабиринт идёт на восток, а позади всё падает
@@ -118,7 +119,7 @@ export function createMatter(gpu, cfg) {
   const seen = { n: 0, free: 0 }; let epoch = 0, steps = 0, fresh = 3, empty = 0; // empty: сколько шагов подряд в мире нет ни кубика
   me.clear = () => { empty = 0; me.salty = false; write(buf.cnt, new Uint32Array(16)); write(buf.args, new Uint32Array(16)); reqN = 0; backlog.length = 0; seen.n = seen.free = born = 0; }; // комната с начала: веществ нет
   me.reset = () => {
-    epoch++; steps = 0; empty = 0; me.salty = false; me.applied = me.frame; me.react = null; me.pick = null; me.zones = []; me.sounds = {}; me.boom = null; me.touch = { burn: 0, grain: 0, wet: 0 }; seen.n = seen.free = born = 0; reqN = 0; backlog.length = 0; crowd.over = 0; crowd.level = -1; fresh = 3;
+    epoch++; steps = 0; empty = 0; me.salty = false; me.applied = me.born = me.frame; me.react = null; me.pick = null; me.zones = []; me.sounds = {}; me.boom = null; me.touch = { burn: 0, grain: 0, wet: 0 }; seen.n = seen.free = born = 0; reqN = 0; backlog.length = 0; crowd.over = 0; crowd.level = -1; fresh = 3;
     write(buf.cnt, new Uint32Array(16)); write(buf.args, new Uint32Array(16)); write(buf.react, new Uint32Array(MAXB * 16)); write(buf.ring, new Uint32Array(MAXB * 128)); write(buf.glow, new Float32Array(NN)); write(buf.hg, new Float32Array(NN * 2));
     write(buf.tg, new Float32Array(NN * 2).fill(20)); write(buf.grid, new Int32Array(NN * 5)); write(buf.lum, new Float32Array(NN * 4)); write(buf.elec, new Uint32Array(NN)); me.charged = null; me.zap = 0; me.stale = false; me.blind = 0; write(buf.vox, new Uint32Array(MAXB * VSLOT * 2));
   };
@@ -137,7 +138,7 @@ export function createMatter(gpu, cfg) {
   me.step = ({ dt, bodies, nb, act }) => { // act: { tool, power, radius, dir } у точки под курсором
     if (reqN < REQ - 5000 && backlog.length) for (const a of backlog.splice(0, REQ - 5000 - reqN)) put(...a);
     if (me.blind) me.blind--; write(buf.body, bodies); const e = me.boom, live = me.power || me.zap > 0; if (me.zap > 0 && --me.zap === 0 && !me.power) { write(buf.elec, new Uint32Array(NN)); me.charged = NONE; } empty = seen.n > seen.free || reqN || e ? 0 : empty + 1; const idle = empty > 30; if (idle && !live) { me.sounds = {}; me.frame++; me.applied = me.frame; me.clock += dt; me.time.sim *= .9; return; } // считать нечего: видеокарта отдыхает
-    const spots = spotsOf(watched, org, S), air = airOf(me.air, me.pumps, org, S); if (me.pumps.length) write(buf.cnt, new Uint32Array(4), 16); for (let i = 0; i <= SUB; i++) { const k = i * PAR / 4; parF.set([dt / SUB, i * dt / SUB, me.pull * S, KK, me.clock], k); parU.set([nb, reqN, me.frame, act.tool], k + 5); parF.set([act.power, act.radius], k + 9); parU[k + 11] = i === 0 ? 1 : 0; parU[k + 24] = Math.min(14, me.frame - me.applied); parU[k + 25] = e ? Math.round(e.R * 1.6 * S) : 0; parF.set([...act.dir, 0], k + 12); parF.set(e ? [(e.x - org[0]) * S, (e.y - org[1]) * S, (e.z - org[2]) * S, e.power * 1.5 * S] : ZERO, k + 28); parF.set(spots, k + 32); parF.set([org[0] * S, org[1] * S, org[2] * S, open ? 1 : 0], k + 56); parU[k + 26] = Math.min(JETS, me.air.length); parU[k + 27] = me.sky ? 1 : 0; parF.set(air, k + 64); } me.boom = null;
+    const spots = spotsOf(watched, org, S), air = airOf(me.air, me.pumps, org, S); if (me.pumps.length) write(buf.cnt, new Uint32Array(4), 16); for (let i = 0; i <= SUB; i++) { const k = i * PAR / 4; parF.set([dt / SUB, i * dt / SUB, me.pull * S, KK, me.clock], k); parU.set([nb, reqN, me.frame, act.tool], k + 5); parF.set([act.power, act.radius], k + 9); parU[k + 11] = i === 0 ? 1 : 0; parU[k + 24] = Math.min(14, me.frame - me.applied); parU[k + 25] = e ? Math.round(e.R * 1.6 * S) : 0; parF.set([...act.dir, 0], k + 12); parF.set(e ? [(e.x - org[0]) * S, (e.y - org[1]) * S, (e.z - org[2]) * S, e.power * 1.5 * S] : ZERO, k + 28); parF.set(spots, k + 32); parF.set([org[0] * S, org[1] * S, org[2] * S, open ? 1 : 0], k + 56); parU[k + 26] = Math.min(JETS, me.air.length); parU[k + 27] = (me.sky ? 1 : 0) + (me.frame - me.born < 45 ? 2 : 0); parF.set(air, k + 64); } me.boom = null;
     dev.queue.writeBuffer(buf.par, 0, parF, 0, PAR / 4 * (SUB + 1)); const glue = group(dt);
     if (reqN) dev.queue.writeBuffer(buf.req, 0, reqF, 0, reqN * 8);
     const en = dev.createCommandEncoder(), p = en.beginComputePass(stamp(0, 1)), run = runner(p), current = (n = S) => { run(P.charge, 0, NODES); run(P.wet, 0, 'cubes'); for (let i = 0; i < n; i++) run(P.spread, 0, NODES); }; if (live && me.stale) { me.stale = false; write(buf.elec, new Uint32Array(NN)); current(NX + NZ); } /* после перемотки цепь уже другая: ток сразу встаёт по местам */

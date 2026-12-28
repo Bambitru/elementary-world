@@ -59,12 +59,12 @@ test('магнит, ветер и насос: награды, приборы и 
 
 test('дюна слежалась: сама не осыпается и ворот не откроет, а насыпанный песок остаётся сыпучим', async () => {
   const { M, MATERIALS } = await import('../../src/materials.js'), { SPAWN } = await import('../../src/engine/wgsl/life.js'), { PACKED } = await import('../../src/config.js'), dune = STAGES.find(s => s.id === 'dune'), sand = MATERIALS[M.sand];
-  assert.ok(dune.fills.every(f => f[1] === 'sand' && f[3] === true), 'куча отмечена слежавшейся'); assert.ok(sand.coh > 0 && sand.coh < .1, 'сцепление есть, но слабое: ветер и молот его ломают'); assert.ok(!sand.bond, 'песок из рук и с неба не слипается');
+  assert.ok(dune.fills.every(f => f[1] === 'sand' && f[3] === 'heap'), 'куча отмечена слежавшейся'); const { heapIn } = await import('../../src/math.js'), [box] = dune.fills[0], inside = heapIn(box), wide = y => { let n = 0; for (let x = box[0]; x <= box[3]; x += .02) n += inside(x, y, 3.5) ? .02 : 0; return n; }; assert.ok(wide(box[1] + .01) > 2.6 && wide(box[4] - .01) < .9 && wide(box[4] - .01) > .5, 'внизу широко, вверху узко'); assert.ok(!inside(box[0] + .05, box[1], box[2] + .05), 'круглая, без углов'); assert.ok(sand.coh > 0 && sand.coh < .1, 'сцепление есть, но слабое: ветер и молот его ломают'); assert.ok(!sand.bond, 'песок из рук и с неба не слипается');
   assert.ok(PACKED > 9000 && PACKED % 16 === 0, 'отметка не путается с номером вещества и с пустым местом'); const { makeConfig } = await import('../../src/config.js'); assert.match(SPAWN(makeConfig(3)), new RegExp(String(PACKED)), 'видеокарта знает отметку');
 });
 
 test('гейзер бьёт в небо, запасной выход под колпаком с кнопкой, и сам пар туда не заходит', async () => {
   const s = STAGES.find(q => q.id === 'geyser'), vent = s.gear.find(q => q.kind === 'vent'), g = groundOf(s), z = s.mech.press.zone; assert.ok(vent.other, 'есть запасной выход'); for (const i of [0, 2]) assert.ok(vent.other[i] > z[i] && vent.other[i] < z[i + 3], 'он под колпаком');
   for (let y = 4; y < 11; y++) assert.ok(!g.at(Math.floor(vent.at[0]), y, Math.floor(vent.at[2])), 'над гейзером чистое небо'); assert.ok(z[0] - vent.at[0] > 2.5, 'колпак поодаль');
-  const { G2P } = await import('../../src/engine/wgsl/flow.js'), { makeConfig } = await import('../../src/config.js'); assert.ok(s.sky, 'пар улетает в небо'); assert.match(G2P(makeConfig(3)), /gas&&U\.late\.w>0u\)\{ gone\(i\); return; \}/, 'пар у потолка острова исчезает, а не проливается дождём'); assert.deepEqual(STAGES.filter(q => q.sky).map(q => q.id), ['geyser']);
+  const { G2P } = await import('../../src/engine/wgsl/flow.js'), { makeConfig } = await import('../../src/config.js'); assert.ok(s.sky, 'пар улетает в небо'); assert.match(G2P(makeConfig(3)), /gas&&\(U\.late\.w&1u\)>0u\)\{ gone\(i\); return; \}/, 'пар у потолка острова исчезает, а не проливается дождём'); assert.deepEqual(STAGES.filter(q => q.sky).map(q => q.id), ['geyser']);
 });
