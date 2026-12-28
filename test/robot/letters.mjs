@@ -18,7 +18,7 @@ await suite([
     } finally { await g.close(); }
   }],
   ['вставил чужую строку: закрытый этап видно, после показа в него можно играть, своё на месте', async () => {
-    must(line, 'нет строки'); const g = await seat(), { ev, page, P } = g; try {
+    must(line, 'нет строки'); const g = await seat({ s: 7 - S }) /* у второго игрока другая точность физики */, { ev, page, P } = g; try {
       const shut = () => ev(() => document.querySelector('#stages .st:nth-child(6)').disabled); await P.load('pit'); await ev(() => KIT.game.openAll(false)); await P.use('sand', [[8.5, 4, 8]], 30); await P.wait(30); const mine = () => ev(async () => { const c = await KIT.census(), b = KIT.ball(); return JSON.stringify([KIT.game.stage.id, c.sand && c.sand.n, KIT.game.points(), b.x.toFixed(1), b.z.toFixed(1), KIT.tools.id]); }), was = await mine(); must(await shut(), 'этап 6 и так открыт');
       await menu(g); await page.click('#letter'); await ev(t => navigator.clipboard.writeText(t), `Смотри, как я прошёл:\n${line.slice(0, 200)}\n${line.slice(200)}`); await page.keyboard.press('Control+V'); let a = await look(ev); must(/Этап 6 «Плита».*Досмотрите до конца/.test(a.say), `под полем: ${a.say}`); must(await page.isEnabled('#letterShow'), 'кнопка не включилась');
       await page.click('#letterShow'); must(await ev(() => KIT.replay.on && KIT.game.stage.id === 'plate' && document.getElementById('tapeName').textContent.startsWith('Чужая запись') && !document.getElementById('tape').hidden), 'показ не начался'); await ev(() => KIT.run(40)); await page.click('#tapeStop'); a = await look(ev); must(a.on && /Досмотрите/.test(a.news) && await shut(), `бросили на полпути, а этап открыт: ${a.news}`); must(await mine() === was, `вернулось не то: ${await mine()}, было ${was}`);
