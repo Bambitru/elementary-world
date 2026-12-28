@@ -32,12 +32,12 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     const l = Math.hypot(...g), k = Math.min(11, 17 / Math.max(l, .001)), f = .32; rb.setLinvel({ x: v.x + (g[0] * k - v.x) * f, y: v.y + (g[1] * k - v.y) * f + G * dt, z: v.z + (g[2] * k - v.z) * f }, true); hold.at = a;
     if (hold.o.K.stand) upright(hold.o); if (!input.down) { if (now - hold.since < 170) tap(); else drop(); }
   }
-  function stuck(b, dx, dz) { // застрял ли шар: он в яме или впереди край, через который не перекатиться. На ровном месте ни песок, ни вода его не подбрасывают
-    const t = game.stage.trap; if (t && b.x > t[0] - .2 && b.x < t[1] + .2 && b.z > t[2] - .2 && b.z < t[3] + .2) return true; const h = bodies.probe([b.x, b.y - .7, b.z], [dx, 0, dz], 4.5); return !!h && Math.abs(h.normal.y) < .5;
+  function stuck(b, dx, dz) { // застрял ли шар: он в яме, впереди край, через который не перекатиться, или прошлый толчок упёрся в кучу. На ровном месте ни песок, ни вода его не подбрасывают
+    const q = game.from; if (q && Math.hypot(b.x - q[0], b.z - q[1]) < q[2] * .3) return true; const t = game.stage.trap; if (t && b.x > t[0] - .2 && b.x < t[1] + .2 && b.z > t[2] - .2 && b.z < t[3] + .2) return true; const h = bodies.probe([b.x, b.y - .7, b.z], [dx, 0, dz], 4.5); return !!h && Math.abs(h.normal.y) < .5;
   }
   function push([dx, dz], pull) { // толчок: куда и насколько оттянули, от 0 до 1
     const ball = bodies.ball, b = ball.rb.translation(), { max, up } = game.stage.kick, m = ball.rb.mass(), w = ball.rb.linvel(), help = !ball.rest && (ball.wet > 1.2 || matter.touch.grain > 6) && stuck(b, dx, dz), deep = help && ball.wet > 1.2, grain = help && matter.touch.grain > 6; // rest: шар только что вернули
-    const v = max * (.3 + .7 * pull) * (grain ? 1.15 : deep ? 1.1 : 1), lift = Math.max(up, grain ? (deep ? .75 : .38) : deep ? .5 : 0); if (ball.rest) { ball.tied = false; ball.lid = lift * v; } // из песка и воды застрявший шар подпрыгивает
+    const v = max * (.3 + .7 * pull) * (grain ? 1.15 : deep ? 1.1 : 1), lift = Math.max(up, grain ? (deep ? .75 : .38) : deep ? .5 : 0); game.from = [b.x, b.z, v]; if (ball.rest) { ball.tied = false; ball.lid = lift * v; } // из песка и воды застрявший шар подпрыгивает
     ball.rb.setLinvel({ x: w.x * .3, y: Math.min(w.y, 0) * .3, z: w.z * .3 }, true); ball.rb.applyImpulse({ x: dx * v * m, y: lift * v * m, z: dz * v * m }, true);
     game.kicks++; game.stir(); game.stuck = 0; bus.emit('kick', { ...b, power: v, pull }); game.travel.kicked(); if (!game.free) screen.pop('-10%', camera.project(b));
   }

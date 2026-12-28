@@ -19,3 +19,8 @@ test('в проходах не больше восьми буферов на з�
 import { SALTY, SOAK } from '../../src/engine/wgsl/salt.js'; import { M } from '../../src/materials.js'; import { SNAP, RESTORE } from '../../src/engine/wgsl/rewind.js';
 test('проходы соли: буферов не больше восьми, солёность лежит у капли и переживает перемотку', () => { const cfg = makeConfig(3); for (const code of [SOAK, SALTY, SNAP, RESTORE]) assert.ok((code(cfg).match(/var<storage/g) || []).length <= 8); assert.ok(M.salt > 10 && M.brine > 10 && M.saltice > 10); assert.match(SNAP(cfg), /sqrt\(/); });
 test('молот не вышибает соль из воды: сцепление рвётся только у твёрдого', () => assert.match(REACT(makeConfig(3)), /shearOf\(m\)>0\.0/));
+import { LAYERS, SINK, layered } from '../../src/engine/wgsl/sink.js';
+test('тонуть и всплывать есть чему, только когда в мире и жидкость, и что-то ещё', () => {
+  const kinds = (...l) => l.reduce((a, m) => a | 1 << M[m], 0); for (const l of [[], ['water'], ['sand'], ['sand', 'rock', 'chips'], ['water', 'steam', 'smoke'], ['lava', 'rock'], ['water', 'brine']]) assert.equal(layered(kinds(...l)), false, l.join('+')); for (const l of [['water', 'sand'], ['oil', 'water'], ['brine', 'ice'], ['oil', 'rock', 'steam'], ['lava', 'water'], ['water', 'brine', 'salt']]) assert.equal(layered(kinds(...l)), true, l.join('+')); assert.equal(layered(0xffff), true);
+  for (const code of [LAYERS, SINK]) assert.ok((code(makeConfig(3)).match(/var<storage/g) || []).length <= 8);
+});

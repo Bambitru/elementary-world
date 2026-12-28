@@ -97,7 +97,7 @@ export function createScreen(root) { // root: страница или тенев
 
   const gift = list => { const text = list.filter(Boolean).join('\n'); $('gift').hidden = !text; $('gift').textContent = text; }, dress = list => !list || !list.length ? '' : `${list.length > 1 ? 'Новые наряды' : 'Новый наряд'} для шара: ${list.map(s => s.name.toLowerCase()).join(', ')}. Надеть: меню «Ещё», «Примерочная».`;
   me.won = (r, { stage, spent, kicks, tape = 0 }) => { // r: итог из правил счёта; tape: сколько очков у записи, 0: записи нет
-    $('tapeWon').hidden = !tape; $('tapeWon').textContent = tape === r.points ? 'Смотреть запись' : `Смотреть лучшую: ${num(tape)}`;
+    const own = tape === r.points, see = $('tapeWon'), best = document.createElement('i'); see.hidden = !tape; best.textContent = 'Лучшая: '; see.lastElementChild.replaceChildren(own ? 'Запись' : best, own ? '' : num(tape)); drawIcon(see.firstElementChild, 'play'); see.dataset.tip = own ? 'Посмотреть, как вы это прошли' : `Посмотреть лучшее прохождение: ${num(tape)}`; // на узком экране слово «Лучшая» прячется, остаётся значок и число
     [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i < r.stars ? 'got' : ''; });
     const fresh = r.before && r.points > r.before;
     $('sum').replaceChildren(row('Ресурсы', spent >= .5 ? '−' + num(spent) : '0'), row('Толчки: ' + kicks, kicks ? '−' + Math.round((1 - KICK ** kicks) * 100) + '%' : '0%'), row('Очки', num(r.points), 'big'), row(fresh ? 'Новый рекорд, было' : 'Рекорд', num(fresh ? r.before : Math.max(r.before, r.points))));

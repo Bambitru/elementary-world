@@ -199,7 +199,7 @@ fn drown(i:u32,m:u32,w:f32,x:vec3f)->bool{ // озеро принимает во
   r0*=4.0; r1*=4.0; r2*=4.0; den/=max(free,0.2);
   let dt=U.dt; let tr=r0.x+r1.y+r2.z; let rho=rhoOf(m);
   var phi:f32; var bond=bond0;
-  var s0=str[i*2u]; var s1=str[i*2u+1u];
+  var s0=str[i*2u]; var s1=str[i*2u+1u]; let sink=vec3f(0.0,s0.w,0.0); // тонет или всплывает в жидкости, см. sink.js
   let G=shearOf(m)*U.K*rho; let gas=gasOf(m)>0.5; let per=thickPer(m);
   if(G>0.0){
     // сыпучее и твёрдое: сжатие копим по самой частице, иначе у края кучи пропадает трение
@@ -235,11 +235,11 @@ fn drown(i:u32,m:u32,w:f32,x:vec3f)->bool{ // озеро принимает во
   else if(per>0.0){ if(den>0.6&&sp<0.5){ v*=0.86; } }
   else if(den>0.55&&phi>0.97&&sp<0.9){ v*=0.8; r0*=0.8; r1*=0.8; r2*=0.8; }
   // шаг со столкновениями о блоки земли по каждой оси отдельно
-  var p=x+dt*v; let r=0.22*big;
+  let u=v+sink; var p=x+dt*u; let r=0.22*big;
   if(solid(x)){ p=x+vec3f(0.0,0.12,0.0); v=vec3f(0.0); }
   else {
     if(solid(vec3f(p.x+sign(v.x)*r,x.y,x.z))){ p.x=x.x; v.x=0.0; }
-    if(solid(vec3f(p.x,p.y+sign(v.y)*r,x.z))){ p.y=x.y; v.y=0.0; if(gripOf(m)>0.5){ v.x*=0.94; v.z*=0.94; } }
+    if(solid(vec3f(p.x,p.y+sign(u.y)*r,x.z))){ p.y=x.y; v.y=0.0; if(gripOf(m)>0.5){ v.x*=0.94; v.z*=0.94; } }
     if(solid(vec3f(p.x,p.y,p.z+sign(v.z)*r))){ p.z=x.z; v.z=0.0; }
   }
   for(var k=0u;k<U.nb;k++){
@@ -256,5 +256,5 @@ fn drown(i:u32,m:u32,w:f32,x:vec3f)->bool{ // озеро принимает во
   if(!live(p)||!(p.y<1e5)){ gone(i); return; } // улетело с острова или утекло за край окна
   pos[i]=vec4f(p,P.w); vel[i]=vec4f(v,T);
   aff[i*3u]=vec4f(r0,phi); aff[i*3u+1u]=vec4f(r1,bond); aff[i*3u+2u]=vec4f(r2,extra);
-  str[i*2u]=s0; str[i*2u+1u]=s1;
+  str[i*2u]=vec4f(s0.xyz,sink.y); str[i*2u+1u]=s1;
 }`;

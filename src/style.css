@@ -89,7 +89,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,calc(100cqw - 32px));padding:20px 22px 22px}
 .dlg h2{margin:0 0 12px;font:400 17px/1.35 var(--pix)}
 .dlg p{margin:0 0 16px;color:var(--dim);font-size:16px}
-.dlg .go{display:flex;flex-wrap:wrap;gap:10px}#won .go{gap:8px 7px} /* три кнопки итога в один ряд */
+.dlg .go{display:flex;flex-wrap:wrap;gap:10px}#won .go{flex-wrap:nowrap;gap:7px}#won .go .btn{white-space:nowrap}#won .go:has(#tapeWon:not([hidden])) .btn{flex:1 1 auto;padding:0 8px}#tapeWon{display:flex;align-items:center;justify-content:center;gap:7px}#tapeWon canvas{width:18px;height:18px;image-rendering:pixelated;margin-left:-3px}#tapeWon i{font-style:normal} /* три кнопки итога в один ряд */
 #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;font:400 13px/1.6 var(--pix);color:var(--dim);background:#33587c;z-index:4}
 #load b{font:400 clamp(20px,4cqw,38px)/1.3 var(--pix);color:var(--hi);text-align:center}
 #stop{z-index:5;width:min(560px,calc(100cqw - 24px));max-height:calc(100cqh - 16px);overflow:auto;touch-action:pan-y}#stopText{overflow-wrap:anywhere;color:var(--ink)}#stopTips{margin:0 0 16px;padding-left:24px;color:var(--dim);font-size:16px}#stopTips li{padding:2px 0}#fault label{display:block;margin-bottom:8px;color:var(--dim);font-size:15px}#fault .go{margin-top:14px}#faultCopy.done{background:#2f7d4a;color:var(--ink);box-shadow:inset 0 -3px 0 #1c5230,inset 0 3px 0 #4fa56c}
@@ -110,7 +110,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   .dlg .btn{height:44px;font-size:10px}
 }
 @container(max-height:480px) and (min-width:761px){#bar button{height:56px;width:62px;font-size:8px;padding:5px 1px 6px}#bar.many{grid-template-columns:repeat(var(--n),58px)}#bar.many button{height:46px;font-size:7px;padding:4px 1px 5px}#bar.many canvas{width:22px;height:22px}#bar canvas{width:27px;height:27px}#low{gap:10px;bottom:9px}}
-@container(max-width:480px){#stats{padding:11px 9px 9px}#stats b{font-size:16px}#stats small{display:none}#menu{gap:6px}.btn{padding:0 7px}.btn.icon{padding:0 6px}}
+@container(max-width:480px){#tapeWon i{display:none}#won .go .btn{font-size:9.5px}#won .go:has(#tapeWon:not([hidden])) .btn{padding:0 6px}#stats{padding:11px 9px 9px}#stats b{font-size:16px}#stats small{display:none}#menu{gap:6px}.btn{padding:0 7px}.btn.icon{padding:0 6px}}
 @container(max-width:430px){#stats{display:none}}
 @container(max-width:400px){#menu{gap:4px}#menu .btn{padding:0 5px}#menu .btn.icon{padding:0 3px}}
 @container(max-height:480px){#fault #faultText{height:58px}#stopTips{margin-bottom:8px;font-size:14px;line-height:1.3}#stopTips li{padding:0}#fault label{font-size:13px;margin-bottom:5px}#fault .go{margin-top:8px}.dlg{padding:12px 18px 14px;max-height:calc(100cqh - 14px)}.dlg h2{margin-bottom:8px;font-size:14px}#stars{margin-bottom:8px}#stars canvas{width:30px;height:30px}#sum{margin-bottom:8px;font-size:14px}#sum div{padding:2px 0}#sum .big b{font-size:16px}.dlg p{margin-bottom:9px;font-size:14px}.dlg .btn{height:36px}}
