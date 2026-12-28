@@ -322,8 +322,8 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     const p = from.map(Math.floor), st = dir.map(v => v > 0 ? 1 : -1), inv = dir.map(v => Math.abs(1 / (v || 1e-9))), t = p.map((v, i) => (dir[i] > 0 ? v + 1 - from[i] : from[i] - v) * inv[i]); let T = 0, a = 1, inside = true;
     while (T < far) { const k = land.at(...p); if (!k || k === LAND.GLASS && !all || skip && skip(p[0], p[1], p[2])) inside = false; else if (!inside) { const n = { x: 0, y: 0, z: 0 }; n['xyz'[a]] = -st[a]; return { t: T, normal: n, body: null, block: p, kind: k }; } a = t[0] < t[1] && t[0] < t[2] ? 0 : t[1] < t[2] ? 1 : 2; T = t[a]; t[a] += inv[a]; p[a] += st[a]; if (p[1] < -40 && dir[1] < 0) break; } return null;
   }
-  function probe(from, dir, far) { // короткий луч от шара: на что он опирается. Трясина не опора
-    const h = world.castRayAndGetNormal(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] }), far, true, undefined, undefined, undefined, me.ball.rb, c => byCollider.has(c.handle)), g = hitLand(from, dir, h ? h.timeOfImpact : far);
+  function probe(from, dir, far, all) { // короткий луч от шара: на что он опирается. Трясина не опора; all: стекло опора
+    const h = world.castRayAndGetNormal(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] }), far, true, undefined, undefined, undefined, me.ball.rb, c => byCollider.has(c.handle)), g = hitLand(from, dir, h ? h.timeOfImpact : far, null, all);
     return g && g.kind !== INK.MUD ? g : h ? { t: h.timeOfImpact, normal: h.normal, body: byCollider.get(h.collider.handle) } : null;
   }
   function lose(x, z, size) { // кусок страны отвалился: опоры там больше нет
