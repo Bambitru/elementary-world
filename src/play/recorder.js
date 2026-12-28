@@ -2,7 +2,7 @@
 // Время считаем шагами мира. Места хранятся ключами: между двумя ключами предмет ехал почти по прямой
 const EPS = .012, TURN = .012, WAIT = 40, STILL = 1e-4; // насколько прямая между ключами может отойти от настоящего пути, в блоках и в долях поворота; сколько точек ждут проверки
 export const LIMIT = 36000, RAW = 108000; // десять минут дела: длиннее не храним. Полчаса вместе с раздумьями: дольше не пишем
-const GAP = 72, SWEEP = 18; // одинаковые нажатия не реже этого в ленте вместе; рука, которая гребёт, нажата не меньше
+const GAP = 72, SWEEP = 18, MOMENT = 14; // одинаковые нажатия не реже этого в ленте вместе; рука, которая гребёт, нажата не меньше; короче этого сила между двумя кнопками не в счёт
 const LEAD = 60, AFTER = 45, TAIL = 20, SHORT = 30, GLIDE = 20, PULL = 40, HALF = 15; // секунда перед действием; сколько покоя оставить после дела и после движения; короче этого не вырезаем; за столько шагов курсор, камера и предметы переезжают через вырезанное; за сколько до толчка шар берут, если целились дольше; движение меряем за полсекунды
 
 const mixed = (a, b, k) => { const s = a[3] * b[3] + a[4] * b[4] + a[5] * b[5] + a[6] * b[6] < 0 ? -1 : 1, o = a.map((v, i) => i < 3 ? v + (b[i] - v) * k : v + (b[i] * s - v) * k), l = Math.hypot(o[3], o[4], o[5], o[6]) || 1; for (let i = 3; i < 7; i++) o[i] /= l; return o; };
@@ -29,9 +29,9 @@ export function createRecorder() {
   me.start = stage => { log = blank(stage); on = true; }; me.stop = () => { on = false; log = null; };
   me.mark = () => log && { log, n: log.n }; me.resume = m => { if (!m) { me.stop(); return; } log = m.log; on = m.n < RAW; cut(log, m.n); };
   const same = (row, v, eps) => row && v.every((q, i) => Math.abs(q - row[i + 1]) <= eps), step = (list, v, eps) => { if (!same(list[list.length - 1], v, eps)) list.push([log.n, ...v]); }; // пишем только перемены
-  me.input = ({ eye, dir, cam, down, start, up, tool, slow, touch, half }) => {
+  me.input = ({ eye, dir, cam, down, start, up, tool, slow, touch, force = 1, finish }) => {
     if (!on) return; if (log.n >= RAW) { on = false; return; } let k = log.tools.indexOf(tool); if (k < 0) k = log.tools.push(tool) - 1;
-    step(log.aims, [...eye, ...dir], 1e-5); step(log.cams, cam, 1e-4); step(log.keys, [(down ? 1 : 0) | (start ? 2 : 0) | (up ? 4 : 0) | (slow ? 8 : 0) | (touch ? 16 : 0) | (half ? 32 : 0), k], 0);
+    step(log.aims, [...eye, ...dir], 1e-5); step(log.cams, cam, 1e-4); step(log.keys, [(down ? 1 : 0) | (start ? 2 : 0) | (up ? 4 : 0) | (slow ? 8 : 0) | (touch ? 16 : 0) | (force === .5 ? 32 : force === 3 ? 64 : 0) | (finish ? 128 : 0), k], 0);
   };
   me.pay = (tool, units) => { if (!on) return; const l = log.pays[log.pays.length - 1]; if (l && l[0] === log.n && l[1] === tool) l[2] += units; else log.pays.push([log.n, tool, units]); };
   me.event = (kind, more = {}) => { if (on) log.events.push([log.n, kind, more]); };
@@ -59,29 +59,37 @@ export function readRecord(r, id) { // чужое, старое и испорч�
   const F = (a, w) => a instanceof Float32Array && a.length % w === 0, ok = r && typeof r === 'object' && r.v === 1 && r.id === id && r.n > 0 && r.n <= LIMIT && r.points > 0 && Array.isArray(r.tools) && F(r.aims, 7) && r.aims.length && F(r.cams, 7) && r.cams.length && r.keys instanceof Int32Array && r.keys.length % 3 === 0 && r.keys.length && Array.isArray(r.pays) && Array.isArray(r.events) && Array.isArray(r.mechs) && r.mechs.every(m => F(m, 7)) && Array.isArray(r.things) && r.things.every(t => t && t.t instanceof Int32Array && t.t.length && F(t.p, 7) && t.p.length === t.t.length * 7);
   return ok ? r : null;
 }
+const forceOf = b => b & 64 ? 3 : b & 32 ? .5 : 1;
 export function tapeOf(r) { // что было на шаге n
   const aims = rows(r.aims, 7), cams = rows(r.cams, 7), keys = rows(r.keys, 3), mechs = r.mechs.map(m => rows(m, 7));
-  const track = (slot, kind, n) => r.things.find(t => t.slot === slot && t.kind === kind && t.from <= n && t.to >= n), kicks = actsOf(r).filter(q => q.kick).map(q => [q.a, q.kick[0]]);
+  const track = (slot, kind, n) => r.things.find(t => t.slot === slot && t.kind === kind && t.from <= n && t.to >= n), kicks = actsOf(r).filter(q => q.kick && !q.key).map(q => [q.a, q.kick[0]]);
   return {
     n: r.n,
-    input(n) { const a = Math.max(0, aims.find(n)), c = Math.max(0, cams.find(n)), k = Math.max(0, keys.find(n)), b = keys.at(k, 1), now = keys.at(k, 0) === n; return { eye: [1, 2, 3].map(i => aims.at(a, i)), dir: [4, 5, 6].map(i => aims.at(a, i)), cam: [1, 2, 3, 4, 5, 6].map(i => cams.at(c, i)), down: !!(b & 1), start: now && !!(b & 2), up: now && !!(b & 4), slow: !!(b & 8), touch: !!(b & 16), half: !!(b & 32), tool: r.tools[keys.at(k, 2)], kick: kicks.some(([a, b]) => n >= a && n <= b) }; }, // kick: шар оттянут, сейчас толкнут
+    input(n) { const a = Math.max(0, aims.find(n)), c = Math.max(0, cams.find(n)), k = Math.max(0, keys.find(n)), b = keys.at(k, 1), now = keys.at(k, 0) === n; return { eye: [1, 2, 3].map(i => aims.at(a, i)), dir: [4, 5, 6].map(i => aims.at(a, i)), cam: [1, 2, 3, 4, 5, 6].map(i => cams.at(c, i)), down: !!(b & 1), start: now && !!(b & 2), up: now && !!(b & 4), slow: !!(b & 8), touch: !!(b & 16), force: forceOf(b), finish: now && !!(b & 128), tool: r.tools[keys.at(k, 2)], kick: kicks.some(([a, b]) => n >= a && n <= b) }; }, // kick: шар оттянут, сейчас толкнут
     pose(slot, kind, n) { const t = track(slot, kind, n); return t ? placeOf(t, n) : null; },
     gone: (slot, kind, n) => !track(slot, kind, n) && r.things.some(t => t.slot === slot && t.kind === kind && t.to < n), // к этому шагу предмета уже нет
     mech(k, n) { const m = mechs[k]; if (!m || !m.n) return null; const [open, fill, on, angle, turned, spin] = stateOf(m, n); return { open, fill, on: !!on, angle, turned, spin }; }
   };
 }
 
-function presses(r) { // когда кнопка была нажата: [с какого шага, по какой, инструмент, вполсилы ли]
-  const k = rows(r.keys, 3), out = []; let from = -1, tool = '', half = false; for (let i = 0; i < k.n; i++) { const down = k.at(i, 1) & 1, n = k.at(i, 0), id = r.tools[k.at(i, 2)]; if (from >= 0 && (!down || id !== tool)) { out.push([from, n, tool, half]); from = -1; } if (down && from < 0) { from = n; tool = id; half = !!(k.at(i, 1) & 32); } } if (from >= 0) out.push([from, r.n, tool, half]); return out;
+function presses(r) { // когда кнопка была нажата: [с какого шага, по какой, инструмент, части: [с какого, по какой, сила], пальцем ли]
+  const k = rows(r.keys, 3), out = []; let from = -1, tool = '', parts = [], touch = false; const stop = n => { parts[parts.length - 1][1] = n; out.push([from, n, tool, joined(parts), touch]); from = -1; };
+  for (let i = 0; i < k.n; i++) { const b = k.at(i, 1), n = k.at(i, 0), id = r.tools[k.at(i, 2)], f = forceOf(b); if (from >= 0 && (!(b & 1) || id !== tool)) stop(n); if (!(b & 1)) continue; if (from < 0) { from = n; tool = id; touch = !!(b & 16); parts = [[n, n, f]]; } else if (parts[parts.length - 1][2] !== f) { parts[parts.length - 1][1] = n; parts.push([n, n, f]); } } if (from >= 0) stop(r.n); return out;
+}
+function joined(parts) { // обе кнопки не нажать в один миг: короткий кусок между ними отходит соседу
+  parts = parts.map(p => [...p]); while (parts.length > 1) { const i = parts.findIndex(([a, b]) => b - a < MOMENT); if (i < 0) break; const [a, b] = parts[i], to = i + 1 < parts.length ? parts[i + 1] : parts[i - 1]; to[0] = Math.min(to[0], a); to[1] = Math.max(to[1], b); parts.splice(i, 1); } return parts.reduce((out, p) => { const l = out[out.length - 1]; if (l && l[2] === p[2]) l[1] = p[1]; else out.push(p); return out; }, []);
 }
 function actsOf(r) { // нажатия и что из них вышло. kick и grab: события, units: сколько потрачено, sweep: рука гребла. Нажатие без последствий не дело: idle
-  return presses(r).map(([a, b, id, half]) => { const near = r.events.filter(([n]) => n >= a && n <= b + 1), kick = near.find(e => e[1] === 'kick') || null, grab = near.find(e => e[1] === 'grab') || null, units = r.pays.reduce((s, [n, tool, u]) => s + (tool === id && n >= a && n <= b ? u : 0), 0), sweep = id === 'hand' && !kick && !grab && b - a >= SWEEP; return { a, b, id, half, kick, grab, units, sweep, idle: !kick && !grab && !(units > 0) && !sweep }; });
+  const k = rows(r.keys, 3), taps = r.events.filter(([n, kind]) => { if (kind !== 'kick') return false; const i = k.find(n); return i >= 0 && k.at(i, 0) === n && !!(k.at(i, 1) & 128); }), solo = taps.map(e => { const i = k.find(e[0]); return { a: e[0], b: e[0], id: r.tools[k.at(i, 2)], parts: [], kick: e, key: true, touch: !!(k.at(i, 1) & 16), grab: null, units: 0, sweep: false, idle: false }; }); // толчки клавишей C: у них нет нажатия
+  return [...presses(r).map(([a, b, id, parts, touch]) => { const near = r.events.filter(e => e[0] >= a && e[0] <= b + 1 && !taps.includes(e)), kick = near.find(e => e[1] === 'kick') || null, grab = near.find(e => e[1] === 'grab') || null, units = r.pays.reduce((s, [n, tool, u]) => s + (tool === id && n >= a && n <= b ? u : 0), 0), sweep = id === 'hand' && !kick && !grab && b - a >= SWEEP; return { a, b, id, parts, touch, kick, grab, units, sweep, idle: !kick && !grab && !(units > 0) && !sweep }; }), ...solo].sort((p, q) => p.a - q.a);
 }
-// Лента действий: { id: инструмент, 'kick' или 'return', from, to: шаги, secs: сколько держали, times: сколько нажатий, what: что взяла рука, power: сила толчка }
+// Лента действий: { id: инструмент, 'kick' или 'return', from, to: шаги, secs: сколько держали, times: сколько нажатий, what: что взяла рука, power: сила толчка,
+// force: .5 вполсилы или 3 втрое, touch: пальцем, key: толчок клавишей C }
 export function stepsOf(r) {
   const list = []; for (const [n, kind] of r.events) if (kind === 'return') list.push({ id: 'return', from: n, to: n, secs: 0, times: 1 });
-  for (const { a, b, id, half, kick, grab, units, sweep } of actsOf(r)) { const one = { id, from: a, to: b, secs: (b - a) / 60, times: 1 }; if (kick) list.push({ ...one, id: 'kick', to: kick[0], power: kick[2].power }); else if (grab) list.push({ ...one, what: grab[2].what }); else if (units > 0) list.push({ ...one, units, ...(half ? { half } : {}) }); else if (sweep) list.push({ ...one, what: 'sweep' }); }
-  list.sort((a, b) => a.from - b.from); const out = []; for (const s of list) { const l = out[out.length - 1]; if (l && l.id === s.id && l.half === s.half && s.units && l.units && s.from - l.to < GAP) { l.to = s.to; l.secs += s.secs; l.times++; l.units += s.units; } else out.push({ ...s }); } return out;
+  const paid = (id, a, b) => r.pays.reduce((s, [n, tool, u]) => s + (tool === id && n >= a && n < b ? u : 0), 0);
+  for (const { a, b, id, parts, touch, key, kick, grab, units, sweep } of actsOf(r)) { const one = { id, from: a, to: b, secs: (b - a) / 60, times: 1, ...(touch ? { touch } : {}) }; if (kick) list.push({ ...one, id: 'kick', to: kick[0], power: kick[2].power, ...(key && !touch ? { key } : {}) }); else if (grab) list.push({ ...one, what: grab[2].what }); else if (units > 0) for (const [from, to, force] of parts) { const u = parts.length > 1 ? paid(id, from, to) : units; list.push({ ...one, from, to, secs: (to - from) / 60, units: u, ...(force !== 1 ? { force } : {}) }); } else if (sweep) list.push({ ...one, what: 'sweep' }); }
+  list.sort((a, b) => a.from - b.from); const out = []; for (const s of list) { const l = out[out.length - 1]; if (l && l.id === s.id && l.force === s.force && s.units && l.units && s.from - l.to < GAP) { l.to = s.to; l.secs += s.secs; l.times++; l.units += s.units; } else out.push({ ...s }); } return out;
 }
 
 // ---------- без раздумий ----------
@@ -100,7 +108,7 @@ function needed(r, acts, back) {
 }
 const ease = k => k * k * (3 - 2 * k), line = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), aim = (a, b, k) => { const v = line(a, b, k), l = Math.hypot(v[3], v[4], v[5]) || 1; return [v[0], v[1], v[2], v[3] / l, v[4] / l, v[5] / l]; };
 function quick(r) { // целился долго: курсор едет к шару, берёт его и сразу тянет туда, куда игрок толкнул. На всё это секунда
-  const long = actsOf(r).filter(q => q.kick && q.kick[0] - q.a > LEAD); if (!long.length) return r; const aims = [], keys = [], a = rows(r.aims, 7), k = rows(r.keys, 3), at = n => a.row(Math.max(0, a.find(n)));
+  const long = actsOf(r).filter(q => q.kick && !q.key && q.kick[0] - q.a > LEAD); if (!long.length) return r; const aims = [], keys = [], a = rows(r.aims, 7), k = rows(r.keys, 3), at = n => a.row(Math.max(0, a.find(n)));
   const cut = long.map(q => { const end = q.kick[0], from = end - PULL; return { a: q.a, from, lead: end - LEAD, free: from + GLIDE, ball: at(q.a) }; }), aimed = n => { const c = cut.find(c => n >= c.lead && n < c.free); return !c ? at(n) : n <= c.from ? aim(at(n), c.ball, ease((n - c.lead) / (c.from - c.lead))) : aim(c.ball, at(n), ease((n - c.from) / GLIDE)); };
   const steps = new Set(); for (let i = 0; i < a.n; i++) steps.add(a.at(i, 0)); for (const c of cut) for (let n = c.lead; n <= c.free; n++) steps.add(n); for (const n of [...steps].sort((x, y) => x - y)) aims.push(n, ...aimed(n));
   const free = n => cut.some(c => n >= c.a && n < c.from); for (let i = 0; i < k.n; i++) { const n = k.at(i, 0); keys.push([n, free(n) ? k.at(i, 1) & ~7 : k.at(i, 1), k.at(i, 2)]); } for (const c of cut) { const i = k.find(c.from), bits = k.at(i, 1) & ~7, tool = k.at(i, 2); for (const [n, more] of [[c.from, 3], [c.from + 1, 1]]) { const j = keys.findIndex(q => q[0] === n); if (j >= 0) keys.splice(j, 1); keys.push([n, bits | more, tool]); } }
