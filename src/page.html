@@ -103,7 +103,8 @@
   <div class="go"><button class="btn main" id="skinsClose" type="button">Закрыть</button><p id="skinsCount"></p></div>
 </div>
 <div id="load"><b>Элементарный мир</b><span>Собираю остров…</span></div>
-<div id="stop" class="box dlg" role="alert" hidden><h2>Не получилось</h2><p id="stopText"></p></div>
+<div id="stop" class="box dlg" role="alert" aria-labelledby="stopTitle" hidden><h2 id="stopTitle">Не получилось</h2><p id="stopText"></p><ol id="stopTips" hidden></ol>
+  <div id="fault" hidden><label for="faultText">Не помогло? Пришлите эти данные тому, кто дал вам игру: по ним видно причину. В них только ошибка, браузер и видеокарта.</label><textarea id="faultText" readonly rows="6" spellcheck="false"></textarea><div class="go"><button class="btn main" id="faultCopy" type="button">Скопировать данные</button><button class="btn" id="faultAgain" type="button">Попробовать снова</button></div></div></div>
 </div></div>
 <script>/*SCRIPT*/</script>
 </body>

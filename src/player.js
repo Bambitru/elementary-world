@@ -26,6 +26,7 @@ import { MODES } from './sound/speaker.js';
 import { HALF } from './play/halves.js';
 import { CHANGES } from './materials.js';
 import { jitter } from './math.js';
+import { RELEASE } from './release.js';
 
 // n: какой по счёту игрок; seat: его место на странице; room: общее для всех, что знает main.js
 export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
@@ -43,7 +44,7 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
 
   // ---------- шаг и кадр ----------
   const me = {}, view = { pause: false, slow: false, heat: false, hold: false }; let mix = 1, holdBack = false, clock = 0; // clock: время по шагам мира, в миллисекундах. По нему работают инструменты, поэтому запись повторяется точно
-  game.onLoad = (toolsOnly, found) => { if (!toolsOnly) { mine = ''; if (game.travel.on) map.set(game.land); map.toggle(false); if (!game.showing) rewind.clear(); tools.reset(); if (FLIGHT && !game.showing && tools.stage !== game.stage && !(game.world && game.world.maze)) camera.intro(); } screen.toolbar(game.tools, game.stage.price, take); hands(); if (found) { tools.choose(found, true); return; } if (game.tools.length && !(toolsOnly && game.tools.includes(tools.id))) tools.choose(game.tools.includes(tools.id) && !toolsOnly && tools.stage === game.stage ? tools.id : game.tools[0], true); else screen.picked(tools.id); tools.stage = game.stage; };
+  game.onLoad = (toolsOnly, found) => { if (!toolsOnly) { room.box.note(`${n ? 'второй игрок, ' : ''}этап ${game.stage.id}`); mine = ''; if (game.travel.on) map.set(game.land); map.toggle(false); if (!game.showing) rewind.clear(); tools.reset(); if (FLIGHT && !game.showing && tools.stage !== game.stage && !(game.world && game.world.maze)) camera.intro(); } screen.toolbar(game.tools, game.stage.price, take); hands(); if (found) { tools.choose(found, true); return; } if (game.tools.length && !(toolsOnly && game.tools.includes(tools.id))) tools.choose(game.tools.includes(tools.id) && !toolsOnly && tools.stage === game.stage ? tools.id : game.tools[0], true); else screen.picked(tools.id); tools.stage = game.stage; };
   const actor = createActor({ game, tools, input, camera, bodies, bus }), tips = createTips({ game, screen, input, camera, tools, actor }), replay = createReplay({ game, screen, input, camera, tools, bodies }), shown = () => tips.on || replay.on; // подсказка по шагам и робот, который умеет проходить этапы
   game.onBack = () => { if (!game.showing) rewind.clear(); tools.reset(); input.release(); mix = 1; acc = 0; }; // мир вернули к закладке: лента про другое прошлое
   let mine = ''; /* инструмент, который игрок уже выбирал на этом этапе сам */ const taps = () => fingers.on || game.free, take = id => { // инструмент с панели. Где правая кнопка занята, половину включает второе касание. Первое только рассказывает про инструмент, даже если он уже в руке
@@ -105,10 +106,11 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
     tips.check(); replay.check(); if (replay.on) { replay.track(); screen.replayAt(replay.at()); } screen.ghost(shown() ? input : null, input.down); screen.tick(now); screen.spin(now); if (!view.pause && !view.hold) game.tickUndo(seconds); game.tickCountry(seconds); if (map.shown) { const b = bodies.ball.rb.translation(); map.tick(camera, b); } if (now - fpsAt > 500) { const fps = frames * 1000 / (now - fpsAt); fpsAt = now; frames = 0; every(now, fps); }
   }
   let tipped = false, tired = 0;
+  let pace_ = 0; me.facts = () => [`точность ${S}, красивая графика ${draw.rich ? 'да' : draw.refused ? 'не подошла: ' + draw.refused.slice(0, 120) : 'нет'}, предел кубиков ${Math.round(matter.budget)}, картинка ${draw.size.join('×')}, буферы ${Math.round(gpu.taken / 1048576)} МБ`, `этап ${game.stage ? game.stage.id : 'не выбран'}, идёт ${Math.round(matter.frame / 60)} с, кубиков ${Math.round(matter.alive())}, предметов ${bodies.list.filter(Boolean).length}, кадров в секунду ${Math.round(pace_)}${matter.time.known ? `, физика ${matter.time.sim.toFixed(1)} мс, картинка ${matter.time.draw.toFixed(1)} мс` : ''}`, gpu.error && `ошибка видеокарты: ${gpu.error}`]; // для данных об ошибке
   function every(now, fps) { // дважды в секунду
-    hands(); screen.fps(fps); draw.tune(fps); screen.canRewind(rewind.length > 1 || rewind.active || fresh()); const t = matter.time;
+    pace_ = fps; hands(); screen.fps(fps); draw.tune(fps); screen.canRewind(rewind.length > 1 || rewind.active || fresh()); const t = matter.time;
     if (!view.pause && !view.slow && !rewind.active && now - begun > 6000) { const p = pace.tick({ fps, alive: matter.alive(), budget: matter.budget, ms: t.known && t.sim + Math.min(t.draw, 4) }); if (p.budget !== matter.budget) { matter.budget = p.budget; remember({ budget: Math.round(p.budget) }); } if (p.coarse && S > 3) room.lighten(); if (p.roomy && hardware().coarse) remember({ coarse: undefined }); }
-    const n = v => Math.round(v).toLocaleString('ru-RU'); screen.info(gpu.error && !draw.refused ? 'Ошибка: ' + gpu.error.slice(0, 120) : `Кубиков: ${n(matter.alive())} из ${n(matter.budget)}\nПредметов: ${bodies.list.filter(Boolean).length}\n${t.known ? `Физика ${t.sim.toFixed(1)} мс, картинка ${t.draw.toFixed(1)} мс\n` : ''}Видеокарта: ${gpu.name}`);
+    const n = v => Math.round(v).toLocaleString('ru-RU'); screen.info(gpu.error && !draw.refused ? 'Ошибка: ' + gpu.error.slice(0, 120) : `Кубиков: ${n(matter.alive())} из ${n(matter.budget)}\nПредметов: ${bodies.list.filter(Boolean).length}\n${t.known ? `Физика ${t.sim.toFixed(1)} мс, картинка ${t.draw.toFixed(1)} мс\n` : ''}Видеокарта: ${gpu.name}\nВыпуск ${RELEASE}`);
     tired = draw.strained() && fps < 28 && !view.pause ? tired + 1 : 0; if (tired === 16) screen.hint('Красивая графика тяжела для этой видеокарты. Выключить её можно в меню «Ещё»', 10000);
     if (!tipped && gpu.windowsBuiltIn && fps < 45 && now - begun > 12000) { tipped = true; screen.hint('Игра идёт на встроенной видеокарте. Как включить мощную, написано в меню «Ещё»', 9000); }
   }

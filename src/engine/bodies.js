@@ -29,7 +29,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     const vox = new Uint8Array(dim ** 3).fill(1); if (K.shape) for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) vox[k] = K.shape(a, b, c, dim) ? 1 : 0;
     if (round) { const r = dim / 2; for (let k = 0, c = 0; c < dim; c++) for (let b = 0; b < dim; b++) for (let a = 0; a < dim; a++, k++) vox[k] = Math.hypot(a + .5 - r, b + .5 - r, c + .5 - r) <= r ? 1 : 0; } return vox;
   }
-  function make(kind, x, y, z, { vox, rot, pinned = false, together = '', back = false, T = KINDS[kind].born ?? AIR } = {}) { // pinned: приколот к месту, пока цел; together: если тронуть один, остальные рядом треснут ('crack') или упадут ('fall'); back: упав с острова, вернётся на место; T: температура
+  function make(kind, x, y, z, { vox, rot, pinned = false, together = '', back = false, T = KINDS[kind].born ?? AIR } = {}) { // pinned: приколот к месту, пока цел; together: если тронуть один, остальные рядом треснут ('crack') или упадут ('fall'), а сцепленные льдом держатся друг за друга ('frozen'); back: упав с острова, вернётся на место; T: температура
     const slot = freeSlot(); if (slot < 0) return null; const K = KINDS[kind], isBall = kind === 'ball', round = isBall || !!K.round, dim = round ? 3 * S : VB, D = RAPIER.RigidBodyDesc; // шар: полтора блока в поперечнике
     const d = (K.fixed ? D.kinematicPositionBased() : pinned ? D.fixed() : D.dynamic()).setTranslation(x, y, z).setCanSleep(true).setCcdEnabled(true).setLinearDamping(.05).setAngularDamping(round ? .35 : .25); if (rot) d.setRotation(rot);
     const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, round, vox: vox || whole(K, dim, round), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, together, back: back && [x, y, z], on: false, fuse: 0, force: null };
@@ -42,7 +42,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     o.mass = o.fixed || o.pinned ? 1e9 : o.rb.mass() || 1; o.dirty = true; // для видеокарты неподвижное неподъёмно
   }
   const many = o => o.vox.reduce((a, v) => a + v, 0);
-  function free(o) { if (!o.pinned) return; o.pinned = false; if (o.together) { const how = o.together; o.together = ''; collapse(o, how); } o.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.mass = o.rb.mass() || 1; o.age = 0; o.used = []; o.now = o.mean = null; me.newborn.push(o.slot); } // отколоть от места
+  function free(o) { if (!o.pinned) return; o.pinned = false; const how = o.together; o.together = ''; if (how === 'frozen') hang(); else if (how) collapse(o, how); o.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.mass = o.rb.mass() || 1; o.age = 0; o.used = []; o.now = o.mean = null; me.newborn.push(o.slot); } // отколоть от места
   function move(o, [x, y, z], q) { o.rb.setNextKinematicTranslation({ x, y, z }); if (q) o.rb.setNextKinematicRotation(q); }
   function slick(o, on) { if (!!o.slick === on || me.list[o.slot] !== o) return; o.slick = on; for (let i = 0; i < o.rb.numColliders(); i++) { const c = o.rb.collider(i); c.setFriction(on ? .05 : o.K.friction); c.setFrictionCombineRule(on ? RAPIER.CoefficientCombineRule.Min : RAPIER.CoefficientCombineRule.Average); } } // под магнитом железо скользит, а не цепляется
   function dress(s) { me.skin = s; if (me.ball) me.ball.dirty = true; }
@@ -56,30 +56,53 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   const each = (n, fn) => { for (let k = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, k++) fn((x + .5) / n - .5, (y + .5) / n - .5, (z + .5) / n - .5, k); };
 
   // Отколоть кубики, для которых test верен. Отпавшие части становятся отдельными предметами, мелочь рассыпается
-  function chip(o, test, { push = [0, 0, 0], matter, temp, dust = 0 } = {}) {
-    own(o); const n = o.dim, t = o.rb.translation(), q = o.rb.rotation(), v = o.rb.linvel(), w = o.rb.angvel(); let cut = 0;
-    const throwOut = (k, x, y, z) => {
+  const crumbler = (o, { push = [0, 0, 0], matter, temp, dust = 0 } = {}) => { // куда летит крошка от этого предмета
+    const t = o.rb.translation(), q = o.rb.rotation(), v = o.rb.linvel(), w = o.rb.angvel(); return (k, x, y, z) => {
       if (dust && Math.random() < dust) return; const r = qmul(q, [x, y, z]), a = [v.x + w.y * r[2] - w.z * r[1], v.y + w.z * r[0] - w.x * r[2], v.z + w.x * r[1] - w.y * r[0]];
       spit((t.x + r[0]) * S, (t.y + r[1]) * S, (t.z + r[2]) * S, matter ?? o.K.crumb, (a[0] + jitter(2.2) + push[0]) * S, (a[1] + jitter(2.2) + push[1]) * S, (a[2] + jitter(2.2) + push[2]) * S, temp ?? o.T[k]);
     };
-    each(n, (x, y, z, k) => { if (o.vox[k] && test(x, y, z, k)) { o.vox[k] = 0; throwOut(k, x, y, z); cut++; } }); if (!cut) return 0;
-    const seen = new Int32Array(n ** 3).fill(-1), parts = []; // какие куски ещё держатся вместе
+  };
+  function pieces(o) { // какие куски предмета ещё держатся вместе
+    const n = o.dim, seen = new Int32Array(n ** 3).fill(-1), parts = [];
     for (let s = 0; s < seen.length; s++) if (o.vox[s] && seen[s] < 0) {
       const id = parts.length, stack = [s]; let c = 0; seen[s] = id;
       while (stack.length) { const k = stack.pop(), x = k % n, y = (k / n | 0) % n, z = k / (n * n) | 0; c++; for (const d of SIX) { const X = x + d[0], Y = y + d[1], Z = z + d[2]; if (X < 0 || Y < 0 || Z < 0 || X >= n || Y >= n || Z >= n) continue; const m = X + n * (Y + n * Z); if (o.vox[m] && seen[m] < 0) { seen[m] = id; stack.push(m); } } }
       parts.push({ id, c });
     }
-    parts.sort((a, b) => b.c - a.c); const least = n ** 3 * (dust ? .42 : o.K.scrap || .06); // после молота мелкие остатки рассыпаются
-    parts.forEach((p, i) => {
-      if (p.c >= least && (i === 0 || freeSlot() >= 0)) {
-        if (i === 0) return; const vox = new Uint8Array(n ** 3); for (let k = 0; k < vox.length; k++) if (seen[k] === p.id) { vox[k] = 1; o.vox[k] = 0; }
-        const c = make(o.kind, t.x, t.y, t.z, { vox, rot: q }); c.T.set(o.T); c.hot = o.hot; c.avgT = o.avgT; c.rb.setLinvel(v, true); c.rb.setAngvel(w, true);
-      } else each(n, (x, y, z, k) => { if (seen[k] === p.id) { o.vox[k] = 0; throwOut(k, x, y, z); } });
-    });
+    return { seen, parts: parts.sort((a, b) => b.c - a.c) };
+  }
+  function piece(o, seen, id) { // кусок становится отдельным предметом
+    const n = o.dim, t = o.rb.translation(), vox = new Uint8Array(n ** 3); for (let k = 0; k < vox.length; k++) if (seen[k] === id) { vox[k] = 1; o.vox[k] = 0; }
+    const c = make(o.kind, t.x, t.y, t.z, { vox, rot: o.rb.rotation() }); c.T.set(o.T); c.hot = o.hot; c.avgT = o.avgT; c.rb.setLinvel(o.rb.linvel(), true); c.rb.setAngvel(o.rb.angvel(), true);
+  }
+  const least = (o, dust) => o.dim ** 3 * (dust ? .42 : o.K.scrap || .06), crumble = (o, seen, id, drop) => each(o.dim, (x, y, z, k) => { if (seen[k] === id) { o.vox[k] = 0; drop(k, x, y, z); } }); // после молота мелкие остатки рассыпаются
+  function chip(o, test, how = {}) {
+    own(o); const drop = crumbler(o, how); let cut = 0; each(o.dim, (x, y, z, k) => { if (o.vox[k] && test(x, y, z, k)) { o.vox[k] = 0; drop(k, x, y, z); cut++; } }); if (!cut) return 0;
+    if (frozen(o)) { hang(how, o); return cut; } const { seen, parts } = pieces(o), min = least(o, how.dust);
+    parts.forEach((p, i) => { if (p.c < min || i && freeSlot() < 0) crumble(o, seen, p.id, drop); else if (i) piece(o, seen, p.id); });
     if (!o.vox.some(v => v)) kill(o); else { shape(o); if (o.pinned && many(o) < o.full * .75) free(o); } return cut;
   }
+
+  // ---------- сцепленный лёд ----------
+  // Глыбы держатся друг за друга и за землю, как в иглу: снизу можно прожечь ход, а свод останется. Падает только то, что отрезали от всего
+  const frozen = o => o.pinned && o.together === 'frozen' && me.list[o.slot] === o; let hanging = false;
+  function grip() { // какие кубики сцепленных глыб держатся: касаются земли или кубика, который держится. [глыба, отметки]
+    const all = me.list.filter(o => o && frozen(o)), n = VB, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; if (!all.length) return [];
+    const cells = all.map(o => { const t = o.rb.translation(), c = [t.x, t.y, t.z].map(v => Math.round((v - .5) * n)); c.forEach((v, a) => { lo[a] = Math.min(lo[a], v); hi[a] = Math.max(hi[a], v + n); }); return c; }), [W, H, D] = hi.map((v, a) => v - lo[a]), ice = new Uint8Array(W * H * D), firm = new Uint8Array(W * H * D), queue = [];
+    const walk = (i, fn) => { const [a, b, c] = cells[i].map((v, k) => v - lo[k]); for (let k = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, k++) fn(k, a + x + W * (b + y + H * (c + z)), x, y, z); }, rock = (i, x, y, z) => land.at(Math.floor((cells[i][0] + x) / n), Math.floor((cells[i][1] + y) / n), Math.floor((cells[i][2] + z) / n));
+    all.forEach((o, i) => walk(i, (k, m, x, y, z) => { if (!o.vox[k]) return; ice[m] = 1; if (!x && rock(i, -1, y, z) || x === n - 1 && rock(i, n, y, z) || !y && rock(i, x, -1, z) || y === n - 1 && rock(i, x, n, z) || !z && rock(i, x, y, -1) || z === n - 1 && rock(i, x, y, n)) { firm[m] = 1; queue.push(m); } }));
+    const add = m => { if (ice[m] && !firm[m]) { firm[m] = 1; queue.push(m); } }; while (queue.length) { const m = queue.pop(), x = m % W, y = (m / W | 0) % H, z = m / (W * H) | 0; if (x) add(m - 1); if (x < W - 1) add(m + 1); if (y) add(m - W); if (y < H - 1) add(m + W); if (z) add(m - W * H); if (z < D - 1) add(m + W * H); }
+    return all.map((o, i) => { const held = new Uint8Array(n ** 3); walk(i, (k, m) => { held[k] = firm[m]; }); return [o, held]; });
+  }
+  function hang(how = {}, hit = null) { // hit: у этой глыбы кубиков стало меньше
+    if (hanging) return; hanging = true; let again = true; for (let go = 0; again && go < 4; go++) { again = false; for (const [o, held] of grip()) {
+      const { seen, parts } = pieces(o), firm = new Set(); for (let k = 0; k < held.length; k++) if (o.vox[k] && held[k]) firm.add(seen[k]); const loose = parts.filter(p => !firm.has(p.id)), tiny = parts.filter(p => firm.has(p.id) && p.c < o.dim ** 3 * .05), stays = parts.length > loose.length + tiny.length;
+      if (!loose.length && !tiny.length) { if (o === hit && !go) o.vox.some(v => v) ? shape(o) : kill(o); continue; } own(o); const drop = crumbler(o, how), min = least(o, how.dust); for (const p of tiny) { crumble(o, seen, p.id, drop); again = true; } // за крошку никто не держится
+      loose.forEach((p, i) => { if (p.c < min || (stays || i) && freeSlot() < 0) crumble(o, seen, p.id, drop); else if (stays || i) piece(o, seen, p.id); }); if (!o.vox.some(v => v)) kill(o); else { shape(o); if (!stays) free(o); }
+    } } hanging = false;
+  }
   function collapse(o, how) { // стенка держится вся или рушится вся
-    const t = o.rb.translation(); if (how !== 'fall') bus.emit('crack', { x: t.x, y: t.y, z: t.z, power: 70, kind: 'hit', what: o.kind }); for (const c of [...me.list]) { if (!c || !c.together || me.list[c.slot] !== c) continue; const q = c.rb.translation(); if (Math.hypot(q.x - t.x, q.y - t.y, q.z - t.z) > 1.5) continue; if (how === 'fall') { free(c); continue; } const n = c.dim; chip(c, (x, y, z) => hash3(x * n | 0, y * n | 0, z * n | 0) < .8, { push: [0, .5, 0], dust: Math.max(.86, c.K.dust || 0) }); }
+    const t = o.rb.translation(); if (how !== 'fall') bus.emit('crack', { x: t.x, y: t.y, z: t.z, power: 70, kind: 'hit', what: o.kind }); for (const c of [...me.list]) { if (!c || c.together !== how || me.list[c.slot] !== c) continue; const q = c.rb.translation(); if (Math.hypot(q.x - t.x, q.y - t.y, q.z - t.z) > 1.5) continue; if (how === 'fall') { free(c); continue; } const n = c.dim; chip(c, (x, y, z) => hash3(x * n | 0, y * n | 0, z * n | 0) < .8, { push: [0, .5, 0], dust: Math.max(.86, c.K.dust || 0) }); }
   }
   function strike(p, R, dust, force = 1) { // молот бьёт по площади: крошит всё хрупкое рядом с местом удара
     let got = 0, what; for (const o of [...me.list]) {
