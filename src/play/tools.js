@@ -38,8 +38,8 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
   function stuck(b, dx, dz) { // застрял ли шар: он в яме, впереди край, через который не перекатиться, или прошлый толчок упёрся в кучу. На ровном месте ни песок, ни вода его не подбрасывают
     if (b.y < (game.stage.hop || 0)) return false; /* в «Сосудах» через край прыгают, только когда вода уже подняла шар: иначе хватило бы двух толчков без воды */ const q = game.from; if (q && Math.hypot(b.x - q[0], b.z - q[1]) < q[2] * .3) return true; const t = game.stage.trap; if (t && b.x > t[0] - .2 && b.x < t[1] + .2 && b.z > t[2] - .2 && b.z < t[3] + .2 && (b.y < (game.stage.trapTop ?? 4.6) || !bodies.probe([b.x, b.y, b.z], [0, -1, 0], 1, true))) return true; /* в самой яме или на горке посреди неё, а не на твёрдом краю */ const h = bodies.probe([b.x, b.y - .7, b.z], [dx, 0, dz], 1.8); return !!h && Math.abs(h.normal.y) < .5;
   }
-  function propped(ball, b) { // есть ли шару от чего оттолкнуться: под ним земля или предмет, он плывёт, лежит в песке или висит на струе вентилятора. Капля воды на лету не считается
-    return ball.rest > 0 || ball.wet > 3 || matter.touch.grain > 60 || game.gear.lifted.includes(ball) || !!bodies.probe([b.x, b.y, b.z], [0, -1, 0], 1.1, true);
+  function propped(ball, b) { // есть ли шару от чего оттолкнуться: под ним земля или предмет, он плывёт, лежит в песке, висит на струе вентилятора или застрял между камнями и не падает. Капля воды на лету не считается
+    return ball.rest > 0 || game.steady > 2 || ball.wet > 3 || matter.touch.grain > 60 || game.gear.lifted.includes(ball) || !!bodies.probe([b.x, b.y, b.z], [0, -1, 0], 1.1, true);
   }
   function push([dx, dz], pull) { // толчок: куда и насколько оттянули, от 0 до 1
     const ball = bodies.ball, b = ball.rb.translation(); if (!game.free && !me.aim && !propped(ball, b)) { screen.hint('В воздухе шар не толкнуть: ему не от чего оттолкнуться', 2500); return; } /* иначе ямы перелетали бы частыми толчками. В показе решает запись */
