@@ -186,8 +186,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #dusk{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#12307c00 46%,#12307c70 100%);opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}.slowed #dusk{opacity:1;visibility:visible;transition:opacity .2s}
 #talk{display:contents}#lull{display:none}
 .touch #talk{display:flex;align-items:flex-end;justify-content:center;gap:12px;width:100%;padding:0 18px}.touch #hint{margin:0 auto}
-@container(max-width:760px){.touch #talk{padding:0 13px;gap:13px}}
-@container(max-height:480px){.touch:not(.rolls) #talk{flex:1 1 300px;width:auto;padding:0 0 3px 4px}#game.touch:not(.rolls) #hint.on{flex:0 1 auto}#lull canvas{width:26px;height:26px}#lull{gap:6px!important}}
+@container(max-width:760px){.touch #talk{padding:0 13px;gap:13px}#lull{font-size:8.5px}}
+@container(max-height:480px){.touch:not(.rolls) #talk{flex:1 1 300px;width:auto;padding:0 0 3px 4px}#game.touch:not(.rolls) #hint.on{flex:0 1 auto}#lull canvas{width:26px;height:26px}#lull{gap:6px!important;font-size:7px}}
 .touch #lull:not([hidden]){display:flex;flex:none;flex-direction:column;align-items:center;justify-content:center;gap:9px;pointer-events:auto}#lull canvas{width:36px;height:36px;image-rendering:pixelated}.slowed #lull{background:#3b63c4;box-shadow:0 0 0 4px var(--edge),inset 0 5px 0 #274690}
 /* книга открытий */
 #book{width:min(900px,calc(100cqw - 28px));max-height:calc(100cqh - 28px);overflow:auto;z-index:5;background:#15273bf7}
@@ -220,7 +220,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @container(max-width:519px){#rack{grid-template-columns:repeat(3,minmax(0,1fr))}.skin b{font-size:13px}#skins{padding:14px 14px 16px}#skins h2{font-size:15px;margin-bottom:9px}#skins .go{margin:0 -14px -16px;padding:10px 14px 12px;bottom:-16px}#skins .go p{font-size:13.5px}}
 @container(max-height:520px) and (min-width:761px){#skins{padding:12px 16px}#skins .go{margin:0 -16px -12px;padding:8px 16px 10px;bottom:-12px}#fit{grid-template-columns:200px 1fr;margin-bottom:10px;align-items:start}#mirror canvas{width:84px;height:84px}#mirror{gap:6px;padding:8px;min-height:212px}#mirror b{font-size:17px}#mirror p{font-size:14px;margin-top:2px}#mirror small{font-size:13px;margin-top:4px}#rack{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.skin{padding:6px 3px}.skin canvas{width:44px;height:44px}.skin b{font-size:12.5px}}
 /* записи: поле для чужой строки, список */
-#tapes{width:min(700px,calc(100cqw - 28px));max-height:calc(100cqh - 28px);overflow:auto;z-index:6;background:#15273b}
+#tapes{width:min(780px,calc(100cqw - 28px));max-height:calc(100cqh - 28px);overflow:auto;z-index:6;background:#15273b}
 #tapesNews{margin:0 0 14px;padding:10px 14px;background:#22405c;box-shadow:inset 0 0 0 2px var(--hi);color:var(--ink)}
 #inbox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;align-items:stretch;margin-bottom:6px}#inbox label{grid-column:1/-1;font-size:16px;color:var(--ink)}#inbox .btn{height:auto;min-height:44px}
 #letter,.line,#tapeLine,#faultText{display:block;width:100%;margin:0;padding:0 10px;resize:none;border:0 solid transparent;border-width:8px 0;border-radius:0;background:#0c1826;outline:2px solid #42698e;outline-offset:-2px;color:var(--ink);font:500 16px/1.35 ui-monospace,Consolas,monospace;word-break:break-all;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;touch-action:auto}#letter:focus{outline-color:var(--hi)}#letter::placeholder{color:#8ea3b8;font-family:"Segoe UI",Roboto,system-ui,sans-serif}
@@ -230,9 +230,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .reel{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:8px 10px;margin-bottom:6px;background:#22405c}.reel.here{box-shadow:inset 0 0 0 2px #6f95ba}
 .reel>i{display:grid;place-items:center;height:40px;background:#2b4a69;box-shadow:inset 0 -3px 0 #1a3048,inset 0 3px 0 #42698e;font:400 12px/1 var(--pix)}
 .reel b{display:block;font-size:16.5px;font-weight:600;line-height:1.25}.reel small{display:block;font-size:14.5px;line-height:1.35;color:var(--dim);font-variant-numeric:tabular-nums}
-.reel .acts{display:flex;gap:6px}.acts .btn{height:40px;font-size:10px;padding:0 11px;background:#2f5377}.acts .btn.main{background:var(--hi)}.acts .cross{padding:0 12px;font:600 20px/1 system-ui,sans-serif}.reel .line{grid-column:1/-1}
+.reel .acts{display:flex;gap:6px}.acts .btn{height:40px;font-size:10px;padding:0 11px;background:#2f5377}.acts .btn.main{background:var(--hi)}.acts .cross{padding:0 12px;font:600 20px/1 system-ui,sans-serif}#reels .more{display:block;width:100%;height:38px;font-size:10px;margin-bottom:6px}.reel .line{grid-column:1/-1}
 #tapes .go{position:sticky;bottom:-22px;margin:0 -22px -22px;padding:12px 22px 16px;background:linear-gradient(#15273b00,#15273b 9px)}
-@container(max-width:600px){#tapes{padding:14px 14px 16px}#tapes h2{font-size:15px;margin-bottom:9px}#tapes .go{margin:0 -14px -16px;padding:10px 14px 12px;bottom:-16px}.reel{grid-template-columns:36px minmax(0,1fr)}.reel>i{height:36px}.reel .acts{grid-column:1/-1}.acts .btn{flex:1 1 auto}.acts .cross{flex:0 0 44px}}
+@container(max-width:600px){#tapes{padding:14px 14px 16px}#tapes h2{font-size:15px;margin-bottom:9px}#tapes .go{margin:0 -14px -16px;padding:10px 14px 12px;bottom:-16px}.reel{grid-template-columns:36px minmax(0,1fr)}.reel>i{height:36px}.reel .acts{grid-column:1/-1;flex-wrap:wrap}.acts .btn{flex:1 1 auto;padding:0 8px;font-size:9.5px}.acts .cross{flex:0 0 44px}}
+@container(max-width:430px){.reel .acts .btn{font-size:8.5px;padding:0 5px}.reel .acts .cross{font-size:20px}}
 @container(max-height:480px){#tapes .go,#book .go{margin:0 -18px -14px;padding:8px 18px 10px;bottom:-14px}}
 /* половина: значок на выбранном инструменте */
 #bar .thin{display:none;position:absolute;left:5px;top:5px;padding:2px 4px 3px;font:700 14px/1 system-ui,sans-serif;box-shadow:inset 0 0 0 2px #7a3a0070}#bar.taps [aria-pressed=true] .thin,#bar.forced [aria-pressed=true] .thin{display:block}#bar.taps [aria-pressed=true] kbd,#bar.forced [aria-pressed=true] kbd{display:none}#bar.forced [aria-pressed=true] .thin{background:#7a3a00;color:#fff;box-shadow:none}#bar.many .thin{left:3px;top:3px;padding:1px 3px 2px;font-size:12px}

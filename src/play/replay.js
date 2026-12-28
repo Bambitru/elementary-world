@@ -10,10 +10,10 @@ export function createReplay({ game, screen, input, camera, tools, bodies }) {
   const me = { get on() { return !!run; }, get over() { return !!run && run.n >= run.tape.n; } /* запись кончилась, на экране последний миг */, get seeking() { return !!run && run.aim !== null; } /* быстро едем к выбранному действию */, slow: false, rec: null /* что сейчас показывают */ }; let run = null;
   me.may = () => !!game.stage && !!game.stage.pad && !game.racing && !!game.taped();
   const lead = () => { bodies.lead = o => run.tape.pose(o.slot, o.kind, Math.min(run.now, run.tape.n - 1)); };
-  me.start = (rec, { after = null, whole = null, guest = false } = {}) => { // whole: досмотрели до конца; after: что сделать, когда мир вернётся, ему скажут, досмотрели ли. guest: запись другого игрока
+  me.start = (rec, { after = null, whole = null, whose = 'best' } = {}) => { // whole: досмотрели до конца; after: что сделать, когда мир вернётся, ему скажут, досмотрели ли. whose: 'best' лучшая попытка этапа, 'take' любая своя, 'guest' другого игрока
     if (run) return; rec = squeeze(rec); /* в прежних записях раздумья остались */ const cam = { ...camera.goal }, tool = tools.id, home = game.stage, kept = game.startShow(stageById(rec.id)), tape = tapeOf(rec), list = stepsOf(rec), starts = list.map(s => Math.max(0, s.from - BEFORE)), spots = [...new Set(starts)].filter(n => n > 0), every = Math.max(1, spots.length / MARKS);
     me.rec = rec; run = { kept, after, whole, tape, list, starts, spots: new Set(spots.filter((_, i) => Math.floor(i / every) !== Math.floor((i - 1) / every)).slice(0, MARKS)), marks: [], shelf: game.shelf(MARKS), n: 0, now: 0, aim: null, seen: false, stage: game.stage, cam, tool };
-    input.lock(true); lead(); screen.hint('', 0); screen.replay({ points: rec.points, list, total: rec.n, guest, stage: guest || game.stage !== home ? game.stage.n : 0 });
+    input.lock(true); lead(); screen.hint('', 0); screen.replay({ points: rec.points, list, total: rec.n, whose, stage: whose === 'guest' || game.stage !== home ? game.stage.n : 0 });
   };
   function clear() { if (run.shelf) run.shelf.drop(); run = null; me.rec = null; bodies.lead = null; game.mech.lead = game.twin.lead = null; tools.aim = null; me.slow = false; input.release(); input.lock(false); screen.replay(null); }
   me.stop = () => { if (!run) return; const { kept, cam, tool, after, seen } = run; clear(); game.endShow(kept); Object.assign(camera.goal, cam); tools.choose(tool, true); if (after) after(seen); else screen.hint('Всё стоит так, как было до показа', 6000); };

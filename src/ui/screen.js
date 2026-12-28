@@ -10,6 +10,7 @@ import { KINDS } from '../objects.js';
 import { FORCE, HAND, sign, wordsOf } from '../play/force.js';
 import { SKINS, gemsOf, isMine, lack, skinOf, starsOf } from '../skins.js';
 import { drawBall } from './ball.js';
+import { momentOf } from '../play/recorder.js';
 import { createBubble } from './bubble.js';
 import { KICK, START, STAR2, STAR3, WAYS_TOTAL, isOpen, openTools, rating, stars, waysFound } from '../score.js';
 
@@ -51,13 +52,13 @@ export function createScreen(root) { // root: страница или тенев
     const c = $('ghost'), p = $('press'), go = q => { q.style.left = (at.x + 1) * 50 + '%'; q.style.top = (1 - at.y) * 50 + '%'; }; c.hidden = !at; if (at) { go(c); c.classList.toggle('down', down); } const force = down && how ? how.force : 0, icon = !at || !how || how.touch ? '' : HAND[force] ? HAND[force][0] : force ? 'mouseL' : 'mouse', key = icon + force; p.hidden = !at || !how || !icon && !sign(force); if (p.hidden) { pressed = ''; return; } go(p); if (key === pressed) return; pressed = key; p.firstElementChild.hidden = !icon; if (icon) drawIcon(p.firstElementChild, icon); p.lastElementChild.textContent = sign(force); p.classList.toggle('lit', !!sign(force));
   };
   // ---------- показ записи: лента действий ----------
-  let chip = -1; const when = a => { const n = a.id === 'kick' ? a.to : a.from; return me.total < QUICK ? tenths(n) + ' с' : mmss(n); }; /* толчок это миг, когда шар отпустили */
-  me.copied = (ok, line) => { const b = $('tapeCopy'); if (!ok) { $('tapeLine').hidden = false; $('tapeLine').value = line; $('tapeLine').select(); return; } b.classList.add('done'); drawIcon(b.firstChild, 'tick'); b.lastChild.textContent = 'Скопировано'; setTimeout(() => { b.classList.remove('done'); drawIcon(b.firstChild, 'copy'); b.lastChild.textContent = 'Скопировать'; }, 3000); };
-  me.replay = s => { // { points, list, total, guest: чужая ли, stage: номер этапа, если это не тот, где стоит игрок } или null
+  let chip = -1; const when = a => { const n = momentOf(a); return me.total < QUICK ? tenths(n) + ' с' : mmss(n); };
+  me.copied = (ok, line) => { const b = $('tapeCopy'); if (!line) { b.lastChild.textContent = 'Слишком длинная'; setTimeout(() => { b.lastChild.textContent = 'Скопировать'; }, 3000); return; } if (!ok) { $('tapeLine').hidden = false; $('tapeLine').value = line; $('tapeLine').select(); return; } b.classList.add('done'); drawIcon(b.firstChild, 'tick'); b.lastChild.textContent = 'Скопировано'; setTimeout(() => { b.classList.remove('done'); drawIcon(b.firstChild, 'copy'); b.lastChild.textContent = 'Скопировать'; }, 3000); };
+  me.replay = s => { // { points: 0 без финиша, list, total, whose: чья, см. replay.js, stage: номер этапа, если это не тот, где стоит игрок } или null
     $('tapeLine').hidden = true; me.tapeEnd = ''; knob = '';
-    $('tape').hidden = !s; $('game').classList.toggle('showing', !!s); $('game').classList.toggle('taping', !!s); if (!s) return; chip = -2; me.total = s.total; /* раньше ленты: по длине решаем, как писать время */ me.reel = s.stage ? `Этап ${s.stage}, ` : ''; $('tapeName').textContent = `${s.guest ? 'Чужая запись' : 'Лучшая попытка'}: ${num(s.points)}`; $('noSteps').hidden = !!s.list.length;
+    $('tape').hidden = !s; $('game').classList.toggle('showing', !!s); $('game').classList.toggle('taping', !!s); if (!s) return; chip = -2; me.total = s.total; /* раньше ленты: по длине решаем, как писать время */ me.reel = s.stage ? `Этап ${s.stage}, ` : ''; $('tapeName').textContent = { guest: 'Чужая запись', take: 'Попытка', best: 'Лучшая попытка' }[s.whose] + (s.points ? `: ${num(s.points)}` : ' без финиша'); $('noSteps').hidden = !!s.list.length;
     $('steps').replaceChildren(...s.list.map((a, n) => { // действие это кнопка: показ переходит к нему
-      const [what, more] = deed(a), hand = HAND[a.force], how = a.key ? 'клавиша C' : hand ? hand[a.touch ? 2 : 1] : '', el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; }, li = document.createElement('li'), go = document.createElement('button'), art = document.createElement('i'); go.type = 'button'; art.append(icon(a.id === 'return' ? 'back' : a.id)); if (a.key) art.append(el('kbd', 'C')); else if (hand && !a.touch) art.append(icon(hand[0], 'mouse'));
+      const [what, more] = deed(a), hand = HAND[a.force], how = a.key ? 'клавиша C' : hand ? hand[a.touch ? 2 : 1] : '', el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; }, li = document.createElement('li'), go = document.createElement('button'), art = document.createElement('i'); go.type = 'button'; art.append(icon({ return: 'back', burn: 'fire' }[a.id] || a.id)); if (a.key) art.append(el('kbd', 'C')); else if (hand && !a.touch) art.append(icon(hand[0], 'mouse'));
       go.append(el('small', when(a)), art, el('b', what), el('span', more)); go.setAttribute('aria-label', [`${when(a)}, ${what} ${more}`.trim(), how].filter(Boolean).join(', ')); go.dataset.tip = 'Показать с этого места' + (how ? `. Тут ${how}` : ''); go.onclick = () => { if (me.onSeek) me.onSeek(n); }; li.append(go); return li;
     })); $('steps').scrollLeft = 0; me.replayAt({ n: 0, i: -1, busy: false });
   };
