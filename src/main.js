@@ -49,13 +49,14 @@ async function start() {
   }
 
   // ---------- клавиши ----------
+  const typing = a => !!a && a.tagName === 'TEXTAREA'; // клавиши в поле для строки игре не нужны
   const key = (e, down) => { // одному все клавиши, двоим поровну
-    if (down && (e.ctrlKey || e.metaKey || e.altKey)) return; const { who, code } = keysOf(e.code, players.length > 1), p = players[who]; if (!p) return; const at = table.active();
+    if (down && (e.ctrlKey || e.metaKey || e.altKey) || down && e.code !== 'Escape' && typing(table.active())) return; const { who, code } = keysOf(e.code, players.length > 1), p = players[who]; if (!p) return; const at = table.active();
     p[down ? 'keydown' : 'keyup']({ code, shift: who ? code.startsWith('Shift') && down : e.shiftKey, repeat: e.repeat, free: !at || at === document.body, stop: () => e.preventDefault() });
   };
   addEventListener('keydown', e => key(e, true)); addEventListener('keyup', e => key(e, false)); addEventListener('blur', () => { for (const p of players) p.letGo(); });
   for (const t of ['gesturestart', 'gesturechange', 'dblclick']) addEventListener(t, e => e.preventDefault(), { passive: false }); // Safari на iPad иначе увеличивает всю страницу
-  addEventListener('click', e => { if (e.detail) { const a = table.active(); if (a && a.blur) a.blur(); } }); // после щелчка мышью пробел снова ставит паузу, а не жмёт ту же кнопку
+  addEventListener('click', e => { if (e.detail) { const a = table.active(); if (a && a.blur && !typing(a)) a.blur(); } }); // после щелчка мышью пробел снова ставит паузу, а не жмёт ту же кнопку
 
   const hw = hardware(); try { await sit(0); } catch (e) { return screen.fail('Видеокарта не приняла программу игры. Обновите браузер, а если не поможет, пришлите мне этот текст: ' + e.message.slice(0, 300)); }
   if (hw.stage) remember({ stage: undefined }); if (hw.sorry) { remember({ sorry: undefined }); screen.hint('Видеокарта не выдержала красивую графику, пока рисую просто. Включить её снова можно в меню «Ещё»', 12000); }

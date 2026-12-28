@@ -37,11 +37,11 @@
 <div id="panel" class="box" hidden>
   <h1>Элементарный мир</h1>
   <div id="stages" role="group" aria-label="Этапы"></div>
-  <button class="btn" id="tapeOpen" type="button" title="Клавиша P" hidden>Лучшая попытка</button>
   <button class="btn" id="maze" type="button" aria-pressed="false">Лабиринт</button>
   <button class="btn" id="sandbox" type="button" aria-pressed="false">Песочница</button>
   <p id="rating"></p>
   <button class="btn half" id="skinsOpen" type="button" title="Клавиша O">Примерочная</button>
+  <button class="btn half" id="tapesOpen" type="button" title="Свои и чужие прохождения">Записи</button>
   <button class="btn half" id="bookOpen" type="button" title="Книга открытий">Книга</button>
   <button class="btn half" id="two" type="button" aria-pressed="false">Два игрока</button>
   <button class="btn half" id="raceOpen" type="button" hidden>Гонка</button>
@@ -62,10 +62,10 @@
   <div id="list"></div>
   <p id="mapHelp">Лететь: WASD или стрелки. Выше и ниже: E и Q. Быстрее: с Shift. Щёлкните карту, и камера полетит туда.</p>
 </div>
-<p id="how">Правая кнопка или Shift: повернуть<br>Колесо: ближе и дальше<br>Z: перемотать назад</p>
+<p id="how">Правая кнопка: вполсилы и вдвое дешевле<br>WASD или стрелки: повернуть остров<br>Правая кнопка мимо острова: тоже повернуть<br>Колесо: ближе и дальше<br>Z: перемотать назад</p>
 <p id="howFly" hidden>WASD или стрелки: лететь<br>E и Q: выше и ниже, Shift: быстрее<br>Правая кнопка: повернуть<br>Колесо: ближе и дальше<br>M: карта, B: шар сюда, N: день и ночь</p>
 <p id="howRoll" hidden>WASD или стрелки: катиться<br>Мышь: лить, жечь, ставить<br>Правая кнопка, Q и E: повернуть взгляд<br><span id="howMore"></span>R: комната с начала</p>
-<div id="low"><div id="tape" class="box" role="region" aria-label="Запись лучшей попытки" hidden><div><b id="tapeName"></b><span id="tapeTime"></span><button class="btn icon" id="tapePause" type="button" title="Клавиша пробел" aria-label="Пауза"><canvas aria-hidden="true"></canvas></button><button class="btn main" id="tapeStop" type="button" title="Клавиша Esc">Хватит</button></div><ol id="steps"></ol><p id="noSteps" hidden>Без единого нажатия: шар докатился сам</p></div><button id="found" class="box" type="button" title="Открыть книгу" hidden><canvas aria-hidden="true"></canvas><span role="status"><b id="foundName"></b><small id="foundCount"></small></span></button><button id="undo" class="btn main" type="button" title="Клавиша Z" hidden>Вернуть, как было <b id="undoLeft">10</b></button><div id="hint" class="box" role="status"></div><div id="bar" class="box" role="toolbar" aria-label="Инструменты"></div></div>
+<div id="low"><div id="tape" class="box" role="region" aria-label="Запись прохождения" hidden><div><b id="tapeName"></b><span id="tapeTime"></span><button class="btn" id="tapeCopy" type="button" title="Строка для другого игрока: он вставит её в «Ещё», «Записи»"><canvas aria-hidden="true"></canvas><span>Скопировать</span></button><button class="btn icon" id="tapePause" type="button" title="Клавиша пробел" aria-label="Пауза"><canvas aria-hidden="true"></canvas></button><button class="btn main" id="tapeStop" type="button" title="Клавиша Esc">Хватит</button></div><ol id="steps"></ol><p id="noSteps" hidden>Без единого нажатия: шар докатился сам</p><textarea id="tapeLine" readonly rows="2" aria-label="Строка с записью" hidden></textarea></div><button id="found" class="box" type="button" title="Открыть книгу" hidden><canvas aria-hidden="true"></canvas><span role="status"><b id="foundName"></b><small id="foundCount"></small></span></button><button id="undo" class="btn main" type="button" title="Клавиша Z" hidden>Вернуть, как было <b id="undoLeft">10</b></button><div id="hint" class="box" role="status"></div><div id="bar" class="box" role="toolbar" aria-label="Инструменты"></div></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="acts"><button class="act" id="haste" type="button" hidden>Разгон</button><button class="act" id="leap" type="button" hidden>Прыжок</button><button class="act" id="down" type="button" hidden>Ниже</button><button class="act" id="up" type="button" hidden>Выше</button></div>
 <div id="fx" aria-hidden="true"></div>
@@ -89,6 +89,13 @@
   <p id="bookCount"></p>
   <div id="pages"></div>
   <div class="go"><button class="btn main" id="bookClose" type="button">Закрыть</button></div>
+</div>
+<div id="tapes" class="box dlg" role="dialog" aria-labelledby="tapesTitle" hidden>
+  <h2 id="tapesTitle">Записи</h2>
+  <p id="tapesNews" role="status" hidden></p>
+  <div id="inbox"><label for="letter">Строка от другого игрока</label><textarea id="letter" rows="2" placeholder="Вставьте её сюда" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea><button class="btn main" id="letterShow" type="button" disabled>Смотреть</button><p id="letterSay" role="status"></p></div>
+  <div id="reels"></div>
+  <div class="go"><button class="btn main" id="tapesClose" type="button">Закрыть</button></div>
 </div>
 <div id="skins" class="box dlg" role="dialog" aria-labelledby="skinsTitle" hidden>
   <h2 id="skinsTitle">Примерочная</h2>

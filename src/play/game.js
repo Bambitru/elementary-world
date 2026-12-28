@@ -115,14 +115,14 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
     if (tapes.has(id)) return tapes.get(id); const t = readRecord(g.fetchTape ? await g.fetchTape(id) : null, id); if (t) tapes.set(id, t); else if (g.taped(id)) { const { [id]: _, ...rest } = g.save.tapes; g.save = { ...g.save, tapes: rest }; onSave(g.save); g.menu(); } return t;
   };
   // ---------- чужие записи ----------
-  const lent = new Map(); g.guests = () => g.save.guests || []; g.letter = t => writeLetter(squeeze(t)); // строка для другого игрока
+  const lent = new Map(), lines = new WeakMap(); g.guests = () => g.save.guests || []; g.letter = t => { if (!lines.has(t)) lines.set(t, writeLetter(squeeze(t))); return lines.get(t); }; // строка для другого игрока. Чужую отдаём такой же, какой она пришла
   g.peek = text => { // что в строке: { rec, line, guest } или { bad: почему её не взять }
-    const got = readLetter(text); if (got.bad) return got; const { rec, line } = got; if (!STAGES.some(s => s.id === rec.id)) return { bad: 'stage' }; if (Math.abs(points(rec.spent, rec.kicks) - rec.points) > 2) return { bad: 'torn' }; return { rec, line, guest: { k: keyOf(line), id: rec.id, points: rec.points, n: rec.n, kicks: rec.kicks } };
+    const got = readLetter(text); if (got.bad) return got; const { rec, line } = got; lines.set(rec, line); if (!STAGES.some(s => s.id === rec.id)) return { bad: 'stage' }; if (Math.abs(points(rec.spent, rec.kicks) - rec.points) > 2) return { bad: 'torn' }; return { rec, line, guest: { k: keyOf(line), id: rec.id, points: rec.points, n: rec.n, kicks: rec.kicks } };
   };
   const write = (k, line) => { if (g.onGuest) Promise.resolve(g.onGuest(k, line)).catch(e => console.warn('чужая запись не сохранилась', e)); }, setGuests = list => { const { guests: _, ...rest } = g.save; g.save = list.length ? { ...rest, guests: list } : rest; onSave(g.save); };
   g.keepGuest = ({ rec, line, guest }) => { lent.set(guest.k, rec); write(guest.k, line); const list = [guest, ...g.guests().filter(q => q.k !== guest.k)]; for (const q of list.slice(GUESTS)) { lent.delete(q.k); write(q.k, null); } setGuests(list.slice(0, GUESTS)); return guest; };
   g.dropGuest = k => { lent.delete(k); write(k, null); setGuests(g.guests().filter(q => q.k !== k)); };
-  g.guest = async k => { if (lent.has(k)) return lent.get(k); const got = readLetter(g.fetchGuest ? await g.fetchGuest(k) : ''); if (got.rec) { lent.set(k, got.rec); return got.rec; } g.dropGuest(k); return null; }; // null: пропала
+  g.guest = async k => { if (lent.has(k)) return lent.get(k); const got = readLetter(g.fetchGuest ? await g.fetchGuest(k) : ''); if (got.rec) { lent.set(k, got.rec); lines.set(got.rec, got.line); return got.rec; } g.dropGuest(k); return null; }; // null: пропала
   g.watched = id => { if (isOpen(g.save, id)) return false; put({ ...g.save, seen: [...(g.save.seen || []), id] }); g.menu(); return true; }; // чужую запись досмотрели: в этот этап теперь можно играть
   g.watch = dt => { // после шага физики: не горит ли шар, не застрял ли, не дошёл ли
     if (matter.turned) book.look(matter.turned);
