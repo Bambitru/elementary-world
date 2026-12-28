@@ -36,7 +36,7 @@ export const FIRST = [
     bodies: [], fills: [[[7, 3, 6, 10, 3.92, 10], 'lava', 1230]]
   },
   {
-    id: 'ice', n: 5, name: 'Лёд', theme: 2, tools: ['fire', 'hammer'], price: { fire: 60, hammer: 15 }, gives: ['fire', 'ice'],
+    id: 'ice', n: 5, name: 'Лёд', theme: 2, tools: ['fire', 'hammer'], price: { fire: 50, hammer: 13 }, gives: ['fire', 'ice'],
     hint: 'Ледяная стена. Прожгите в ней ход для шара огнём или пробейте молотом: свод удержится сам',
     ball: [4.2, 4.76, 8.4], pad: [10.7, 13, 6, 10], trap: null, cam: CAM, kick: KICK, help: () => '',
     ground(g) { g.base(T.SNOW, T.DIRT); g.walls(5, 10, T.FROST); g.set(7, 7, 4, 5, 5, 6, T.FROST); g.set(11, 12, 3, 3, 6, 9, T.PAD); g.tree(3, 3, 2, T.SPRUCE); g.tree(12, 3, 1, T.SPRUCE); },
