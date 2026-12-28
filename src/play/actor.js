@@ -51,7 +51,7 @@ export function createActor({ game, tools, input, camera, bodies, bus }) {
   P.pound = function* (kind, box, most) { // пробить ход молотом: каждый удар туда, где отвалится больше
     if (tools.id !== 'hammer') tools.choose('hammer', true); for (let n = 0; n < most; n++) { const p = blocking(kind, box, p => crowd(kind, box, p)); if (!p) return; yield* glide(p, 6); yield; press(true); yield* P.wait(2); let_(); yield* P.wait(12); }
   };
-  P.bore = function* (kind, box, most) { if (tools.id !== 'fire') tools.choose('fire', true); let n = 0; for (; n < most; n += 5) { const p = blocking(kind, box); if (!p) break; if (!n) { yield* glide(p); press(false); } spot = p; yield* P.wait(5); } let_(); yield; }; // прожечь ход, не трогая остального
+  P.bore = function* (kind, box, most) { if (tools.id !== 'fire') tools.choose('fire', true); let n = 0; for (; n < most; n += 5) { const p = blocking(kind, box, p => crowd(kind, box, p)); if (!p) break; if (!n) { yield* glide(p); press(false); } spot = p; yield* P.wait(5); } let_(); yield; }; // прожечь ход, не трогая остального: огонь туда, где растает больше
   P.melt = function* (kind, area, most) { if (tools.id !== 'fire') tools.choose('fire', true); let n = 0; for (; n < most; n += 5) { const p = top(kind, area); if (!p) break; if (!n) { yield* glide(p); press(false); } spot = p; yield* P.wait(5); } let_(); yield; };
   P.stones = ([x0, x1, z0, z1]) => bodies.list.filter(o => o && o.kind === 'stone').map(o => { const t = o.rb.translation(); return [t.x, t.y, t.z]; }).filter(t => t[0] > x0 && t[0] < x1 && t[2] > z0 && t[2] < z1).sort((a, c) => (c[1] - a[1]) * 4 + c[2] - a[2]);
   return P;
