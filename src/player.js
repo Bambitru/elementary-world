@@ -50,7 +50,7 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
     const again = id === tools.id && id === mine; mine = id; if (!again || !taps() || !tools.halves(id)) return tools.choose(id); tools.thrift(!input.thrift); screen.hint(input.thrift ? `Теперь ${HALF[id]}. ${fingers.on ? 'Коснитесь' : 'Щёлкните'} ещё раз, и будет как обычно` : 'Снова с полной силой', 4000);
   }; tools.how = () => fingers.on ? 'touch' : game.free ? 'click' : 'right';
   input.light = () => { // правая кнопка над островом: вполсилы, если у инструмента есть половина. В стране и лабиринте она поворачивает взгляд
-    if (game.free || !tools.halves() || !tools.over()) return false; if (LIVE && !room.hardware().half) { room.remember({ half: true }); screen.hint(`Правая кнопка: ${HALF[tools.id]}. Повернуть остров: WASD, стрелки или правая кнопка мимо острова`, 9000); } return true;
+    if (game.free || game.done() || !tools.halves() || !tools.over()) return false; if (LIVE && !room.hardware().half) { room.remember({ half: true }); screen.hint(`Правая кнопка: ${HALF[tools.id]}. Повернуть остров: WASD, стрелки или правая кнопка мимо острова`, 9000); } return true;
   };
   const hands = () => { const q = game.quest; fingers.actions({ roll: q.on, fly: game.travel.on, jump: q.on && q.skills.jump }); input.shiftTurns = !q.on; screen.halving(taps()); }; // в лабиринте Shift занят разгоном
   function step(now, speed) {

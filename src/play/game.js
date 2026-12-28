@@ -2,9 +2,10 @@
 import { MAZE, SANDBOX, STAGES, groundOf, stageById } from '../stages.js';
 import { gearAt } from '../maze/save.js';
 import { progressOf } from '../race.js';
-import { GUESTS, emptySave, finish, isOpen, openTools, points, spentAll } from '../score.js';
+import { GUESTS, TOOL_ORDER, emptySave, finish, isOpen, openTools, points, spentAll } from '../score.js';
 import { G } from '../config.js';
 import { M } from '../materials.js';
+import { KINDS } from '../objects.js';
 import { jitter } from '../math.js';
 import { createMech } from './mech.js';
 import { createGear } from './gear.js';
@@ -117,7 +118,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   // ---------- чужие записи ----------
   const lent = new Map(), lines = new WeakMap(); g.guests = () => g.save.guests || []; g.letter = t => { if (!lines.has(t)) lines.set(t, writeLetter(squeeze(t))); return lines.get(t); }; // строка для другого игрока. Чужую отдаём такой же, какой она пришла
   g.peek = text => { // что в строке: { rec, line, guest } или { bad: почему её не взять }
-    const got = readLetter(text); if (got.bad) return got; const { rec, line } = got; lines.set(rec, line); if (!STAGES.some(s => s.id === rec.id)) return { bad: 'stage' }; if (Math.abs(points(rec.spent, rec.kicks) - rec.points) > 2) return { bad: 'torn' }; return { rec, line, guest: { k: keyOf(line), id: rec.id, points: rec.points, n: rec.n, kicks: rec.kicks } };
+    const got = readLetter(text); if (got.bad) return got; const { rec, line } = got; lines.set(rec, line); if (!STAGES.some(s => s.id === rec.id)) return { bad: 'stage' }; const kind = k => Object.hasOwn(KINDS, k); if (Math.abs(points(rec.spent, rec.kicks) - rec.points) > 2 || !rec.tools.every(t => TOOL_ORDER.includes(t)) || !rec.things.every(t => kind(t.kind)) || !rec.events.every(e => e[1] !== 'grab' || kind(e[2].what))) return { bad: 'torn' }; return { rec, line, guest: { k: keyOf(line), id: rec.id, points: rec.points, n: rec.n, kicks: rec.kicks } };
   };
   const write = (k, line) => { if (g.onGuest) Promise.resolve(g.onGuest(k, line)).catch(e => console.warn('чужая запись не сохранилась', e)); }, setGuests = list => { const { guests: _, ...rest } = g.save; g.save = list.length ? { ...rest, guests: list } : rest; onSave(g.save); };
   g.keepGuest = ({ rec, line, guest }) => { lent.set(guest.k, rec); write(guest.k, line); const list = [guest, ...g.guests().filter(q => q.k !== guest.k)]; for (const q of list.slice(GUESTS)) { lent.delete(q.k); write(q.k, null); } setGuests(list.slice(0, GUESTS)); return guest; };

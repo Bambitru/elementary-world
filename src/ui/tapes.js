@@ -22,7 +22,7 @@ export function createTapes(root, ask) {
   }
   field.addEventListener('input', look); field.addEventListener('focus', () => field.select()); field.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
   go.onclick = () => { if (!found) return; const got = found; field.value = ''; look(); ask.keep(got); ask.show(got.rec, true); };
-  document.addEventListener('paste', e => { if (!me.on || root.activeElement === field) return; const text = e.clipboardData && e.clipboardData.getData('text'); if (text) { e.preventDefault(); field.value = text; look(); } }); // Ctrl+V работает, где бы ни стоял курсор
+  document.addEventListener('paste', e => { if (!me.on || (e.composedPath()[0] || {}).tagName === 'TEXTAREA') return; const text = e.clipboardData && e.clipboardData.getData('text'); if (text) { e.preventDefault(); field.value = text; look(); } }); // Ctrl+V работает, где бы ни стоял курсор
 
   async function copy(t, b, small) { // строка в буфер, а если браузер не дал, то на экран: пусть скопируют сами
     const line = ask.line(t), was = small.textContent, name = b.textContent, ok = await copyText(line); small.textContent = ok ? `Скопировано, ${many(line.length, 'знак', 'знака', 'знаков')}. ${line.length > MESSAGE ? 'В одно сообщение не поместится, отправьте файлом' : 'Отправьте строку другому игроку'}` : 'Скопируйте выделенную строку сами'; b.textContent = ok ? 'Готово' : name;

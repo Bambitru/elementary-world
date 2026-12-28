@@ -3,7 +3,7 @@
 export function createInput(canvas, camera) {
   let locked = false; const me = { x: 0, y: 0, down: false, up: false, start: false, over: false, touch: false, half: false, right: false, thrift: false, light: null, flip: false, shiftTurns: true, onWheel: null, turn: (dx, dy) => camera.turn(dx, dy), zoom: k => camera.zoom(k) }, fingers = new Map(); let pinch = null, orbit = null;
   const place = e => { const r = canvas.getBoundingClientRect(); const s = me.flip ? -1 : 1; me.x = ((e.clientX - r.left) / r.width * 2 - 1) * s; me.y = (1 - (e.clientY - r.top) / r.height * 2) * s; me.over = true; }, side = () => me.flip ? -1 : 1;
-  me.used = () => { me.start = false; me.up = false; }; me.release = () => { me.down = false; me.start = false; me.up = false; };
+  me.used = () => { me.start = false; me.up = false; }; me.release = () => { me.down = me.start = me.up = me.half = me.right = false; };
   me.lock = on => { locked = on; fingers.clear(); pinch = orbit = null; me.release(); if (!on) me.over = false; }; // показ: курсор ведёт робот, рука игрока не мешает
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
