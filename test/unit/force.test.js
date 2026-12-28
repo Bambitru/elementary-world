@@ -87,6 +87,11 @@ test('пальцем: два касания шара подряд это та ж
   const w = desk(['water']), tap = gap => { w.press(w.at(w.bodies.ball)); w.run(4); w.let_(); w.run(gap); }; w.tools.choose('water', true); w.input.touch = true; w.run(5); tap(60); assert.ok(!w.tools.twice, 'одно касание'); tap(60); assert.ok(!w.tools.twice, 'второе через секунду: это снова одно'); tap(8); tap(1); assert.ok(w.tools.twice); assert.equal(w.game.kicks, 0, 'толкает игра на следующем шаге, чтобы это попало в запись'); w.tools.twice = false; tap(8); assert.ok(!w.tools.twice, 'третье касание не толкает ещё раз'); w.input.touch = false; w.run(60); tap(8); tap(1); assert.ok(!w.tools.twice, 'мышью это не работает: там есть C');
 });
 
+test('рука гребёт не бесплатно: секунда стоит как предмет, а без песка и воды грести нечего', () => {
+  const rake = alive => { const w = desk(['hand']); w.matter.alive = () => alive; w.tools.choose('hand', true); w.run(3); w.press([9, 4, 9]); w.run(30); w.aim([11, 4, 9]); w.run(30); w.let_(); w.run(30); return w.spent(); }; assert.ok(Math.abs(rake(400) - 100) < 4, `за секунду ушло ${rake(400)}`); assert.equal(rake(0), 0, 'пустой пол тоже стоил');
+  const w = desk(['hand'], { bodies: [['stone', 9, 4.5, 9]] }); w.matter.alive = () => 400; w.tools.choose('hand', true); w.run(10); w.press([9, 4.98, 9]); w.run(60); assert.equal(w.spent(), 100, 'несёт предмет: заплачено один раз');
+});
+
 // ---------- подскок из песка и воды ----------
 const leap = (w, { wet = 0, grain = 0, sand = 0, dir = [8, 0] } = {}) => { const b = w.bodies.ball; b.wet = wet; w.matter.touch = { burn: 0, grain, wet: 0 }; w.game.poured = { water: 0, sand }; const t = b.rb.translation(); w.press([t.x, t.y, t.z]); w.tools.step(1e6, DT); w.aim([t.x + dir[0], t.y, t.z + dir[1]]); w.tools.step(1e6 + 17, DT); w.let_(); w.tools.step(1e6 + 34, DT); const v = b.rb.linvel(); return { up: v.y, side: Math.hypot(v.x, v.z) }; };
 const hollow = { trap: [6, 11, 5, 11], ground(g) { g.set(0, 15, 2, 3, 0, 15, T.STONE); g.set(6, 10, 3, 3, 5, 10, 0); } }; // яма глубиной в блок
