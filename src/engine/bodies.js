@@ -122,7 +122,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function blast(p, R, power) { // взрыв: хрупкое рядом крошит, остальное раскидывает, бочки поджигает
     const near = o => { const t = o.rb.translation(), d = [t.x - p.x, t.y - p.y, t.z - p.z]; return { k: 1 - Math.hypot(...d) / (R + .9), n: norm3([d[0], Math.max(d[1], 0) + .35, d[2]]) }; };
     for (const o of [...me.list]) { if (!o || me.list[o.slot] !== o || o.fixed || o.isBall) continue; const { k, n } = near(o); if (k <= 0) continue; if (o.K.blast) { if (!o.fuse) o.fuse = .08 + Math.random() * .14; continue; } if (o.K.breaks > 1e8) continue; const c = local(o, p); chip(o, (x, y, z) => Math.hypot(x - c[0], y - c[1], z - c[2]) < R * (.94 + jitter(.2)), { push: n.map(v => v * power * .6 * k), dust: Math.max(.9, o.K.dust || 0) }); }
-    for (const o of me.list) { if (!o || o.fixed || o.pinned) continue; const { k, n } = near(o); if (k <= 0) continue; const v = o.mass * power * k * (o.isBall ? .4 : 1); o.rb.applyImpulse({ x: n[0] * v, y: n[1] * v, z: n[2] * v }, true); }
+    for (const o of me.list) { if (!o || o.fixed || o.pinned) continue; const { k, n } = near(o); if (k <= 0) continue; const v = o.mass * power * k * (o.isBall ? .4 : 1); o.rest = 0; o.tied = false; o.rb.applyImpulse({ x: n[0] * v, y: n[1] * v, z: n[2] * v }, true); }
     for (let i = 0; i < 90; i++) { const a = norm3([jitter(1), jitter(1) + .25, jitter(1)]), r = Math.random() * .6, v = 3 + Math.random() * 6; spit((p.x + a[0] * r) * S, (p.y + a[1] * r) * S, (p.z + a[2] * r) * S, M.smoke, a[0] * v * S, a[1] * v * S, a[2] * v * S, 1250); }
     bus.emit('blast', { x: p.x, y: p.y, z: p.z, R, power });
   }
@@ -184,10 +184,23 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
       if (got.length) o.hot = true; if (shock > 14 && o.K.breaks < 1e8 && Math.random() < .09) crack(o, c);
   }
 
+  // ---------- шар на место ----------
+  // Вернули шар: он сразу стоит, а не падает сверху и не отскакивает. Место залило или засыпало: спокойно всплывает. Под местом пусто: спокойно опускается
+  const RISE = 1.4, SINK = 3, HOLD = 30; let form = null; // с какой скоростью всплывать и опускаться; сколько шагов стоять, пока вещества вокруг расступятся
+  function seat(o, { x, y, z }, far = 1.1) { // far: на сколько ниже искать землю, чтобы встать точно на неё
+    const rb = o.rb, busy = h => world.intersectionWithShape({ x, y: h, z }, { x: 0, y: 0, z: 0, w: 1 }, form ||= new RAPIER.Ball(.73), undefined, undefined, undefined, rb, c => byCollider.has(c.handle)); let h = y; while (h < y + 2.6 && busy(h)) h += .05; // место заняли предметом: встанет на него
+    if (h === y) { const g = probe([x, y, z], [0, -1, 0], far); if (g) h = y + .752 - g.t; } rb.setTranslation({ x, y: h, z }, true); rb.setLinvel(ZERO, true); rb.setAngvel(ZERO, true); rb.setLinearDamping(.05); o.s1 = null;
+    o.age = 0; o.used = []; o.now = o.mean = null; o.wet = 0; me.newborn.push(o.slot); /* силы с прежнего места сюда не приносим */ o.rest = HOLD; o.tied = true; o.lid = RISE;
+  }
+  function hush(o, wet) { // rest: сколько шагов ещё беречь его покой; tied: держим на месте, пока не толкнут; lid: быстрее вверх нельзя, даже если вещество выталкивает. wet: на него сейчас давит вещество
+    if (me.held === o) { o.rest = 0; o.tied = false; return; } const v = o.rb.linvel(), y = Math.max(-SINK, Math.min(v.y, o.tied && !wet ? 0 : o.lid)); if (o.tied) { o.rb.setLinvel({ x: 0, y, z: 0 }, true); o.rb.setAngvel(ZERO, true); } else if (y < v.y) o.rb.setLinvel({ x: v.x, y, z: v.z }, true);
+    if (--o.rest > 0) return; if (o.tied && (v.y < -.6 || wet && v.y > o.lid * .6)) o.rest = 1; else { o.rest = 0; o.tied = false; }
+  }
+
   // ---------- шаг ----------
   function step(dt) { // возвращает true, если шар улетел с острова
     if (land.big) { roam(); swim(dt); }
-    for (const o of me.list) if (o && !o.fixed && !o.pinned) { const f = o.now || o.mean; o.now = null; o.used.unshift(f || DRY); if (o.used.length > 16) o.used.pop(); if (f) { o.rb.applyImpulse({ x: f[0], y: f[1], z: f[2] }, true); o.rb.applyTorqueImpulse({ x: f[3], y: f[4], z: f[5] }, true); } }
+    for (const o of me.list) if (o && !o.fixed && !o.pinned) { const f = o.now || o.mean; o.now = null; o.used.unshift(f || DRY); if (o.used.length > 16) o.used.pop(); if (f) { o.rb.applyImpulse({ x: f[0], y: f[1], z: f[2] }, true); o.rb.applyTorqueImpulse({ x: f[3], y: f[4], z: f[5] }, true); } if (o.rest) hush(o, !!f); }
     if (me.lead) for (const o of me.list) if (o && o.led) place(o, o.led); // силы воды могли сдвинуть: возвращаем туда, где предмет стоит в записи
     for (const o of me.list) if (o) { o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); o.v0 = o.rb.linvel(); }
     world.timestep = tick = dt; world.step(events); frame++;
@@ -322,5 +335,5 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     const far = land.big ? 400 : 80, h = world.castRayAndGetNormal(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] }), far, true, undefined, undefined, undefined, except && except.rb, c => byCollider.has(c.handle)), g = hitLand(from, dir, h ? h.timeOfImpact : far, skip);
     return g || (h ? { t: h.timeOfImpact, normal: h.normal, body: byCollider.get(h.collider.handle) } : null);
   }
-  return Object.assign(me, { probe, reach, slick, lose, reset, around, park, dug, dress, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, pick, lay, ray, local });
+  return Object.assign(me, { probe, seat, reach, slick, lose, reset, around, park, dug, dress, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, pick, lay, ray, local });
 }

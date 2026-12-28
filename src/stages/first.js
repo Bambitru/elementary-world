@@ -28,7 +28,7 @@ export const FIRST = [
   {
     id: 'lava', n: 4, name: 'Лава', theme: 1, tools: ['cold', 'water', 'sand'], price: { cold: 80, water: 11, sand: 26 }, gives: ['cold', 'lava'],
     hint: 'В лаве шар сгорит. Остудите её морозом или водой, а можно засыпать песком',
-    ball: [4.2, 4.76, 8], pad: [10.7, 13, 6, 10], trap: null, cam: CAM, kick: KICK, pour: { y: 4, x: [4, 12], z: [6.95, 9.05] }, help: () => '',
+    ball: [4.2, 4.76, 8], pad: [10.7, 13, 6, 10], trap: [7, 10, 6, 10], cam: CAM, kick: KICK, pour: { y: 4, x: [4, 12], z: [6.95, 9.05] }, help: () => '',
     ground(g) {
       g.base(T.ASH, T.ASH); g.set(7, 9, 3, 3, 6, 9, 0); g.set(7, 9, 2, 2, 6, 9, T.MAGMA); g.walls(5, 10, T.STONE); g.set(11, 12, 3, 3, 6, 9, T.PAD);
       g.set(2, 4, 4, 4, 3, 3, T.ASH); g.set(3, 3, 5, 5, 3, 3, T.ASH); g.set(11, 13, 4, 5, 3, 3, T.ASH); g.set(12, 12, 6, 6, 3, 3, T.ASH);

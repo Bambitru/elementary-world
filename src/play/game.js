@@ -99,8 +99,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   function ballHome() {
     if (quest.on) return quest.again();
     if (travel.on) return travel.call(); // в большой стране шар прилетает туда, куда смотрит камера
-    const [dx, dy, dz] = g.stage.rides ? mech.shift() : [0, 0, 0], at = g.stage.back || g.stage.ball, x = at[0] + dx, y = at[1] + dy, z = at[2] + dz, b = bodies.ball.rb; // шар на поршне возвращается на поршень
-    b.setTranslation({ x, y: y + .4, z }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); b.setLinearDamping(.05); bodies.ball.s1 = null;
+    const [dx, dy, dz] = g.stage.rides ? mech.shift() : [0, 0, 0], at = g.stage.back || g.stage.ball, x = at[0] + dx, y = at[1] + dy, z = at[2] + dz; bodies.seat(bodies.ball, { x, y, z }); // шар на поршне возвращается на поршень
     g.caught = false; g.stuck = 0; if (g.won < WIN_STEPS) g.won = 0; screen.pulse(false);
   }
   function burnBall() {

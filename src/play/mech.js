@@ -28,7 +28,7 @@ export function createMech({ cfg, matter, bodies, bus }) {
   }
   function shoot() {
     const { to } = me.spec.gun, rb = bodies.ball.rb, t = rb.translation(); if (Math.hypot(t.x - home[0], t.y - home[1], t.z - home[2]) > .9) return; // ждём, пока шар снова окажется в стволе
-    const mouth = me.spec.gun.from || home; rb.setTranslation({ x: mouth[0], y: mouth[1], z: mouth[2] }, true); rb.setLinearDamping(.05); rb.setLinvel({ x: to[0], y: to[1], z: to[2] }, true); rb.setAngvel({ x: 0, y: 0, z: -4 }, true); const l = Math.hypot(...to);
+    const mouth = me.spec.gun.from || home; bodies.ball.rest = 0; bodies.ball.tied = false; rb.setTranslation({ x: mouth[0], y: mouth[1], z: mouth[2] }, true); rb.setLinearDamping(.05); rb.setLinvel({ x: to[0], y: to[1], z: to[2] }, true); rb.setAngvel({ x: 0, y: 0, z: -4 }, true); const l = Math.hypot(...to);
     for (let i = 0; i < 120; i++) { const v = (4 + Math.random() * 7) * S / l; matter.add((home[0] + jitter(1.2)) * S, (home[1] + .3 + jitter(.6)) * S, (home[2] + jitter(1.2)) * S, M.steam, to[0] * v + jitter(4) * S, to[1] * v + jitter(3) * S, to[2] * v + jitter(4) * S, 130); }
     me.on = false; me.fill = 0; me.wait = 0; bus.emit('shot', { x: home[0], y: home[1], z: home[2], power: l });
   }
