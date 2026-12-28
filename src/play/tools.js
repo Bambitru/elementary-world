@@ -33,7 +33,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     if (hold.o.K.stand) upright(hold.o); if (!input.down) { if (now - hold.since < 170) tap(); else drop(); }
   }
   function stuck(b, dx, dz) { // застрял ли шар: он в яме, впереди край, через который не перекатиться, или прошлый толчок упёрся в кучу. На ровном месте ни песок, ни вода его не подбрасывают
-    const q = game.from; if (q && Math.hypot(b.x - q[0], b.z - q[1]) < q[2] * .3) return true; const t = game.stage.trap; if (t && b.x > t[0] - .2 && b.x < t[1] + .2 && b.z > t[2] - .2 && b.z < t[3] + .2) return true; const h = bodies.probe([b.x, b.y - .7, b.z], [dx, 0, dz], 4.5); return !!h && Math.abs(h.normal.y) < .5;
+    const q = game.from; if (q && Math.hypot(b.x - q[0], b.z - q[1]) < q[2] * .3) return true; const t = game.stage.trap; if (t && b.x > t[0] - .2 && b.x < t[1] + .2 && b.z > t[2] - .2 && b.z < t[3] + .2) return true; const h = bodies.probe([b.x, b.y - .7, b.z], [dx, 0, dz], 1.8); return !!h && Math.abs(h.normal.y) < .5;
   }
   function push([dx, dz], pull) { // толчок: куда и насколько оттянули, от 0 до 1
     const ball = bodies.ball, b = ball.rb.translation(), { max, up } = game.stage.kick, m = ball.rb.mass(), w = ball.rb.linvel(), help = !ball.rest && (ball.wet > 1.2 || matter.touch.grain > 6) && stuck(b, dx, dz), deep = help && ball.wet > 1.2, grain = help && matter.touch.grain > 6; // rest: шар только что вернули
