@@ -28,16 +28,16 @@ export const FOURTH = [
     mech: { press: { by: 'weight', zone: [6.9, 4.9, 2.9, 8.1, 8, 4.1], need: .6, tare: 1, off: true, latch: true, at: [7.5, FLUSH + 1, 3.5], face: 'up' }, moves: GATE, wire: [[7.5, 5.06, 5.06], [7.5, 4.06, 5.06], [7.5, 4.06, 5.9], [7.5, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
   },
   {
-    id: 'geyser', n: 23, name: 'Гейзер', theme: 2, light: 'winter', tools: ['wind', 'hand'], price: { wind: 60, hand: 200 }, gives: [],
-    hint: 'Гейзер пускает пар прямо в трубу, а кнопка под соседним колпаком. Поверните пар ветром или заткните трубу валуном',
+    id: 'geyser', n: 23, name: 'Гейзер', theme: 2, light: 'winter', tools: ['wind', 'hand'], price: { wind: 60, hand: 200 }, gives: [], sky: true,
+    hint: 'Пар из гейзера улетает в небо, а кнопка под колпаком. Загоните его туда ветром или заткните гейзер валуном: пар пойдёт по медной трубе',
     ball: BALL, pad: PAD, trap: null, cam: { yaw: -.30, pitch: .66, dist: 21.5, tx: 7.6, ty: 4.6, tz: 6.6 }, kick: KICK, help: () => '',
     ground(g) {
       g.base(T.SNOW, T.DIRT); g.set(1, 12, 2, 2, 1, 2, T.DIRT); g.set(1, 12, 3, 3, 1, 2, T.SNOW); g.set(2, 10, 2, 3, 1, 5, T.STONE); lane(g, T.FROST);
-      g.set(3, 9, 5, 6, 2, 5, T.GLASS); g.set(4, 5, 5, 6, 3, 4, 0); g.set(7, 8, 5, 6, 3, 4, 0); g.set(3, 3, 5, 5, 3, 4, 0); g.set(6, 6, 5, 5, 3, 4, 0); // стенки двух камер: слева вход для ветра, посередине перемычка сверху
-      g.set(3, 6, 7, 7, 2, 5, T.GLASS); g.set(3, 5, 7, 7, 2, 4, P.SILVER); g.set(4, 4, 7, 7, 3, 3, 0); g.set(6, 9, 7, 7, 2, 5, T.GLASS); g.set(7, 8, 7, 7, 3, 4, 0); g.set(6, 9, 8, 8, 2, 5, T.GLASS); // крыша с трубой и колпак повыше
-      for (const x of [3, 9]) for (const z of [2, 5]) g.set(x, x, 4, 4, z, z, T.METAL); g.set(4, 4, 4, 4, 3, 3, P.VENT); g.set(1, 2, 4, 4, 3, 4, T.PLANK); /* жерло на кочке: остывший пар стекает водой и не заливает его; слева ступенька для ветра */ g.set(12, 12, 3, 3, 4, 4, 0); g.tree(13, 11, 1, T.SPRUCE);
+      g.set(2, 4, 3, 3, 2, 4, P.DARK); g.set(3, 3, 3, 3, 3, 3, 0); g.set(3, 3, 2, 2, 3, 3, P.VENT); g.set(5, 6, 3, 3, 3, 3, PIPE); g.set(7, 8, 3, 3, 3, 4, P.GRATE); // жерло, от него в полу медная труба к решётке под колпаком
+      g.set(6, 9, 4, 7, 2, 5, T.GLASS); g.set(7, 8, 4, 7, 3, 4, 0); g.set(6, 6, 4, 5, 3, 4, 0); g.set(6, 9, 8, 8, 2, 5, T.GLASS); // колпак: слева вход в два блока, пар собирается под крышей
+      g.set(1, 1, 3, 3, 3, 4, T.PLANK); g.set(5, 5, 3, 3, 1, 1, 0); g.tree(13, 11, 1, T.SPRUCE); // доски, откуда дуть, и ямка для валуна
     },
-    bodies: [['boulder', 12.5, 4.4, 4.5, HOME]], fills: [], gear: [{ kind: 'vent', at: [4.5, 5, 3.5], r: .3, rate: 1.5 }],
+    bodies: [['boulder', 5.5, 4.4, 1.5, HOME]], fills: [], gear: [{ kind: 'vent', at: [3.5, 4.05, 3.5], r: .3, rate: 1, T: 480, other: [8, 4.15, 4] }],
     mech: { press: { by: 'steam', zone: [7, 6, 3, 9, 8, 5], need: .9, latch: true, at: [8, 7.5, 4], face: 'down' }, moves: GATE, wire: [[8.5, 9.06, 4], [8.5, 9.06, 6.06], [8.5, 7.4, 6.06], [8.5, 6.06, 6.5]] }
   },
   {

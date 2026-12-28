@@ -249,7 +249,7 @@ fn drown(i:u32,m:u32,w:f32,x:vec3f)->bool{ // озеро принимает во
     else { let l=qrot(qinv(B[k].q),d); if(!occ(k,l)){continue;} let q=bexit(k,l); nrm=qrot(B[k].q,q.xyz); pen=q.w+0.02; }
     p+=nrm*min(pen,0.3); let vb=B[k].v.xyz+cross(B[k].w.xyz,d); let vn=dot(v-vb,nrm); if(vn<0.0){ v-=vn*nrm; }
   }
-  if(U.org.w<0.5&&p.y>f32(NY)-2.7){ p.y=f32(NY)-2.7; v.y=min(v.y,0.0); }
+  if(U.org.w<0.5&&p.y>f32(NY)-2.7){ if(gas&&U.late.w>0u){ gone(i); return; } /* на этапе с гейзером пар улетает в небо, иначе он остыл бы и залил остров дождём */ p.y=f32(NY)-2.7; v.y=min(v.y,0.0); }
   if(U.org.w>0.5&&!gas&&kindAt(vec3f(p.x,p.y-r-0.7,p.z))==LAKE&&drown(i,m,P.w,p)){ return; }
   if(U.org.w>0.5&&G<=0.0&&!gas&&den<0.5){ let a=min(min(p.x,p.z),min(f32(NX)-p.x,f32(NZ)-p.z))/S; if(a<2.6&&hash(i*19u+U.frame*7u)<(2.6-a)*0.02){ gone(i); return; } } // тонкая плёнка воды у края окна впитывается, а не обрывается по линейке
   if(!live(p)||!(p.y<1e5)){ gone(i); return; } // улетело с острова или утекло за край окна

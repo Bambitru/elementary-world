@@ -4,7 +4,7 @@
 //   fan { at: середина струи, dir: куда дует, r: полширины струи, len: докуда, v: скорость, face и size: где и какого размера винт, если он больше струи } вентилятор
 //   magnet { at: полюс, r: докуда достаёт, pull: с какой силой } электромагнит: поднимает и держит железо
 //   pump { from: [x0, y0, z0, x1, y1, z1] откуда берёт, to: куда льёт, dir, r, v, pipe: ломаная, по которой видно воду }
-//   vent { at, r, rate: блоков пара в секунду }
+//   vent { at, r, rate: блоков пара в секунду, T: жар, other: откуда пойдёт пар, если жерло заткнуть чем-нибудь тяжёлым }
 import { G } from '../config.js';
 import { M } from '../materials.js';
 import { clamp, dot, jitter, qmul } from '../math.js';
@@ -51,13 +51,14 @@ export function createGear({ cfg, matter, bodies, bus }) {
   function hold(g, dt) { // электромагнит этапа: поднимает и держит
     const { at: pole, r = 2.5, pull = HOLD } = g.spec; g.busy = false; for (const o of bodies.list) { if (!o || !o.K.magnetic || o.fixed || o.pinned || o === bodies.held) continue; const p = at(o), d = [pole[0] - p[0], pole[1] - .5 - p[1], pole[2] - p[2]], l = Math.hypot(...d); if (l > r) continue; g.busy = true; const v = o.rb.linvel(), a = [d[0] * 60 - v.x * 12, d[1] * 60 - v.y * 12 + G, d[2] * 60 - v.z * 12], q = Math.hypot(...a), most = pull * g.k * (1 - .5 * l / r), c = q > most ? most / q : 1, m = o.mass * dt; o.rb.applyImpulse({ x: a[0] * c * m, y: a[1] * c * m, z: a[2] * c * m }, true); }
   }
+  const plugs = (q, p) => Math.hypot(q[0] - p[0], q[2] - p[2]) < .55 && q[1] > p[1] - 1 && q[1] < p[1] + .75; // предмет сидит в жерле
   function drip(g, dt, speed) { g.drip += speed * S * dt; const n = Math.floor(g.drip / .5); g.drip -= n * .5; return n; } // сколько слоёв струи пора вылить
   me.step = (dt, state) => {
     const jets = [], pumps = []; turn += dt; if (gust) { const j = me.wind = jetOf(gust); push(j, 1, dt); jets.push(j); } else me.wind = null; me.pull = target; if (target) tug(target, dt); else { me.tugged = []; for (const o of bodies.list) if (o && o.slick) bodies.slick(o, false); } gust = target = null;
     for (const g of me.list) { const { kind, on } = g.spec, live = runs(on, state), was = g.k; if (live) g.seen = true; const go = live || !g.seen; g.k = clamp(g.k + (go ? dt : -dt) / WARM, 0, 1); if (was < .5 !== g.k < .5) bus.emit(g.k > was ? 'gearon' : 'gearoff', { x: (g.spec.at || g.spec.to)[0], y: (g.spec.at || g.spec.to)[1], z: (g.spec.at || g.spec.to)[2] });
       if (kind === 'fan' && g.k > .02) { push(g.jet, g.k, dt); jets.push({ ...g.jet, v: g.jet.v * g.k }); } if (kind === 'magnet' && g.k > .3) hold(g, dt); else if (kind === 'magnet') g.busy = false;
       if (kind === 'pump' && g.k > .9) { const { from, to, dir = [0, -1, 0], r = .4, v = 3.4 } = g.spec, n = drip(g, dt, v); if (n) pumps.push({ box: from, to, dir, r, v, n: n * Math.round(Math.PI * (r * S) ** 2 * 4), seed: seed = (seed + 1) % 997 }); }
-      if (kind === 'vent' && g.k > .5) { const { at: p, r = .4, rate = 1 } = g.spec; g.drip += rate * 8 * S3 * dt; for (; g.drip >= 1; g.drip--) matter.add((p[0] + jitter(r)) * S, (p[1] + .1 + jitter(.1)) * S, (p[2] + jitter(r)) * S, M.steam, jitter(.6) * S, 3.2 * S, jitter(.6) * S, 300); }
+      if (kind === 'vent' && g.k > .5) { const { at: mouth, r = .4, rate = 1, T = 300, other } = g.spec, shut = !!other && bodies.list.some(o => o && !o.isBall && !o.fixed && o !== bodies.held && plugs(at(o), mouth)); if (shut !== !!g.shut) { g.shut = shut; bus.emit(shut ? 'gearon' : 'gearoff', { x: mouth[0], y: mouth[1], z: mouth[2] }); } const p = shut ? other : mouth; g.drip += rate * 8 * S3 * dt; for (; g.drip >= 1; g.drip--) matter.add((p[0] + jitter(r)) * S, (p[1] + .1 + jitter(.1)) * S, (p[2] + jitter(r)) * S, M.steam, jitter(.6) * S, 3.2 * S, jitter(.6) * S, T); }
     }
     matter.air = jets; matter.pumps = pumps;
   };
