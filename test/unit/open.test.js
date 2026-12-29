@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { openGPU, secondGPU } from '../../src/engine/gpu.js';
 import { launch } from '../../src/launch.js';
 import { cardOf, clean, createBox, systemOf } from '../../src/blackbox.js';
-import { WORDS, fault, hiddenOf, kindOf } from '../../src/trouble.js';
+import { WORDS, fault, hiddenOf, kindOf, noneOf } from '../../src/trouble.js';
 import { makeConfig } from '../../src/config.js'; import * as W from '../../src/view/wgsl.js'; import { oldCode, oldRows } from '../../src/view/simple.js';
 
 const later = ms => new Promise(r => setTimeout(r, ms)), REMOVED = 'D3D12 creating pipeline state failed with DXGI_ERROR_DEVICE_REMOVED (0x887A0005) - While initializing [ComputePipeline "тепло: обмен"]';
@@ -74,6 +74,7 @@ test('программы картинки для старой видеокарт
 test('видеокарту не дали: в браузере внутри мессенджера советуем открыть в Chrome, в самом Chrome обновить его, на компьютере включить ускорение', () => {
   const phone = 'Mozilla/5.0 (Linux; Android 15; 2406APNFAG) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36', inside = hiddenOf({ userAgent: phone + ' XiaoMi/MiuiBrowser/14.40' }), chrome = hiddenOf({ userAgent: phone, userAgentData: { brands: [{ brand: 'Chromium', version: '158' }, { brand: 'Google Chrome', version: '158' }] } }), desk = hiddenOf({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0' });
   assert.match(inside[2][0], /Откройте игру в Chrome.*«Открыть с помощью»/); assert.match(chrome[2][0], /Обновите Chrome/); assert.ok(!chrome[2].some(t => /Откройте игру в Chrome/.test(t))); assert.match(desk[2][0], /аппаратное ускорение/); assert.ok(hiddenOf({ userAgent: '' })[2].length);
+  assert.match(noneOf({ userAgent: phone + ' XiaoMi/MiuiBrowser/14.40' })[2][0], /Сохраните файл/, 'WebGPU там может не быть вовсе'); assert.match(noneOf({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/140.0' })[2][0], /свежем Chrome или Edge/);
 });
 test('старый телефон помнит прошлый сбой: полной видеокарты у него и не было, режим совместимости просим сразу, без ожидания', async () => {
   const fresh = await import('../../src/engine/gpu.js?phone'), waits = [], wait = async ms => { waits.push(ms); }; card({ late: true, vendor: 'arm' }); let g = await fresh.openGPU({ gentle: true, patient: 3, wait }); assert.equal(g.old, true); assert.deepEqual(waits, []);
