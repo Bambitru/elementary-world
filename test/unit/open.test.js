@@ -84,3 +84,6 @@ test('старый телефон помнит прошлый сбой: полн
   const fresh = await import('../../src/engine/gpu.js?phone'), waits = [], wait = async ms => { waits.push(ms); }; card({ late: true, vendor: 'arm' }); let g = await fresh.openGPU({ gentle: true, patient: 3, wait }); assert.equal(g.old, true); assert.deepEqual(waits, []);
   const pc = await import('../../src/engine/gpu.js?pc'), a = card(); await pc.openGPU(); const ask = navigator.gpu.requestAdapter; let no = 2; navigator.gpu.requestAdapter = async o => o.featureLevel ? a.adapter : no-- > 0 ? null : ask(o); g = await pc.openGPU({ gentle: true, patient: 5, wait }); assert.equal(g.old, false, 'полная была, её и ждём'); assert.deepEqual(waits, [1000, 2000]);
 });
+test('страница открыта по http: WebGPU нет не из-за браузера, повторять незачем, совет про https', async () => {
+  card(); delete navigator.gpu; globalThis.isSecureContext = false; const e = await openGPU().catch(x => x); delete globalThis.isSecureContext; assert.equal(e.kind, 'insecure'); assert.match(WORDS.insecure[2][0], /https:\/\//); const r = await way([fault('insecure', 'http')], { second: true }); assert.deepEqual([r.ok, r.did, r.error.kind], [false, ['обычно'], 'insecure']);
+});

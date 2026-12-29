@@ -5,6 +5,7 @@ import { FLOOR } from './config.js';
 import { openGPU, secondGPU } from './engine/gpu.js';
 import { launch } from './launch.js';
 import { clean, createBox } from './blackbox.js';
+import { toSecure } from './secure.js';
 import { WORDS, fault } from './trouble.js';
 import { createScreen } from './ui/screen.js';
 import { createTable } from './ui/table.js';
@@ -24,6 +25,7 @@ addEventListener('error', e => { if (e.message) box.note(`ошибка: ${e.mess
 const broken = (screens, kind, e) => { const [title, text, tips] = WORDS[kind] || WORDS.program, report = box.report(e, kind); for (const s of screens) s.fail(text, title, { tips, report, again: () => location.reload() }); }; // окно со словами, советами и данными, которые можно скопировать
 
 async function start() {
+  if (LIVE && await toSecure() === 'moved') return;
   const table = createTable(), screen = createScreen(document), memory = LIVE ? openMemory({ [SAVES[0]]: mergeSaves, [SAVES[1]]: mergeSaves, [HARDWARE]: null }) : store; let gpu = null;
   const quiet = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = quiet; // Rapier ругается на собственный запуск
   store = await memory; if (LIVE && I18N.resume(hardware().lang)) { location.reload(); return; } /* память открылась позже страницы: язык помним, перезапускаемся с ним один раз */ const players = [], race = createRace(players); let dead = false;

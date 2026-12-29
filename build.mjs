@@ -8,6 +8,6 @@ const fonts = [face('latin', 'U+0000-00FF,U+0152-0153,U+2000-206F,U+2212,U+2215'
 const lang = { name: 'язык уже в начале страницы', setup(b) { b.onLoad({ filter: /[\\/]src[\\/]lang\.js$/ }, () => ({ contents: '' })); } };
 const code = await build({ plugins: [lang], entryPoints: [new URL('src/main.js', here).pathname], bundle: true, format: 'iife', write: false, charset: 'utf8', target: 'es2022', legalComments: 'none', minifyWhitespace: true, define: { 'import.meta.url': '""', __RELEASE__: JSON.stringify(RELEASE) }, logLevel: 'error' });
 const js = code.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-const page = read('src/page.html').toString().replace('/*FONT*/', () => fonts).replace('/*STYLE*/', () => read('src/style.css').toString()).replace('/*LANG*/', () => read('src/lang.js').toString().trim().replace(/<\/script/gi, '<\\/script')).replace('/*SCRIPT*/', () => js);
+const page = '\ufeff' /* метка UTF-8: сайт может назвать другую кодировку, а метка в самом файле важнее, и русские буквы не превратятся в кашу */ + read('src/page.html').toString().replace('/*FONT*/', () => fonts).replace('/*STYLE*/', () => read('src/style.css').toString()).replace('/*LANG*/', () => read('src/lang.js').toString().trim().replace(/<\/script/gi, '<\\/script')).replace('/*SCRIPT*/', () => js);
 mkdirSync(new URL('dist/', here), { recursive: true }); writeFileSync(new URL(OUT, here), page);
 console.log(OUT, (Buffer.byteLength(page) / 1e6).toFixed(2) + ' МБ');
