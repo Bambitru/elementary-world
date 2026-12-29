@@ -355,8 +355,8 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function reach(from, dir, far) { // сколько пролетит ветер: до первого блока, хоть и стеклянного, или предмета. Шар не заслоняет
     const g = hitLand(from, dir, far, null, true), t = g ? g.t : far, h = world.castShape({ x: from[0], y: from[1], z: from[2] }, { x: 0, y: 0, z: 0, w: 1 }, { x: dir[0], y: dir[1], z: dir[2] }, puff ||= new RAPIER.Ball(.1), 0, t, true, undefined, undefined, undefined, me.ball && me.ball.rb, c => byCollider.has(c.handle)); return h ? h.time_of_impact ?? h.timeOfImpact ?? h.toi : t; // шариком, а не лучом: в щель между двумя камнями ветер не проходит
   }
-  function ray(from, dir, except, skip) { // первый предмет или блок земли на луче
-    const far = land.big ? 400 : 80, h = world.castRayAndGetNormal(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] }), far, true, undefined, undefined, undefined, except && except.rb, c => byCollider.has(c.handle)), g = hitLand(from, dir, h ? h.timeOfImpact : far, skip);
+  function ray(from, dir, except, skip, pass = null) { // первый предмет или блок земли на луче. pass(o): сквозь эти смотрим
+    const far = land.big ? 400 : 80, h = world.castRayAndGetNormal(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] }), far, true, undefined, undefined, undefined, except && except.rb, c => { const o = byCollider.get(c.handle); return !!o && !(pass && pass(o)); }), g = hitLand(from, dir, h ? h.timeOfImpact : far, skip);
     return g || (h ? { t: h.timeOfImpact, normal: h.normal, body: byCollider.get(h.collider.handle) } : null);
   }
   return Object.assign(me, { probe, seat, reach, slick, lose, reset, around, park, dug, dress, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, pick, lay, ray, local });
