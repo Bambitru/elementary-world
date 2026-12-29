@@ -1,11 +1,12 @@
 // Вещества, от которых окно физики уехало. Видеокарта держит только ближние, дальние ждут здесь и возвращаются вместе с окном.
 // Список частей неизменный: лента перемотки помнит, каким он был. Часть появляется сразу при переезде, а кубики в неё приходят на кадр позже
+import { GRAIN, GRAINS, bulkOf } from '../config.js';
 const N = 5, FINE = 32, SHIFT = 256, WARM = 300; // чисел на кубик: место в долях клетки мира, номер вещества с размером, температура. Сдвиг, чтобы не было чисел меньше нуля
 
 export const pack = list => { const a = new Uint16Array(list.length * N); list.forEach(([x, y, z, code, T], i) => a.set([(x + SHIFT) * FINE + .5, (y + SHIFT) * FINE + .5, (z + SHIFT) * FINE + .5, code, T + WARM + .5], i * N)); return a; };
 export const unpack = a => Array.from({ length: a.length / N }, (_, i) => [a[i * N] / FINE - SHIFT, a[i * N + 1] / FINE - SHIFT, a[i * N + 2] / FINE - SHIFT, a[i * N + 3], a[i * N + 4] - WARM]);
 export function rescale(a, from, to) { // сетка стала крупнее или мельче: то же вещество на том же месте, но другим числом кубиков
-  if (from === to) return a; const k = to / from, out = []; for (const [x, y, z, code, T] of unpack(a)) { let n = Math.floor(((code >> 4) + 1) * k ** 3 + Math.random()); const j = () => (Math.random() - .5) * Math.cbrt((code >> 4) + 1) * .5 * k; while (n > 0) { const m = Math.min(8, n); n -= m; out.push([x * k + j(), y * k + j(), z * k + j(), (code & 15) + 16 * (m - 1), T]); } } return pack(out);
+  if (from === to) return a; const k = to / from, out = []; for (const [x, y, z, code, T] of unpack(a)) { const size = bulkOf(code), j = () => (Math.random() - .5) * Math.cbrt(size) * .5 * k; if (size % 1) { for (let n = Math.floor(size * GRAINS * k ** 3 + Math.random()); n > 0; n--) out.push([x * k + j(), y * k + j(), z * k + j(), (code & 15) + GRAIN, T]); continue; } let n = Math.floor(size * k ** 3 + Math.random()); while (n > 0) { const m = Math.min(8, n); n -= m; out.push([x * k + j(), y * k + j(), z * k + j(), (code & 15) + 16 * (m - 1), T]); } } return pack(out);
 }
 
 export function join(parts) { // все части одной записью, чтобы положить на диск

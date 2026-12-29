@@ -1,4 +1,5 @@
 // Ручки для робота: доступны только со страницы, открытой с ?test. Время идёт по команде, а не само
+import { bulkOf } from './config.js';
 import { M, MATERIALS } from './materials.js';
 import { T } from './stages.js';
 import { PLACES } from './world/places.js';
@@ -21,7 +22,7 @@ export function expose(k, name = 'KIT') {
     ball: () => { const t = bodies.ball.rb.translation(), v = bodies.ball.rb.linvel(); return { x: t.x, y: t.y, z: t.z, v: Math.hypot(v.x, v.y, v.z) }; },
     async cubes() { // все кубики: вещество, размер, место на экране, температура
       const n = new Uint32Array(await read(matter.buf.cnt, 16))[0]; if (!n) return []; const P = new Float32Array(await read(matter.buf.pos, n * 16)), V = new Float32Array(await read(matter.buf.vel, n * 16)), D = new Float32Array(await read(matter.buf.dsp, n * 32)), out = [];
-      for (let i = 0; i < n; i++) { const c = Math.round(P[i * 4 + 3]); if (c >= 9000) continue; out.push({ i, m: MATERIALS[c & 15].key, n: (c >> 4) + 1, p: [0, 1, 2].map(a => P[i * 4 + a] / S + matter.origin[a]), d: [0, 1, 2].map(a => D[i * 8 + 4 + a] / S + matter.origin[a]), T: V[i * 4 + 3] }); } return out;
+      for (let i = 0; i < n; i++) { const c = Math.round(P[i * 4 + 3]); if (c >= 9000) continue; out.push({ i, m: MATERIALS[c & 15].key, n: bulkOf(c), p: [0, 1, 2].map(a => P[i * 4 + a] / S + matter.origin[a]), d: [0, 1, 2].map(a => D[i * 8 + 4 + a] / S + matter.origin[a]), T: V[i * 4 + 3] }); } return out;
     },
     async rest(frames) { // покой на экране, в размерах кубика за секунду: сколько ползёт (mean), самые беспокойные (worst) и сколько из этого дрожь туда-сюда (shake)
       const far = (a, b) => Math.hypot(...a.map((v, j) => v - b[j])) * S * 2, path = new Map(); let first = null, was = null;
@@ -31,7 +32,7 @@ export function expose(k, name = 'KIT') {
     },
     async salt() { // сколько соли в мире, в крупинках: сухой и растворённой; солёность капель
       const n = new Uint32Array(await read(matter.buf.cnt, 16))[0], o = { dry: 0, wet: 0, brine: 0, water: 0, ice: 0, saltice: 0, low: 9, high: 0, stray: 0 }; if (!n) return o; const P = new Float32Array(await read(matter.buf.pos, n * 16)), A = new Float32Array(await read(matter.buf.aff, n * 48));
-      for (let i = 0; i < n; i++) { const c = Math.round(P[i * 4 + 3]); if (c >= 9000) continue; const m = c & 15, k = (c >> 4) + 1, s = A[i * 12 + 7]; if (m === M.salt) o.dry += k; if (m === M.steam || m === M.smoke) o.stray += k * s; if (m === M.water || m === M.brine) { o.wet += k * s; o.low = Math.min(o.low, s); o.high = Math.max(o.high, s); } if (MATERIALS[m].key in o) o[MATERIALS[m].key] += k; } o.all = o.dry + o.wet; return o;
+      for (let i = 0; i < n; i++) { const c = Math.round(P[i * 4 + 3]); if (c >= 9000) continue; const m = c & 15, k = bulkOf(c), s = A[i * 12 + 7]; if (m === M.salt) o.dry += k; if (m === M.steam || m === M.smoke) o.stray += k * s; if (m === M.water || m === M.brine) { o.wet += k * s; o.low = Math.min(o.low, s); o.high = Math.max(o.high, s); } if (MATERIALS[m].key in o) o[MATERIALS[m].key] += k; } o.all = o.dry + o.wet; return o;
     },
     async census() { const o = {}; for (const c of await KIT.cubes()) { const r = o[c.m] ||= { n: 0, cubes: 0, top: -9, T: 0 }; r.n += c.n; r.cubes++; r.top = Math.max(r.top, c.p[1]); r.T += c.T; } for (const r of Object.values(o)) { r.T = Math.round(r.T / r.cubes); r.top = +r.top.toFixed(2); } return o; }
   };

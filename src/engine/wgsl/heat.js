@@ -19,7 +19,7 @@ var<workgroup> L:array<atomic<i32>,1458>;
     let T=vel[i].w; let x=P.xyz; let b=vec3i(floor(x-0.5)); let fx=x-vec3f(b); let lb=b-o; let near=all(lb>=vec3i(0))&&all(lb<=vec3i(6));
     var W=array<vec3f,3>(0.5*(1.5-fx)*(1.5-fx),0.75-(fx-1.0)*(fx-1.0),0.5*(fx-0.5)*(fx-0.5));
     for(var kz=0;kz<3;kz++){ for(var ky=0;ky<3;ky++){ for(var kx=0;kx<3;kx++){
-      let w=W[kx].x*W[ky].y*W[kz].z*VP; let a=i32(w*SM); let t=i32(w*T*ST);
+      let w=W[kx].x*W[ky].y*W[kz].z*VP; let a=i32(w*SM); let t=i32(select(w*T*ST,round(w*T*ST),numOf(P.w)<0.95)); /* песчинку округляем: её крохотная доля иначе обрезается и песок сам остывает. Остальное не трогаем: на этом держится лёд этапа 9 */
       if(near){ let n=((lb.x+kx)+9*((lb.y+ky)+9*(lb.z+kz)))*2; atomicAdd(&L[n],a); atomicAdd(&L[n+1],t); }
       else { let n=nid(b.x+kx,b.y+ky,b.z+kz)*2; atomicAdd(&hg[n],a); atomicAdd(&hg[n+1],t); }
     }}}
@@ -116,6 +116,6 @@ export const REACT = c => common(c) + liveFn + propsWGSL() + changesWGSL() + `
   // удар молота рвёт сцепление
   if(U.tool==2u && pick[0].w>0.5){ if(shearOf(m)>0.0&&length(x-pick[0].xyz)<U.radius){ bond=0.0; } } // у жидкости здесь солёность, её молот не трогает
   if(m==DEAD){ pos[i]=vec4f(0.0,-50.0,0.0,f32(DEAD)); vel[i]=vec4f(0.0); let k=atomicAdd(&cnt[1],1u); if(k<MAXP){ atomicStore(&cnt[16u+k],i); } return; }
-  if(m!=was){ atomicAdd(&react[turnAt(q.how)],i32(numOf(P.w))); str[i*2u]=vec4f(0.0); str[i*2u+1u]=vec4f(0.0); pos[i].w=f32(m+extra); }
+  if(m!=was){ atomicAdd(&react[turnAt(q.how)],tally(P.w,i*3u+U.frame*613u)); str[i*2u]=vec4f(0.0); str[i*2u+1u]=vec4f(0.0); pos[i].w=f32(m+extra); }
   vel[i].w=T; aff[i*3u].w=phi; aff[i*3u+1u].w=bond; aff[i*3u+2u].w=e;
 }`;

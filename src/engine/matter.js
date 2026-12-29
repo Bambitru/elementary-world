@@ -1,6 +1,6 @@
 // Вещества на видеокарте: буферы, порядок проходов на каждый шаг и ответ процессору.
 // Наружу координаты в клетках сетки, скорости в клетках в секунду, заполнение областей в блоках
-import { LIMIT, G, PACKED } from '../config.js';
+import { LIMIT, G, GRAIN, GRAINS, PACK, PACKED, TIGHT } from '../config.js';
 import { heapIn } from '../math.js';
 import * as BINS from './wgsl/bins.js';
 import * as FLOW from './wgsl/flow.js';
@@ -91,22 +91,29 @@ export function createMatter(gpu, cfg) {
   const reqF = new Float32Array(REQ * 8), backlog = []; let reqN = 0;
   function add(x, y, z, m, vx, vy, vz, temp) { // место в клетках мира
     x -= org[0] * S; y -= org[1] * S; z -= org[2] * S; if (open && !(x > 4.2 && y > 4.2 && z > 4.2 && x < NX - 5.2 && y < NY - 5.2 && z < NZ - 5.2)) return; // за окном ничего не рождается
-    put(x, y, z, m, vx, vy, vz, temp);
+    if (m === M.sand && crowdNow() + GRAINS < me.budget * PACK) grind(x, y, z, m, vx, vy, vz, temp); else put(x, y, z, m, vx, vy, vz, temp);
   }
+  // Песок мельче остального: на месте кубика десять песчинок того же общего объёма. Тесно: он рождается целыми кубиками
+  const crowdNow = () => me.alive() + born + me.pending(), part = v => (v - Math.floor(v) - .5) * .5;
+  function grind(x, y, z, m, vx, vy, vz, temp) { me.grains = true; const o = Math.random(); for (let i = 1; i <= GRAINS; i++) put(x + part(o + i * .8191725), y + part(o + i * .6710436), z + part(o + i * .5497005), m + GRAIN, vx, vy, vz, temp); } // ровная россыпь: точки не слипаются и не оставляют дыр
   function put(x, y, z, m, vx, vy, vz, temp) {
-    me.kinds |= 1 << (m & 15); if ((m & 15) >= M.salt) me.salty = true; // соль и всё солёное стоят в таблице последними
+    me.kinds |= 1 << (m & 15); if (m % PACKED >= GRAIN) me.grains = true; if ((m & 15) >= M.salt) me.salty = true; // соль и всё солёное стоят в таблице последними
     if (reqN >= REQ) { backlog.push([x, y, z, m, vx, vy, vz, temp]); return; }
     const k = reqN++ * 8; reqF[k] = x; reqF[k + 1] = y; reqF[k + 2] = z; reqF[k + 3] = m; reqF[k + 4] = vx; reqF[k + 5] = vy; reqF[k + 6] = vz; reqF[k + 7] = temp;
   }
   function fill([x0, y0, z0, x1, y1, z1], m, temp, big = false, packed = false) { // область в блоках мира, плотно, с лёгким беспорядком. big: сразу склеенными кубиками, их в восемь раз меньше. packed: слежалось и само не осыпается, 'heap': ещё и горкой, а не коробкой. Вдали от окна вещество ждёт, пока оно приедет
-    let n = 0; const j = () => (Math.random() - .5) * .12, d = big ? 1 : .5, heap = packed === 'heap' && heapIn([x0, y0, z0, x1, y1, z1]);
-    for (let y = y0 * S + d / 2; y < y1 * S; y += d) for (let z = z0 * S + d / 2; z < z1 * S; z += d) for (let x = x0 * S + d / 2; x < x1 * S; x += d) { if (open && land.at(Math.floor(x / S), Math.floor(y / S), Math.floor(z / S)) || heap && !heap(x / S, y / S, z / S)) continue; put(x + j() - org[0] * S, y + j() - org[1] * S, z + j() - org[2] * S, m + (big ? 112 : 0) + (packed ? PACKED : 0), 0, 0, 0, temp); n++; }
-    return n;
+    const j = () => (Math.random() - .5) * .12, d = big ? 1 : .5, heap = packed === 'heap' && heapIn([x0, y0, z0, x1, y1, z1]), spots = [];
+    const has = (x, y, z) => x > x0 * S && x < x1 * S && y < y1 * S && z > z0 * S && z < z1 * S && !(open && land.at(Math.floor(x / S), Math.floor(y / S), Math.floor(z / S)) || heap && !heap(x / S, y / S, z / S));
+    for (let y = y0 * S + d / 2; y < y1 * S; y += d) for (let z = z0 * S + d / 2; z < z1 * S; z += d) for (let x = x0 * S + d / 2; x < x1 * S; x += d) if (has(x, y, z)) spots.push([x, y, z]);
+    const free = me.budget * TIGHT - crowdNow(), skin = ([x, y, z]) => !has(x, y + d, z) || !has(x + d, y, z) || !has(x - d, y, z) || !has(x, y, z + d) || !has(x, y, z - d); // песчинками всё, если помещается, иначе только то, что снаружи: внутри сразу куски
+    const fine = m !== M.sand || big ? () => false : spots.length * GRAINS < free ? () => true : spots.filter(skin).length * GRAINS + spots.length < free ? skin : () => false;
+    for (const q of spots) (fine(q) ? grind : put)(q[0] + j() - org[0] * S, q[1] + j() - org[1] * S, q[2] + j() - org[2] * S, m + (big ? 112 : 0) + (packed ? PACKED : 0), 0, 0, 0, temp);
+    return spots.length;
   }
 
   // ---------- состояние ----------
   const me = {
-    buf, lightView, add, fill, cold: true, /* cold: программы веществ ещё собираются. Пустой остров живёт и без них, а как только появится вещество, мир их подождёт */ wake(part) { for (const [name, h] of Object.entries(P)) if (part === 'all' || partOf(name) === part) h.start(); }, waits: () => me.cold && (reqN > 0 || backlog.length > 0 || me.power || me.zap > 0), budget: LIMIT, react: null, pick: null, touch: { burn: 0, grain: 0, wet: 0 }, air: [], pumps: [], sky: false, /* sky: пар у потолка острова улетает, а не остывает дождём */ /* струи ветра и насосы этого шага */ zones: [], sounds: {}, power: false, zap: 0, charged: null, stale: false, blind: 0, /* blind: после перемотки ответы видеокарты ещё не пришли, верить местам рано */ /* power: на этапе есть батарея; zap: сколько шагов ещё считать ток после удара инструментом */ kinds: 0, /* какие вещества есть в мире, по биту на вещество */ salty: false, /* есть ли в мире соль: без неё её проходы не работают */ turned: new Array(LIVE + 1).fill(0), boom: null, time: { sim: 0, draw: 0, known: gpu.timing }, frame: 0, born: 0, /* born: на каком шаге мир насыпали заново */ applied: 0, clock: 0, // applied: силы до этого шага процессор уже учёл
+    buf, lightView, add, fill, cold: true, /* cold: программы веществ ещё собираются. Пустой остров живёт и без них, а как только появится вещество, мир их подождёт */ wake(part) { for (const [name, h] of Object.entries(P)) if (part === 'all' || partOf(name) === part) h.start(); }, waits: () => me.cold && (reqN > 0 || backlog.length > 0 || me.power || me.zap > 0), budget: LIMIT, react: null, pick: null, touch: { burn: 0, grain: 0, wet: 0 }, air: [], pumps: [], grains: false, /* есть ли в мире песчинки */ sky: false, /* sky: пар у потолка острова улетает, а не остывает дождём */ /* струи ветра и насосы этого шага */ zones: [], sounds: {}, power: false, zap: 0, charged: null, stale: false, blind: 0, /* blind: после перемотки ответы видеокарты ещё не пришли, верить местам рано */ /* power: на этапе есть батарея; zap: сколько шагов ещё считать ток после удара инструментом */ kinds: 0, /* какие вещества есть в мире, по биту на вещество */ salty: false, /* есть ли в мире соль: без неё её проходы не работают */ turned: new Array(LIVE + 1).fill(0), boom: null, time: { sim: 0, draw: 0, known: gpu.timing }, frame: 0, born: 0, /* born: на каком шаге мир насыпали заново */ applied: 0, clock: 0, // applied: силы до этого шага процессор уже учёл
     pull: G, alive: () => Math.max(0, seen.n - seen.free), pending: () => reqN + backlog.length,
     origin: org, setGround(l, at = [0, 0, 0]) { land = l; open = l.big; org.splice(0, 3, ...at); nodes(); }, redraw: nodes,
     moveTo(at, forget = 0, west = false, keep = null) { // окно едет за игроком; forget: дальше скольких блоков забытые кубики исчезают; keep: кому их отдать, чтобы вернуть потом; west: и всё, что западнее окна: лабиринт идёт на восток, а позади всё падает
@@ -123,18 +130,19 @@ export function createMatter(gpu, cfg) {
   }
   let born = 0; // сколько кубиков попросили с последнего ответа видеокарты: настолько их может быть больше, чем мы знаем
   const seen = { n: 0, free: 0 }; let epoch = 0, steps = 0, fresh = 3, empty = 0; // empty: сколько шагов подряд в мире нет ни кубика
-  me.clear = () => { empty = 0; me.salty = false; me.kinds = 0; write(buf.cnt, new Uint32Array(16)); write(buf.args, new Uint32Array(16)); reqN = 0; backlog.length = 0; seen.n = seen.free = born = 0; }; // комната с начала: веществ нет
+  me.clear = () => { empty = 0; me.salty = false; me.grains = false; me.kinds = 0; write(buf.cnt, new Uint32Array(16)); write(buf.args, new Uint32Array(16)); reqN = 0; backlog.length = 0; seen.n = seen.free = born = 0; }; // комната с начала: веществ нет
   me.reset = () => {
-    epoch++; steps = 0; empty = 0; me.salty = false; me.kinds = 0; me.applied = me.born = me.frame; me.react = null; me.pick = null; me.zones = []; me.sounds = {}; me.boom = null; me.touch = { burn: 0, grain: 0, wet: 0 }; seen.n = seen.free = born = 0; reqN = 0; backlog.length = 0; crowd.over = 0; crowd.level = -1; fresh = 3;
+    epoch++; steps = 0; empty = 0; me.salty = false; me.grains = false; me.kinds = 0; me.applied = me.born = me.frame; me.react = null; me.pick = null; me.zones = []; me.sounds = {}; me.boom = null; me.touch = { burn: 0, grain: 0, wet: 0 }; seen.n = seen.free = born = 0; reqN = 0; backlog.length = 0; crowd.over = 0; crowd.level = -1; fresh = 3;
     write(buf.cnt, new Uint32Array(16)); write(buf.args, new Uint32Array(16)); write(buf.react, new Uint32Array(MAXB * 16)); write(buf.ring, new Uint32Array(MAXB * 128)); write(buf.glow, new Float32Array(NN)); write(buf.hg, new Float32Array(NN * 2));
     write(buf.tg, new Float32Array(NN * 2).fill(20)); write(buf.grid, new Int32Array(NN * 5)); write(buf.lum, new Float32Array(NN * 4)); write(buf.elec, new Uint32Array(NN)); me.charged = null; me.zap = 0; me.stale = false; me.blind = 0; write(buf.vox, new Uint32Array(MAXB * VSLOT * 2));
   };
 
   // Чем дольше кубиков больше предела, тем смелее склеиваем: сначала скрытые, потом любые в покое, потом почти все
   const crowd = { level: -1, over: 0 };
-  function group(dt) {
-    const n = me.alive(); crowd.over = n > me.budget ? crowd.over + dt : 0; crowd.level = n < me.budget * .92 ? -1 : crowd.over < .4 ? 0 : crowd.over < 1.6 ? 1 : 2; if (crowd.level < 0) return false;
-    const f = new Float32Array(5), u = new Uint32Array(f.buffer); u[0] = me.frame; f[2] = Math.max(.03, Math.min(.5, (n / me.budget - .92) * .8)); u[4] = crowd.level; write(buf.par, f, SLOT_GROUP * PAR + 28);
+  function group(dt) { // песчинки собираем раньше остального, с половины предела, и сначала только в глубине кучи: снаружи песок остаётся мелким
+    const n = me.alive(), over = n > me.budget; crowd.over = over ? crowd.over + dt : 0; const dust = me.grains && n > me.budget * TIGHT && (crowd.over < 1.2 || me.frame % 4 < 2), line = me.budget * (dust && !over ? TIGHT : 1);
+    crowd.level = n < line * .92 ? -1 : crowd.over < .4 ? 0 : crowd.over < 1.6 ? 1 : 2; if (crowd.level < 0) return false;
+    const f = new Float32Array(5), u = new Uint32Array(f.buffer); u[0] = me.frame; f[2] = Math.max(.03, Math.min(.5, (n / line - .92) * .8)); f[3] = dust ? 1 : 0; u[4] = crowd.level; write(buf.par, f, SLOT_GROUP * PAR + 28);
     return me.frame % 2 === 0;
   }
 
@@ -178,9 +186,9 @@ export function createMatter(gpu, cfg) {
   }
   me.snap = slot => copy(REEL, slot); me.restore = (a, b, orgA, orgB) => back(REEL, a, b, orgA, orgB);
   // Закладка: все кубики, и те, что ещё ждут появления. Мест два: 0 для «Вернуть» и показа, 1 для памяти страны
-  const put_ = (to, slot) => { copy(to, slot); return { slot, n: Math.min(to.cap, seen.n + born), org: [...org], salty: me.salty, kinds: me.kinds, wait: reqF.slice(0, reqN * 8), line: backlog.map(a => [...a]) }; };
+  const put_ = (to, slot) => { copy(to, slot); return { slot, n: Math.min(to.cap, seen.n + born), org: [...org], salty: me.salty, grains: me.grains, kinds: me.kinds, wait: reqF.slice(0, reqN * 8), line: backlog.map(a => [...a]) }; };
   me.keep = slot => put_(SHELF, slot);
-  const take_ = (from, m) => { back(from, m.slot, m.slot, m.org, m.org, m.n); seen.n = m.n; seen.free = 0; born = 0; /* до первого ответа видеокарты считаем с запасом */ me.salty = m.salty; me.kinds = m.kinds ?? 0xffff; /* с диска: что там, неизвестно */ for (let k = 0; k < m.wait.length; k += 8) put(...m.wait.subarray(k, k + 8)); for (const a of m.line) put(...a); };
+  const take_ = (from, m) => { back(from, m.slot, m.slot, m.org, m.org, m.n); seen.n = m.n; seen.free = 0; born = 0; /* до первого ответа видеокарты считаем с запасом */ me.salty = m.salty; me.grains = m.grains ?? true; me.kinds = m.kinds ?? 0xffff; /* с диска: что там, неизвестно */ for (let k = 0; k < m.wait.length; k += 8) put(...m.wait.subarray(k, k + 8)); for (const a of m.line) put(...a); };
   me.recall = m => take_(SHELF, m);
   me.shelf = places => { // закладки показа: их много, но только пока он идёт. drop возвращает память. null вместо закладки: вещества столько, что не поместится
     const cap = cfg.snap.cap, marks = B(cap * 32 * places, ST | OUT), marked = B(places * 16, ST | OUT), my = { cap, many: marked, take: pass(TAPE.SNAP, 'снимок', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.cnt], [6, marks]], true), give: pass(TAPE.RESTORE, 'возврат', [[1, marks], [2, marked], [3, buf.pos], [4, buf.vel], [5, buf.aff], [6, buf.str], [7, buf.dsp], [8, buf.cnt]], true) };
