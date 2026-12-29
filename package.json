@@ -1,6 +1,6 @@
 {
   "name": "elementary-world",
-  "version": "29.0.0",
+  "version": "30.0.0",
   "private": true,
   "type": "module",
   "description": "Элементарный мир: головоломки с настоящей физикой в одном файле",

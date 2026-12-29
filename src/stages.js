@@ -13,5 +13,5 @@ import { EXTRA } from './stages/extra.js';
 
 export { MAZE, SANDBOX };
 export { T, groundOf } from './stages/blocks.js';
-export const STAGES = [...FIRST, ...SECOND, ...THIRD, ...FOURTH].map(s => ({ ...s, ...EXTRA[s.id] })); // fun: лишние материалы FUN-режима; ghost: бывает ли фантомная звезда
+export const STAGES = [...FIRST, ...SECOND, ...THIRD, ...FOURTH].map(s => ({ ...s, ...EXTRA[s.id] })); // fun: материалы FUN-режима; ghost и haunt: бывает ли фантомная звезда в обычном и в FUN-режиме
 export const stageById = id => id === SANDBOX.id ? SANDBOX : id === MAZE.id ? MAZE : STAGES.find(s => s.id === id) || STAGES[0];

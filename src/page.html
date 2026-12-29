@@ -39,11 +39,10 @@
 <div id="rewind" class="box" hidden><canvas aria-hidden="true"></canvas><b id="rewindTime">0,0 с</b></div>
 <div id="lulled" class="box" aria-hidden="true"><canvas></canvas><b>Медленно</b></div>
 <div id="panel" class="box" hidden>
-  <h1>Элементарный мир</h1>
+  <div id="modes" role="group" aria-label="Режим"><button class="btn" id="usual" type="button" aria-pressed="true">Обычный</button><button class="btn" id="fun" type="button" aria-pressed="false">FUN-режим</button></div>
   <div id="stages" role="group" aria-label="Этапы"></div>
   <button class="btn" id="maze" type="button" aria-pressed="false">Лабиринт</button>
   <button class="btn" id="sandbox" type="button" aria-pressed="false">Песочница</button>
-  <button class="btn" id="fun" type="button" aria-pressed="false" disabled>FUN-режим</button>
   <p id="rating"></p>
   <button class="btn half" id="skinsOpen" type="button">Примерочная</button>
   <button class="btn half" id="tapesOpen" type="button">Записи</button>

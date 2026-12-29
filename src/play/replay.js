@@ -4,6 +4,7 @@
 import '../lang.js';
 import { squeeze, stepsOf, tapeOf } from './recorder.js';
 import { stageById } from '../stages.js';
+import { madeInFun } from '../score.js';
 
 const CAM = ['yaw', 'pitch', 'dist', 'tx', 'ty', 'tz'], MARKS = 10, LONG = 80; // сколько закладок хранить; столько шагов действие идёт, и «назад» возвращает к его началу, а не к прошлому
 export const BEFORE = 45; // за столько шагов до действия начинаем: видно, как к нему подошли
@@ -12,7 +13,7 @@ export function createReplay({ game, screen, input, camera, tools, bodies }) {
   me.may = () => !!game.stage && !!game.stage.pad && !game.racing && !!game.taped();
   const lead = () => { bodies.lead = o => run.tape.pose(o.slot, o.kind, Math.min(run.now, run.tape.n - 1)); };
   me.start = (rec, { after = null, whole = null, whose = 'best' } = {}) => { // whole: досмотрели до конца; after: что сделать, когда мир вернётся, ему скажут, досмотрели ли. whose: 'best' лучшая попытка этапа, 'take' любая своя, 'guest' другого игрока
-    if (run) return; rec = squeeze(rec); /* в прежних записях раздумья остались */ const cam = { ...camera.goal }, tool = tools.id, home = game.stage, kept = game.startShow(stageById(rec.id)), tape = tapeOf(rec), list = stepsOf(rec), starts = list.map(s => Math.max(0, s.from - BEFORE)), spots = [...new Set(starts)].filter(n => n > 0), every = Math.max(1, spots.length / MARKS);
+    if (run) return; rec = squeeze(rec); /* в прежних записях раздумья остались */ const cam = { ...camera.goal }, tool = tools.id, home = game.stage, kept = game.startShow(stageById(rec.id), madeInFun(rec)), tape = tapeOf(rec), list = stepsOf(rec), starts = list.map(s => Math.max(0, s.from - BEFORE)), spots = [...new Set(starts)].filter(n => n > 0), every = Math.max(1, spots.length / MARKS);
     me.rec = rec; run = { kept, after, whole, tape, list, starts, spots: new Set(spots.filter((_, i) => Math.floor(i / every) !== Math.floor((i - 1) / every)).slice(0, MARKS)), marks: [], shelf: game.shelf(MARKS), n: 0, now: 0, aim: null, seen: false, stage: game.stage, cam, tool };
     input.lock(true); lead(); screen.hint('', 0); screen.replay({ points: rec.points, list, total: rec.n, whose, stage: whose === 'guest' || game.stage !== home ? game.stage.n : 0 });
   };
@@ -32,7 +33,7 @@ export function createReplay({ game, screen, input, camera, tools, bodies }) {
 
   me.step = (still = false) => { // перед каждым шагом мира. still: только поставить всё по местам, шага не будет
     me.check(); if (!run) return; const { tape } = run; if (run.n >= tape.n) { input.release(); run.aim = null; return; }
-    if (!still) keep(); const n = run.now = run.n, q = tape.input(n); if (!still) run.n++; if (run.aim !== null && run.n >= run.aim) run.aim = null; if (q.tool && q.tool !== tools.id && (game.tools.includes(q.tool) || q.tool in (game.stage.fun || {}))) tools.choose(q.tool, true);
+    if (!still) keep(); const n = run.now = run.n, q = tape.input(n); if (!still) run.n++; if (run.aim !== null && run.n >= run.aim) run.aim = null; if (q.tool && q.tool !== tools.id && (game.stage.tools.includes(q.tool) || q.tool in (game.stage.fun || {}))) tools.choose(q.tool, true);
     CAM.forEach((k, i) => { camera.goal[k] = camera.target[k] = q.cam[i]; }); tools.aim = { eye: q.eye, dir: q.dir, kick: q.kick }; if (still) { me.track(); return; } Object.assign(input, { down: q.down, start: q.start, up: q.up, touch: q.touch, force: q.force, finish: q.finish, right: false, over: true }); me.slow = q.slow; me.track();
     game.mech.lead = tape.mech(0, n); if (game.stage.twin) game.twin.lead = tape.mech(1, n); for (const o of [...bodies.list]) if (o && !o.fixed && !o.isBall && bodies.list[o.slot] === o && tape.gone(o.slot, o.kind, n - 2)) { if (o.K.blast) o.fuse ||= .001; else bodies.chip(o, () => true, { dust: .5 }); } // в записи этот предмет уже рассыпался
     if (run.n >= tape.n && !run.seen) { run.seen = true; if (run.whole) run.whole(); }
