@@ -6,7 +6,7 @@
 
 ```
 npm install
-npm run build        # dist/Элементарный мир.html
+npm run build        # dist/elemental.html
 ```
 
 Открывать двойным щелчком в свежем Chrome или Edge, на Mac ещё в Safari 26. Нужен WebGPU. На планшет файл лучше отдавать страницей по ссылке: iPad (iPadOS 26 и новее) не запускает игры из файлов.

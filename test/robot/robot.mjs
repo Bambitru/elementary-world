@@ -1,7 +1,7 @@
 // Робот: открывает собранный файл в Chrome с программной видеокартой и играет через ручки ?test
 import { createRequire } from 'node:module'; import { existsSync, mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { pathToFileURL } from 'node:url'; import path from 'node:path';
 const TOOLS = process.env.PLAYWRIGHT_DIR || '/opt/npm-tools/node_modules/', require = createRequire(TOOLS), { chromium } = require('playwright'), sharp = require('sharp');
-const ROOT = path.resolve(import.meta.dirname, '../..'), FILE = process.env.GAME || path.join(ROOT, 'dist/Элементарный мир.html'), CHROME = process.env.CHROME || '/usr/bin/google-chrome';
+const ROOT = path.resolve(import.meta.dirname, '../..'), FILE = process.env.GAME || path.join(ROOT, 'dist/elemental.html'), CHROME = process.env.CHROME || '/usr/bin/google-chrome';
 
 export async function open({ s = 3, w = 600, h = 400, q = '', live = false, smooth = false, touch = false, storage = null, profile = false } = {}) { // profile: обычный профиль на диске, без него окно как в режиме инкогнито
   if (!existsSync(FILE)) throw new Error('Сначала соберите игру: npm run build');
