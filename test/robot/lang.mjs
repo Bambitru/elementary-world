@@ -1,0 +1,29 @@
+// Языки: на каждом языке ни в одном окне нет русских слов, выбор флажком перезапускает игру на том же этапе и запоминается. node lang.mjs [язык]
+import { open, suite, must } from './robot.mjs';
+const NAMES = { en: 'английский', de: 'немецкий', zh: 'китайский', fr: 'французский', eo: 'эсперанто' };
+const walk = async tongue => {
+  const g = await open({ w: 1280, h: 800, tongue }), warns = []; g.page.on('console', m => { if (m.type() === 'warning' && /нет перевода/.test(m.text())) warns.push(m.text()); });
+  try {
+    const out = await g.ev(async () => {
+      const bad = new Map(), root = document.getElementById('table'), seen = new Set(), look = where => { const say = t => { if (t && /[А-Яа-яЁё]/.test(t) && t.trim() !== 'Русский') bad.set(t.trim().slice(0, 90), where); if (t) seen.add(t.trim()); }; const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); for (let n; n = w.nextNode();) say(n.data); for (const e of root.querySelectorAll('*')) for (const a of ['aria-label', 'title', 'placeholder']) say(e.getAttribute(a)); for (const e of root.querySelectorAll('[data-tip]')) say(e.dataset.tip); };
+      const G = KIT.game, S = KIT.screen, all = await (async () => { G.openAll(true); return S.el('stages').querySelectorAll('button').length; })(); look('старт');
+      for (const b of [...S.el('stages').querySelectorAll('button')]) { b.click(); await new Promise(r => setTimeout(r, 0)); look('этап ' + G.stage.id); if (G.stage.fun) { G.setFun(true); look('fun ' + G.stage.id); G.setFun(false); } for (const t of G.stage.tools) S.hint(S.toolPrice(t, 15, 'right', true), 9000), look('цена ' + t); }
+      G.load('pit'); S.panel(true); look('меню'); S.panel(false); S.pages(['water-steam', 'salt-melt']); S.openBook(true); look('книга'); S.openBook(false); S.openSkins(true); look('примерочная'); for (const c of document.querySelectorAll('#rack button')) { c.click(); look('примерочная'); } S.openSkins(false);
+      const st = G.stage, save = { v: 1, best: { pit: 890 }, ways: { pit: ['water'] }, all: false, ghosts: ['pit'], fun: { on: true, best: { pit: 700 }, ways: { pit: ['lava'] } } }; for (const r of [{ points: 512, stars: 2, way: 'water', before: 480, rewards: ['water', 'sand'], skins: [] }, { points: 100, stars: 1, way: null, before: 0, rewards: [], both: ['water', 'sand'] }, { points: 960, stars: 3, way: 'sand', before: 480, rewards: [], ghost: true, opened: true }, { points: 700, stars: 3, way: 'lava', before: 0, rewards: [], fun: true }]) { S.won({ save, ...r }, { stage: st, spent: 301, kicks: 3, tape: 700 }); look('итог'); S.closeWon(); }
+      G.save = { ...G.save, best: { pit: 812, rubble: 905 }, ways: { pit: ['water'] }, tapes: { pit: 812 }, takes: [{ k: 'q1', id: 'pit', n: 2280, kicks: 3, points: 0, at: Date.now(), lost: 2 }, { k: 'q2', id: 'drain', n: 700, kicks: 1, points: 839, at: Date.now() - 9e7, lost: 0 }, { k: 'q3', id: 'updraft', n: 9000, kicks: 12, points: 0, at: Date.now() - 9e8, lost: 11, keep: true }], guests: [{ k: 'a1', id: 'drain', points: 839, n: 767, kicks: 1 }] }; KIT.tapes.open(true); KIT.tapes.after('drain', 'open'); look('записи'); KIT.tapes.open(false);
+      G.save.maze = { best: null, run: { part: 31, tools: ['water', 'sand', 'fire', 'cold', 'powder', 'stone'], skills: { speed: 4, jump: 1, spikes: 1, dash: 1, hover: 1 }, keys: ['bronze', 'gold', 'emerald', 'sapphire', 'ruby'], gems: [], time: 1431, backs: 12 } }; G.load('maze'); look('лабиринт'); G.quest.onWin({ points: 712, time: 1003, backs: 7, gems: 9, all: 15 }); look('лабиринт: итог'); S.closeWon();
+      G.load('sandbox'); KIT.map.toggle(true); look('страна'); KIT.map.toggle(false); for (const k of ['lost', 'memory', 'program', 'none', 'hidden', 'start', 'play', 'tired']) look(k); return { bad: [...bad], stages: all, seen: seen.size, lang: document.documentElement.lang, on: document.querySelector('#langs [aria-pressed=true]').dataset.lang, err: KIT.error() };
+    });
+    must(out.on === tongue && out.lang.startsWith(tongue), `язык ${out.lang}, флажок ${out.on}`); must(out.stages === 30 && out.seen > 300, `этапов ${out.stages}, строк ${out.seen}`); must(!out.bad.length, 'по-русски: ' + out.bad.map(([t, w]) => `«${t}» (${w})`).join('; ')); must(!warns.length, warns.join('; ')); must(!g.errors.length && !out.err, g.errors.join(' | ') + out.err); return `строк ${out.seen}`;
+  } finally { await g.close(); }
+};
+await suite([
+  ...Object.entries(NAMES).map(([id, name]) => [`${id} ${name}: во всех окнах нет русских слов`, () => walk(id)]),
+  ['живая игра: флажок меняет язык, этап тот же, выбор запомнился', async () => {
+    const g = await open({ live: true, w: 900, h: 640, q: '&test=live&smooth=0', tongue: 'ru', profile: true }), { page, ev } = g; const ready = () => page.waitForFunction('document.getElementById("load").hidden && globalThis.KIT && KIT.game.stage', null, { timeout: 90000 });
+    try {
+      await ready(); must(await ev(() => I18N.lang) === 'ru', 'язык браузера не узнан'); await ev(() => { KIT.game.openAll(true); KIT.game.load('lava'); }); await page.waitForTimeout(400); await page.click('#more'); await page.locator('#langs [data-lang=de]').scrollIntoViewIfNeeded(); await page.click('#langs [data-lang=de]'); await page.waitForFunction('globalThis.I18N && I18N.lang === "de"', null, { timeout: 30000 }); await ready(); const a = await ev(() => ({ id: KIT.game.stage.id, again: document.getElementById('again').textContent, lang: JSON.parse(localStorage.getItem('elementary-world-gpu')).lang })); must(a.id === 'lava', 'этап другой: ' + a.id); must(a.again !== 'Заново' && a.lang === 'de', JSON.stringify(a));
+      await page.reload(); await ready(); must(await ev(() => I18N.lang) === 'de', 'после перезапуска язык забыт'); must(!g.errors.length, g.errors.join(' | ')); return `кнопка «${a.again}»`;
+    } finally { await g.close(); }
+  }]
+]);
