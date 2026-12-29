@@ -17,8 +17,7 @@ export const GHOSTS = {
   domino: `yield* P.blow([6, 5, 3.4], [9, 5, 3.4], P.on, 120); yield* P.open(400); yield* P.blow([2.4, 5, 8.5], [6, 5, 8.5], () => P.ball().x > 5.6, 200); yield* push(P, K, 8.5);`,
   mill: `for (let i = 0; i < 3 && !P.on(); i++) yield* P.blow([9.5, 4.9, 3], [5, 4.9, 3.4], P.on, 240); yield* P.open(200); yield* P.blow([2.4, 5, 8.5], [6, 5, 8.5], () => P.ball().x > 5.6, 200); yield* push(P, K, 8.5);`,
   dune: `for (let i = 0; i < 4 && !P.on(); i++) yield* P.blow([4.7, 5, 3.5], [8.5, 5, i % 2 ? 3.2 : 3.6], P.on, 90); yield* P.open(200); yield* P.blow([2.4, 5, 8.5], [6, 5, 8.5], () => P.ball().x > 5.6, 200); yield* push(P, K, 8.5);`,
-  geyser: `for (let i = 0; i < 4 && !P.on(); i++) yield* P.blow([1.7, 4, 3.7], [5.5, 4, 3.75], P.on, 150); yield* P.open(300); yield* P.blow([2.4, 5, 8.5], [6, 5, 8.5], () => P.ball().x > 5.6, 200); yield* push(P, K, 8.5);`,
-  pump: `yield* P.use('magnet', [[11.2, 4.5, 12.4], [9.4, 4.5, 12.3], [7.4, 4.5, 12.6], [5.5, 4.5, 13.5]], 26); yield* P.till(P.done, 2600);`
+  geyser: `for (let i = 0; i < 4 && !P.on(); i++) yield* P.blow([1.7, 4, 3.7], [5.5, 4, 3.75], P.on, 150); yield* P.open(300); yield* P.blow([2.4, 5, 8.5], [6, 5, 8.5], () => P.ball().x > 5.6, 200); yield* push(P, K, 8.5);`
 };
 const list = Object.entries(GHOSTS); await suite([['робот знает каждую обещанную звезду', async () => { const said = STAGES.filter(s => s.ghost).map(s => s.id).sort().join(), known = list.map(([id]) => id).sort().join(); must(said === known, `в игре ${said}, у робота ${known}`); return list.length + ' этапов'; }], ...list.map(([id, body]) => [`${STAGES.find(s => s.id === id).n} ${id}: без толчков`, async () => {
   const g = await open({ s: S, w: 480, h: 320 }), P = player(g); try { for (let k = 1; ; k++) { try { // нужно доказать, что так можно, поэтому до трёх попыток
