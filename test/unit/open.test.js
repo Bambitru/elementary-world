@@ -76,6 +76,10 @@ test('видеокарту не дали: в браузере внутри ме�
   assert.match(inside[2][0], /Откройте игру в Chrome.*«Открыть с помощью»/); assert.match(chrome[2][0], /Обновите Chrome/); assert.ok(!chrome[2].some(t => /Откройте игру в Chrome/.test(t))); assert.match(desk[2][0], /аппаратное ускорение/); assert.ok(hiddenOf({ userAgent: '' })[2].length);
   assert.match(noneOf({ userAgent: phone + ' XiaoMi/MiuiBrowser/14.40' })[2][0], /Сохраните файл/, 'WebGPU там может не быть вовсе'); assert.match(noneOf({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/140.0' })[2][0], /свежем Chrome или Edge/);
 });
+test('Firefox на Android: говорим, что дело в браузере, а не в телефоне, и советуем Chrome по ссылке или файлу', () => {
+  const [title, text, tips] = noneOf({ userAgent: 'Mozilla/5.0 (Android 16; Mobile; rv:162.0) Gecko/162.0 Firefox/162.0' }); assert.ok(title); assert.match(text, /Firefox на Android/); assert.match(text, /Телефон/); assert.match(tips[0], /Откройте игру в Chrome.*ссылк.*файл/); assert.ok(!/мессенджер/.test(text + tips.join()));
+  assert.ok(!/Firefox/.test(noneOf({ userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:162.0) Gecko/20100101 Firefox/162.0' }).flat().join()), 'на компьютере совет прежний');
+});
 test('старый телефон помнит прошлый сбой: полной видеокарты у него и не было, режим совместимости просим сразу, без ожидания', async () => {
   const fresh = await import('../../src/engine/gpu.js?phone'), waits = [], wait = async ms => { waits.push(ms); }; card({ late: true, vendor: 'arm' }); let g = await fresh.openGPU({ gentle: true, patient: 3, wait }); assert.equal(g.old, true); assert.deepEqual(waits, []);
   const pc = await import('../../src/engine/gpu.js?pc'), a = card(); await pc.openGPU(); const ask = navigator.gpu.requestAdapter; let no = 2; navigator.gpu.requestAdapter = async o => o.featureLevel ? a.adapter : no-- > 0 ? null : ask(o); g = await pc.openGPU({ gentle: true, patient: 5, wait }); assert.equal(g.old, false, 'полная была, её и ждём'); assert.deepEqual(waits, [1000, 2000]);
