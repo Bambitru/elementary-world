@@ -30,7 +30,7 @@ export const THIRD = [
     mech: { press: coil(11, { off: true, latch: true }), moves: GATE, wire: wire(11) }
   },
   {
-    id: 'fuse', n: 18, name: I18N.t('Запал'), theme: 0, light: 'desert', power: true, tools: ['water', 'spark'], price: { water: 55, spark: 320 }, gives: ['spark'],
+    id: 'fuse', n: 18, name: I18N.t('Запал'), theme: 0, light: 'dune', power: true, tools: ['water', 'spark'], price: { water: 55, spark: 320 }, gives: ['spark'],
     hint: I18N.t('К бочке под стеной идёт провод, но в канаве сухая соль. Залейте её водой или ударьте током прямо в провод'),
     ball: [4, 4.76, 8.8], pad: PAD, trap: null, cam: { ...VIEW, ty: 3.8, tz: 7.2 }, kick: KICK, pour: { y: 4, top: 6.4, r: .36, x: [4.5, 6.5], z: [4.5, 4.5] }, help: () => '',
     ground(g) { g.base(T.DUNE, T.SANDSTONE); g.walls(6, 10, T.SANDSTONE); g.set(8, 8, 4, 6, 6, 6, T.SANDSTONE); g.set(8, 8, 4, 6, 10, 10, T.SANDSTONE); g.set(11, 12, 3, 3, 7, 9, T.PAD); line(g, 'bwooow'); g.set(7, 7, 3, 3, 4, 8, P.WIRE); g.set(8, 8, 3, 3, 8, 8, P.WIRE); g.set(7, 8, 2, 2, 5, 8, T.SANDSTONE); /* провод идёт по дорожке к бочке: его видно */ },

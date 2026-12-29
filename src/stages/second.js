@@ -71,7 +71,7 @@ export const SECOND = [
     mech: { press: { by: 'steam', zone: [3, 3.9, 8, 5, 7, 10], need: 1.5, latch: true }, moves: { kind: 'lift', at: [3.5, 4.5].flatMap(x => [8.5, 9.5].map(z => [x, 5.2, z])), by: [0, 1.3, 0], sec: 1.4, follow: true } }
   },
   {
-    id: 'powder', n: 12, name: I18N.t('Порох'), theme: 0, light: 'desert', tools: ['powder', 'fire'], price: { powder: 260, fire: 260 }, gives: ['powder', 'barrel'],
+    id: 'powder', n: 12, name: I18N.t('Порох'), theme: 0, light: 'dune', tools: ['powder', 'fire'], price: { powder: 260, fire: 260 }, gives: ['powder', 'barrel'],
     hint: I18N.t('Стену возьмёт только бочка с порохом. Насыпьте пороховую дорожку от горячего камня к бочке или подожгите её огнём'),
     ball: [4.2, 4.76, 8.8], pad: PAD, trap: null, cam: { ...CAM, ty: 3.5, tz: 8 }, kick: KICK, pour: { y: 4, top: 5.1, r: .3, x: [3.3, 7.9], z: [7.3, 9.7] }, help: () => '',
     ground(g) { g.base(T.DUNE, T.SANDSTONE); g.walls(6, 10, T.SANDSTONE); g.set(8, 9, 4, 6, 6, 6, T.SANDSTONE); g.set(8, 9, 4, 6, 10, 10, T.SANDSTONE); g.set(11, 12, 3, 3, 7, 9, T.PAD); g.set(3, 3, 3, 3, 7, 7, T.MAGMA); },
