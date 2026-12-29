@@ -45,7 +45,7 @@ export function finish(old, id, spent, kicks) {
   const { doubt, ...save } = old; // победа честная: подозрение снято
   const p = points(spent, kicks), used = usedTools(spent), way = used.length === 1 ? used[0] : null, had = openTools(save), s = STAGES.find(s => s.id === id), fun = used.some(t => !s.tools.includes(t)), was = fun ? { on: true, best: {}, ways: {}, ...save.fun } : save, before = was.best[id] || 0;
   const more = { best: { ...was.best, [id]: Math.max(before, p) }, ways: way ? { ...was.ways, [id]: [...new Set([...(was.ways[id] || []), way])] } : was.ways }, ghost = !kicks && !(save.ghosts || []).includes(id), next = { ...save, ...(fun ? { fun: { ...was, ...more } } : more), ...(ghost ? { ghosts: [...(save.ghosts || []), id] } : {}) };
-  return { save: next, points: p, stars: stars(p), way, used, fun, ghost, before, cleared: !!doubt, rewards: openTools(next).filter(t => !had.includes(t)) };
+  return { save: next, points: p, stars: stars(p), way, used, fun, ghost, opened: !beaten(save) && beaten(next) /* пройден последний этап: открылись FUN-режим и фантомные звёзды */, before, cleared: !!doubt, rewards: openTools(next).filter(t => !had.includes(t)) };
 }
 
 const NOW = { chain: { water: 'salt' }, thaw: { fire: 'salt' }, lock: { cold: 'magnet' } }; // раньше ток вела любая вода, теперь только солёная: найденный тогда способ засчитан как способ солью. А «Шлюз» одним морозом не пройти, поэтому вместо него магнит

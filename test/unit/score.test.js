@@ -106,3 +106,7 @@ test('FUN и фантомные звёзды читаются обратно, м
 test('кто прошёл без толчков ещё до выпуска 16, свою звезду не потеряет: она видна по недавним попыткам', () => {
   const take = (k, id, points, kicks) => ({ k, id, n: 100, kicks, points, at: 5, lost: 0 }); assert.deepEqual(readSave(JSON.stringify({ ...emptySave(), takes: [take('a1', rubble, 960, 0), take('a2', pit, 0, 0), take('a3', well, 800, 1)] })).ghosts, [rubble]);
 });
+test('последний непройденный этап открывает FUN-режим и фантомные звёзды, и об этом говорят один раз', () => {
+  const ids = STAGES.map(s => s.id), last = ids[ids.length - 1], most = { ...emptySave(), best: Object.fromEntries(ids.slice(0, -1).map(id => [id, 700])) }; assert.equal(funOpen(most), false); assert.equal(finish(most, ids[0], {}, 1).opened, false, 'повторная победа ничего не открывает');
+  const r = finish(most, last, {}, 1); assert.equal(r.opened, true); assert.ok(funOpen(r.save) && ghostsOpen(r.save)); assert.equal(finish(r.save, last, {}, 1).opened, false, 'второй раз говорить не о чем');
+});
