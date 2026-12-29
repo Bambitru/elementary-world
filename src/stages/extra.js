@@ -1,12 +1,14 @@
 // Для тех, кто прошёл игру: лишние материалы FUN-режима с ценой (не больше двух на этап, каждым этап проходится, это проверяет робот) и где бывает фантомная звезда за проход без толчков
 export const EXTRA = {
   pit: { fun: { lava: 12, stone: 40 } },
+  rubble: { fun: { barrel: 60 } },
   well: { fun: { oil: 8 }, ghost: true },
   lava: { fun: { ice: 20 } },
+  ice: { fun: { barrel: 60 } },
   plate: { fun: { iron: 120, lava: 60 } },
   steam: { fun: { steam: 40 } },
   domino: { fun: { wind: 60, stone: 120 } },
-  dam: { fun: { water: 10, lava: 30 } },
+  dam: { fun: { water: 10, barrel: 60 } },
   vessels: { fun: { oil: 20, sand: 27 }, ghost: true },
   powder: { fun: { lava: 60 } },
   tower: { fun: { hammer: 25 } },

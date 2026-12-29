@@ -24,6 +24,7 @@ export function createActor({ game, tools, input, camera, bodies, bus }) {
     if (tools.id !== 'wind') tools.choose('wind', true); yield* glide(from); press(true); yield; yield* glide(to); for (let i = 0; i < most && !test(); i++) yield; let_(); yield;
   };
   P.hold = function* (id, point, act) { if (tools.id !== id) tools.choose(id, true); yield* glide(point); press(true); yield; yield* act(); let_(); yield; }; // держать нажатым, пока идёт другое дело
+  P.where = kind => { const o = bodies.list.filter(o => o && o.kind === kind).pop(); if (!o) return null; const t = o.rb.translation(); return [t.x, t.y, t.z]; }; // где сейчас такой предмет
   P.finish = () => { input.finish = true; }; // клавиша C: толчок к финишу, руки при этом могут быть заняты
   P.put = function* (id, point) { if (tools.id !== id) tools.choose(id, true); yield* glide(point); yield* P.wait(2); press(true); yield* P.wait(2); let_(); yield; }; // один щелчок
   P.carry = function* (from, via) { if (tools.id !== 'hand') tools.choose('hand', true); yield* glide(from); yield* P.wait(2); press(true); yield; for (const p of via) { yield* glide(p); yield* P.wait(16); } const o = tools.holding(), swings = () => { const v = o.rb.linvel(); return Math.hypot(v.x, v.y, v.z) > .5; }; for (let i = 0; i < 45 && o === tools.holding() && o && swings(); i++) yield; /* ноша ещё качается: отпустим, когда повиснет */ let_(); yield* P.wait(20); };
