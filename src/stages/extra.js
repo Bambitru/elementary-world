@@ -27,5 +27,6 @@ export const EXTRA = {
   gale: { fun: { stone: 110 } },
   updraft: { fun: { sand: 26, oil: 22 }, ghost: true },
   lake: { fun: { ice: 20, stone: 16 }, ghost: true },
-  drain: { fun: { hammer: 26 } }
+  drain: { fun: { hammer: 26 } },
+  factory: { fun: { iron: 25 } }
 };

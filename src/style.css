@@ -101,6 +101,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #stop{z-index:5;width:min(560px,calc(100cqw - 24px));max-height:calc(100cqh - 16px);overflow:auto;touch-action:pan-y}#stopText{overflow-wrap:anywhere;color:var(--ink)}#stopTips{margin:0 0 16px;padding-left:24px;color:var(--dim);font-size:16px}#stopTips li{padding:2px 0}#fault label{display:block;margin-bottom:8px;color:var(--dim);font-size:15px}#fault .go{margin-top:14px}#faultCopy.done{background:#2f7d4a;color:var(--ink);box-shadow:inset 0 -3px 0 #1c5230,inset 0 3px 0 #4fa56c}
 @container(max-width:1400px){#how,#howFly{display:none}}
 @container(max-width:1275px){#score{top:72px}#rewind,#lulled{top:132px}}
+@container(max-width:1330px){.crowded #score{top:72px}.crowded #rewind,.crowded #lulled{top:132px}} /* в FUN-режиме значков больше, и рядом с кнопками им тесно */
 @container(max-width:760px){
   #bar:not(.big){display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));width:min(calc(var(--n)*84px + 12px),calc(100cqw - 20px))}
   #low{bottom:10px;gap:12px}
