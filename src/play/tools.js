@@ -81,7 +81,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
       else if (cursor) { const got = bodies.strike(body ? hp : cursor, (game.free ? .42 : .62) * (share < 1 ? .72 : share > 1 ? 1.42 : 1), .6, share); if (pick) { act.tool = TOOL.HAMMER; act.power = 7 * S * share; act.radius = .9 * S * (share < 1 ? .8 : share > 1 ? 1.3 : 1); } if (got || pick) game.pay('hammer', price); if (!got && !body && hit && ht < pt + .5) { const n = hit.normal, r = game.dig.hit([hp.x - n.x * .4, hp.y - n.y * .4, hp.z - n.z * .4], share < 1 ? .85 : share > 1 ? 1.65 : 1.15); if (r.got) bus.emit('crack', { ...hp, power: r.got * 8, kind: 'dig', what: hit.kind }); else if (r.hard && !pick) screen.hint('Постройки прочные. Молот берёт землю, скалы, снег, лёд и деревья', 3000); } }
     }
     if ((id === 'fire' || id === 'cold') && input.down) {
-      if (body && !body.fixed || pick) game.pay(id, dt * share); if (body) bodies.heat(body, hp, dt * share, id);
+      if (body && !body.fixed || pick || id === 'fire' && cursor) game.pay(id, dt * share); /* пламя греет всё вокруг, даже если под курсором пусто: горит, значит платим */ if (body) bodies.heat(body, hp, dt * share, id);
       if (pick && (!body || pt < ht + .6)) { act.tool = id === 'fire' ? TOOL.FIRE : TOOL.COLD; act.power = (id === 'fire' ? 26 : .10) * share; act.radius = 1.15 * S; }
       if (id === 'fire' && cursor) for (let i = 0; i < 2; i++) matter.add((cursor.x + jitter(.5)) * S, (cursor.y + .2 + jitter(.2)) * S, (cursor.z + jitter(.5)) * S, M.smoke, 0, 3 * S, 0, 1050);
     }

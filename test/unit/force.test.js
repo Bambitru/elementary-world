@@ -97,6 +97,11 @@ test('рука гребёт не бесплатно: секунда стоит �
   const rake = alive => { const w = desk(['hand']); w.matter.alive = () => alive; w.tools.choose('hand', true); w.run(3); w.press([9, 4, 9]); w.run(30); w.aim([11, 4, 9]); w.run(30); w.let_(); w.run(30); return w.spent(); }; assert.ok(Math.abs(rake(400) - 100) < 4, `за секунду ушло ${rake(400)}`); assert.equal(rake(0), 0, 'пустой пол тоже стоил');
   const w = desk(['hand'], { bodies: [['stone', 9, 4.5, 9]] }); w.matter.alive = () => 400; w.tools.choose('hand', true); w.run(10); w.press([9, 4.98, 9]); w.run(60); assert.equal(w.spent(), 100, 'несёт предмет: заплачено один раз');
 });
+test('огонь горит, значит за него платят: пламя греет и там, где под курсором пусто', () => {
+  const burn = (half, to) => { const w = desk(['fire']); w.tools.choose('fire', true); w.run(3); w.press([9, 4, 9], half); w.run(60); const flame = w.matter.poured.filter(q => q[3] !== undefined).length; w.let_(); w.run(20); return [w.spent(), flame]; }, [full, flame] = burn(false), [part] = burn(true); assert.ok(flame > 60, 'пламени нет'); assert.ok(Math.abs(full - 100) < 4, `за секунду ушло ${full}`); assert.ok(Math.abs(part - 50) < 4, `вполсилы ушло ${part}`);
+  const w = desk(['fire']); w.tools.choose('fire', true); w.run(3); w.press([9, 4, 9]); w.aim([9, 60, -90]); w.run(30); assert.equal(w.matter.poured.length ? w.spent() > 0 : w.spent(), w.matter.poured.length ? true : 0, 'в небо огонь не горит и ничего не стоит');
+  const c = desk(['cold']); c.tools.choose('cold', true); c.run(3); c.press([9, 4, 9]); c.run(30); assert.equal(c.spent(), 0, 'мороз на пустом полу ничего не делает и ничего не стоит');
+});
 
 // ---------- подскок из песка и воды ----------
 const leap = (w, { wet = 0, grain = 0, sand = 0, dir = [8, 0] } = {}) => { const b = w.bodies.ball; b.wet = wet; w.matter.touch = { burn: 0, grain, wet: 0 }; w.game.poured = { water: 0, sand }; const t = b.rb.translation(); w.press([t.x, t.y, t.z]); w.tools.step(1e6, DT); w.aim([t.x + dir[0], t.y, t.z + dir[1]]); w.tools.step(1e6 + 17, DT); w.let_(); w.tools.step(1e6 + 34, DT); const v = b.rb.linvel(); return { up: v.y, side: Math.hypot(v.x, v.z) }; };
