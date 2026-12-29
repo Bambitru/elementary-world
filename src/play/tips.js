@@ -21,7 +21,7 @@ export function createTips({ game, screen, input, camera, tools, actor, now = ()
   me.step = () => { // перед каждым шагом мира
     me.check(); if (!run) return;
     if (game.done()) { if (++run.rest > REST) finish(I18N.t('Вот так. Теперь ваша очередь: всё стоит, как до показа')); return; }
-    let end = ++run.steps > LONG; try { end ||= run.gen.next().done && !game.done(); } catch (e) { console.warn('показ:', e.message); end = true; } if (end) return finish(I18N.t('У робота в этот раз не вышло. Попробуйте сами: ') + me.way.place[0].toLowerCase() + me.way.place.slice(1)); actor.track();
+    let end = ++run.steps > LONG; try { end ||= run.gen.next().done && !game.done(); } catch (e) { console.warn('показ:', e.message); end = true; } if (end) return finish(I18N.t('У робота в этот раз не вышло. Попробуйте сами: ') + me.way.place.charAt(0).toLowerCase() + me.way.place.slice(1)); actor.track();
   };
   return me;
 }

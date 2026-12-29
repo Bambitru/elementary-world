@@ -1,5 +1,6 @@
 // Язык игры. Ключ перевода это русская фраза, вместо {0} подставляются значения. Порядок в строке: ru, en, de, zh, fr, eo.
 // Сборка кладёт этот файл в начало страницы как есть, до самой игры: поэтому он без import и export, а I18N общая. Модули игры подключают его ради проверок без страницы: import '../lang.js'
+// Язык меняют на ходу, без перезапуска. Поэтому t() на странице отдаёт не строку, а живую фразу: она ведёт себя как строка, но каждый раз читается на нынешнем языке. Её можно хранить сколько угодно. А вот сложенное (фраза + фраза) это уже обычная строка: такое на экран пишут заново в retongue() у screen.js, tapes.js, map.js и player.js
 // Каждая видимая фраза в игре идёт через I18N.t('…'), в page.html её находит dom(). Новую фразу сразу переводят на все языки: test/unit/lang.test.js это проверит. «|~» в ключе разводит одинаковые русские слова с разным смыслом
 var I18N=(()=>{
 const DICT=[
@@ -1015,12 +1016,16 @@ const known=l=>LANGS.includes(l)?l:"";
 const saved=()=>{try{return known((JSON.parse(localStorage.getItem(KEY))||{}).lang)}catch{return""}};
 const carried=()=>{try{return window.name.startsWith(MARK)?known(window.name.slice(MARK.length)):""}catch{return""}};
 const guess=()=>{for(const l of navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||""]){const k=known(String(l).toLowerCase().split(/[-_]/)[0]);if(k)return k}return"en"};
-const lang=typeof document==="undefined"?"ru":saved()||carried()||guess()/* без страницы, в проверках: русский */,ru=lang==="ru",col=COL[lang],map=new Map;
-if(!ru)for(const r of DICT)map.set(r[0],r[col]);
-const t=(key,...a)=>{let s=ru?key:map.get(key);if(s===void 0){console.warn("нет перевода:",key);s=key}s=s.split("|~")[0];return a.length?s.replace(/\{(\d)\}/g,(_,i)=>a[i]):s};
+const page=typeof document!=="undefined",rows=new Map(DICT.map(r=>[r[0],r]));
+let lang=page?saved()||carried()||guess():"ru"/* без страницы, в проверках: русский */,ru=lang==="ru";
+const read=(key,a)=>{let s=key;if(!ru){const r=rows.get(key);if(r)s=r[COL[lang]];else console.warn("нет перевода:",key)}s=s.split("|~")[0];return a.length?s.replace(/\{(\d)\}/g,(_,i)=>a[i]):s};
+// живая фраза: методы у неё строковые, а текст берётся в тот миг, когда его читают
+class Phrase{constructor(key,a,low){this.key=key;this.a=a;this.low=low}toString(){const s=read(this.key,this.a);return this.low?lower(s):s}valueOf(){return this.toString()}toJSON(){return this.toString()}get length(){return this.toString().length}}
+Object.setPrototypeOf(Phrase.prototype,String.prototype);
+const t=(key,...a)=>page?new Phrase(key,a):read(key,a);
 const carry=l=>{try{window.name=MARK+l}catch{}};
-// память браузера могла открыться позже страницы: тогда один раз перезапускаемся с сохранённым языком
-const resume=l=>{if(!known(l)||l===lang||carried()===l)return false;const n=performance.getEntriesByType("navigation")[0];if(n&&n.type==="reload")return false;carry(l);return true};
+// сменить язык на ходу. Дальше каждый экран пишет свои слова заново. false: менять нечего
+const use=l=>{if(!known(l)||l===lang)return false;lang=l;ru=l==="ru";carry(l);return true};
 const line=(big,small)=>(all,at,text)=>at&&text[at-1]!==">"?small:big;
 const tail=(slash,semi)=>[[/\bV: /g,"Backspace: "],[/\bF: [^<,]*, /g,""],[slash[0],slash[1]],[/\bC: /g,semi+": "]];
 const FIRST={en:[[/WASD or arrows/g,"WASD"]],de:[[/WASD oder Pfeilen?/g,"WASD"]],zh:[[/WASD 或方向键/g,"WASD"]],fr:[[/ZQSD ou flèches/g,"ZQSD"]],eo:[[/WASD aŭ sagoj/g,"WASD"]]};
@@ -1031,24 +1036,34 @@ zh:[[/F 或 ?(?=Shift|原地)/g,""],[/WASD 键/g,"方向键"],[/WASD 或方向�
 fr:[[/F ou (?=Shift)/g,""],[/les touches ZQSD/g,"les flèches"],[/ZQSD ou flèches/g,line("Flèches","flèches")],[/Espace/g,"Entrée"],[/Shift/g,"Shift droit"],[/E et A/g,": et ;"],[/A et E/g,"; et :"],...tail([/\bW: /g,"!: "],"M"),[/touche C/g,"touche M"],[/<br>«,»: [^<]*/g,""]],
 eo:[[/F aŭ (?=Shift)/g,""],[/la klavoj WASD/g,"la sagoklavoj"],[/WASD aŭ sagoj/g,line("Sagoj","sagoj")],[/Spacon?/g,"Enter"],[/Shift/g,line("Dekstra Shift","dekstra Shift")],[/E kaj Q/g,". kaj ,"],[/Q kaj E/g,", kaj ."],...tail([/\bZ: /g,"/: "],";"),[/klavo C/g,"klavo ;"],[/<br>M: [^<]*/g,""]]};
 // подписи клавиш: на немецкой и французской клавиатуре буквы стоят иначе
-const CAP={de:{Z:"Y"},fr:{Z:"W",M:","}}[lang]||{};
-const CAP2={en:{Z:"/",C:";"},de:{Z:"-",C:"Ö"},zh:{Z:"/",C:";"},ru:{Z:"/",C:"Ж"},fr:{Z:"!",C:"M"},eo:{Z:"/",C:";"}}[lang];
+const CAP={de:{Z:"Y"},fr:{Z:"W",M:","}};
+const CAP2={en:{Z:"/",C:";"},de:{Z:"-",C:"Ö"},zh:{Z:"/",C:";"},ru:{Z:"/",C:"Ж"},fr:{Z:"!",C:"M"},eo:{Z:"/",C:";"}};
 const dec=s=>lang==="en"||lang==="zh"?s:s.replace(".",",");
 const many=(n,one,few,lots)=>n+" "+(ru?n%10===1&&n%100!==11?one:n%10>1&&n%10<5&&(n%100<10||n%100>20)?few:lots:n===1||lang==="fr"&&n<2?one:lots);
 const quote=s=>({en:"“"+s+"”",de:"„"+s+"“",zh:"“"+s+"”",ru:"«"+s+"»",fr:"« "+s+" »",eo:"“"+s+"”"})[lang];
 const date=(d,m,time)=>({en:`${d} ${m}, ${time}`,de:`${d}. ${m}, ${time}`,zh:`${m}${d}日 ${time}`,ru:`${d} ${m}, ${time}`,fr:`${d} ${m}, ${time}`,eo:`${d}-a de ${m}, ${time}`})[lang];
-const lower=s=>lang==="de"?s:s.toLowerCase();
+const lower=s=>s instanceof Phrase?new Phrase(s.key,s.a,true):lang==="de"?s:s.toLowerCase();
 const tidy=s=>lang==="zh"&&s?s.replace(/([\u4e00-\u9fff”）])\. ?/g,"$1。"):s;
 const release=s=>ru?s:s.replace(" от "," · ");
 const num=v=>{v=Math.round(v);return v<1e4?String(v):v.toLocaleString(TAGS[lang])};
+// Слова из page.html. При первом проходе запоминаем русскую фразу каждого места, потом по этой памяти меняем язык. Место, куда игра уже написала своё, не трогаем
+const HTMLS=["how","howFly","howRoll","mapHelp"],places=new WeakMap;let markup="";
+function remember(root){
+ const list=[],w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
+ while(n=w.nextNode()){const s=n.data.trim();if(s&&rows.has(s)&&!n.parentNode.closest("#"+HTMLS.join(",#")))list.push({e:n.parentNode,key:s,was:s})}
+ for(const e of root.querySelectorAll("[aria-label],[title],[placeholder]"))for(const a of["aria-label","title","placeholder"]){const s=e.getAttribute(a);if(s&&rows.has(s))list.push({e,a,key:s,was:s})}
+ for(const id of HTMLS){const e=root.querySelector("#"+id);list.push({e,html:1,key:e.innerHTML})}
+ places.set(root,list);return list}
 function dom(root){
- document.documentElement.lang=HTML[lang]||lang;
+ const game=root.querySelector("#game");if(!markup)markup=game.innerHTML;/* чистая русская разметка: из неё же собирают место второго игрока */
+ document.documentElement.lang=HTML[lang]||lang;document.title=read("Элементарный мир",[]);
  for(const b of root.querySelectorAll("[data-lang]"))b.setAttribute("aria-pressed",b.dataset.lang===lang);
- if(!ru){document.title=t("Элементарный мир");
-  for(const id of["how","howFly","howRoll"]){const e=root.querySelector("#"+id);e.innerHTML=t(e.innerHTML)}
-  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){const s=n.data.trim();if(s&&map.has(s))n.data=n.data.replace(s,()=>t(s))}
-  for(const e of root.querySelectorAll("[aria-label],[title],[placeholder]"))for(const a of["aria-label","title","placeholder"]){const s=e.getAttribute(a);if(s&&map.has(s))e.setAttribute(a,t(s))}}
+ for(const p of places.get(root)||remember(root)){const now=read(p.key,[]);
+  if(p.html)p.e.innerHTML=now;
+  else if(p.a){if(p.e.getAttribute(p.a)===p.was)p.e.setAttribute(p.a,now)}
+  else for(const n of p.e.childNodes)if(n.nodeType===3&&n.data.trim()===p.was){n.data=n.data.replace(p.was,()=>now);break}
+  p.was=now}
  document.documentElement.dataset.ready="1"}
-return{lang,LANGS,t,carry,resume,first:FIRST[lang],second:SECOND[lang],CAP,CAP2,dec,many,quote,date,lower,tidy,release,num,dom,tag:TAGS[lang],pick(){}}
+return{get lang(){return lang},LANGS,t,carry,use,get first(){return FIRST[lang]},get second(){return SECOND[lang]},get CAP(){return CAP[lang]||{}},get CAP2(){return CAP2[lang]},dec,many,quote,date,lower,tidy,release,num,dom,get markup(){return markup},get tag(){return TAGS[lang]},pick(){}}
 })();
 globalThis.I18N=I18N;

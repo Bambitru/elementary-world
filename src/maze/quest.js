@@ -37,6 +37,7 @@ export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, dra
     const pull = L.gravity || G; bodies.gravity(pull); matter.pull = pull; if (quiet || me.lit !== L.id) { me.lit = L.id; draw.setLight(L.light); screen.land(L.name); } if (p.hint) screen.hint(p.hint, 9000); onSave(keepsake()); screen.quest(me.info());
     if (quiet) { put(p.entry); camera.goal.yaw = -Math.PI / 2; camera.goal.pitch = L.pitch || .5; follow(0, true); }
   }
+  me.retell = () => { if (me.state === 'play' && part().hint) screen.hint(part().hint, 9000); screen.quest(me.info()); }; // сменили язык: что делать в этой комнате
   function spawn(p) {
     if (spawned.has(p.id)) return; spawned.add(p.id); const mine = o => { if (o) o.part = p.id; return o; }; for (const [k, x, y, z, more] of p.bodies) mine(bodies.make(k, x, y, z, more)); for (const [box, m, t] of p.fills) matter.fill(box, M[m], t);
     const before = new Set(bodies.list.filter(Boolean)), m = mechs[p.id % 2]; m.reset({ mech: p.mech, ball: p.cannon || p.entry }, true); for (const o of bodies.list) if (o && !before.has(o)) o.part = p.id;

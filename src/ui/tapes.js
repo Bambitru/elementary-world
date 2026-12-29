@@ -53,7 +53,7 @@ export function createTapes(root, ask) {
       best: part('best', I18N.t('Лучшие'), mine.length ? I18N.t('Рейтинг {0}, {1}, {2}.{3}', num(rating(save)), many(starsOf(save), I18N.t('звезда'), I18N.t('звезды'), I18N.t('звёзд')), many(waysFound(save), I18N.t('способ'), I18N.t('способа'), I18N.t('способов')), mine.some(s => !(save.tapes || {})[s.id]) ? I18N.t(' Где записи нет, она появится, когда пройдёте этап снова') : '') : I18N.t('Пройдите этап, и ваша лучшая попытка появится здесь'), mine.map(s => bestOf(s, save, mark)))
     }; list.replaceChildren(...(visit ? ['guest', 'take', 'kept', 'best'] : ['take', 'kept', 'guest', 'best']).flatMap(k => parts[k]));
   }
-  me.news = text => { news.textContent = text; news.hidden = !text; };
+  let heard = ''; me.news = text => { heard = text; news.textContent = text; news.hidden = !text; }; me.retongue = () => { me.news(heard); if (!me.on) return; look(); draw(); }; // сменили язык
   me.after = (id, how) => { const s = stageOf(id); visit = true; told = how === 'open' ? id : ''; me.news(how === 'open' ? I18N.t('{0} открыт, в него можно играть', title(s)) : how === 'more' ? I18N.t('Досмотрите запись до конца, и этап {0} откроется', s.n) : ''); if (me.on) { draw(); box.scrollTop = 0; } }; // показ кончился
   me.open = (on, touch = false) => { box.hidden = !on; if (!on) { turn++; return; } told = ''; all = visit = false; me.news(''); field.value = ''; look(); draw(); box.scrollTop = 0; (touch ? $('tapesClose') : field).focus({ preventScroll: true }); };
   return me;

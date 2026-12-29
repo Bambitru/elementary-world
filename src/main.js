@@ -28,7 +28,7 @@ async function start() {
   if (LIVE && await toSecure() === 'moved') return;
   const table = createTable(), screen = createScreen(document), memory = LIVE ? openMemory({ [SAVES[0]]: mergeSaves, [SAVES[1]]: mergeSaves, [HARDWARE]: null }) : store; let gpu = null;
   const quiet = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = quiet; // Rapier ругается на собственный запуск
-  store = await memory; if (LIVE && I18N.resume(hardware().lang)) { location.reload(); return; } /* память открылась позже страницы: язык помним, перезапускаемся с ним один раз */ const players = [], race = createRace(players); let dead = false;
+  store = await memory; if (LIVE && I18N.use(hardware().lang)) screen.retongue(); /* память открылась позже страницы, а язык помнила она */ const players = [], race = createRace(players); let dead = false;
   box.more(() => { const { faults = [], ...h } = hardware(); return [...(players[0] ? players[0].facts() : ['остров не собран']), `помнит о компьютере: ${JSON.stringify(h)}`, ...faults.map(f => `прошлый сбой ${new Date(f.at).toLocaleString('ru-RU')}${f.stage ? `, этап ${f.stage}` : ''}: ${f.why}`)]; });
 
   // ---------- сбой или слабая видеокарта: запомнить, на каком этапе были, и начать полегче ----------
@@ -67,7 +67,7 @@ async function start() {
   addEventListener('click', e => { if (e.detail) { const a = table.active(); if (a && a.blur && !typing(a)) a.blur(); } }); // после щелчка мышью пробел снова ставит паузу, а не жмёт ту же кнопку
 
   // ---------- язык ----------
-  const speak = id => { if (id === I18N.lang || dead || busy || !players.length) return; race.finish(); for (const p of players) p.hide(); remember({ lang: id, stage: stage() }); I18N.carry(id); if (!LIVE) return; dead = true; for (const p of players) p.screen.wait('…'); reload(700); }; // слова вписаны при запуске: сменить язык значит открыть страницу заново на том же этапе
+  const speak = id => { if (dead || busy || !players.length || !I18N.use(id)) return; remember({ lang: id }); for (const p of players) p.retongue(); }; // игра не перезапускается: каждый экран пишет свои слова заново
   addEventListener('click', e => { const b = e.composedPath().find(n => n.dataset && n.dataset.lang); if (b) speak(b.dataset.lang); });
 
   const got = await launch({ gentle: hardware().gentle, box, second: secondGPU, ease: () => { remember({ gentle: true, coarse: true, rich: false, sorry: true }); screen.building(I18N.t('Видеокарта споткнулась. Пробую полегче…')); }, make: async (how, watch) => {
