@@ -87,3 +87,10 @@ test('старый телефон помнит прошлый сбой: полн
 test('страница открыта по http: WebGPU нет не из-за браузера, повторять незачем, совет про https', async () => {
   card(); delete navigator.gpu; globalThis.isSecureContext = false; const e = await openGPU().catch(x => x); delete globalThis.isSecureContext; assert.equal(e.kind, 'insecure'); assert.match(WORDS.insecure[2][0], /https:\/\//); const r = await way([fault('insecure', 'http')], { second: true }); assert.deepEqual([r.ok, r.did, r.error.kind], [false, ['обычно'], 'insecure']);
 });
+test('видеокарту не дали, а WebGL на ней работает: ускорение уже включено, советуем перезапустить браузер целиком', () => {
+  const uhd = 'ANGLE (Intel, Intel(R) UHD Graphics (0x000046A3) Direct3D11 vs_5_0 ps_5_0, D3D11)', ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0', chrome = { userAgent: ua, userAgentData: { brands: [{ brand: 'Google Chrome', version: '158' }] } }, stuck = hiddenOf(chrome, uhd);
+  assert.match(stuck[2][0], /chrome:\/\/restart/); assert.match(stuck[2][1], /перезагрузите компьютер/i); assert.match(stuck[2][2], /драйвер/); assert.ok(!/ускорение/.test(stuck[2].join()), 'оно уже включено');
+  const other = hiddenOf({ userAgent: ua }, uhd); assert.ok(!/chrome:/.test(other.flat().join()), 'в другом браузере такого адреса может не быть'); assert.match(other[2][0], /все окна/);
+  for (const soft of ['', 'нет', 'ошибка: x', 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))', 'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11)', 'llvmpipe (LLVM 15)']) assert.match(hiddenOf(chrome, soft)[2][0], /аппаратное ускорение/, soft);
+  assert.match(hiddenOf({ userAgent: 'Mozilla/5.0 (Linux; Android 15) Chrome/136.0.0.0 Mobile' }, 'Adreno (TM) 740')[2][0], /Откройте игру в Chrome/, 'на телефоне советы прежние');
+});

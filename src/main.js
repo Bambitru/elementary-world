@@ -4,9 +4,9 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { FLOOR } from './config.js';
 import { openGPU, secondGPU } from './engine/gpu.js';
 import { launch } from './launch.js';
-import { clean, createBox } from './blackbox.js';
+import { clean, createBox, webglOf } from './blackbox.js';
 import { toSecure } from './secure.js';
-import { WORDS, fault } from './trouble.js';
+import { WORDS, fault, hiddenOf } from './trouble.js';
 import { createScreen } from './ui/screen.js';
 import { createTable } from './ui/table.js';
 import { createPlayer } from './player.js';
@@ -22,7 +22,7 @@ let store = { get: () => null, set() { }, lasting: false }; // в проверк
 const hardware = () => { try { const h = JSON.parse(store.get(HARDWARE)); return h && typeof h === 'object' ? h : {}; } catch { return {}; } }, remember = o => store.set(HARDWARE, JSON.stringify({ ...hardware(), ...o }));
 const box = createBox(); box.note('открыли страницу'); // если что-то сломается, отсюда возьмём данные об ошибке
 addEventListener('error', e => { if (e.message) box.note(`ошибка: ${e.message} ${e.error && e.error.stack ? String(e.error.stack).split('\n').slice(1, 4).join(' ') : ''}`); }); addEventListener('unhandledrejection', e => box.note('ошибка: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)));
-const broken = (screens, kind, e) => { const [title, text, tips] = WORDS[kind] || WORDS.program, report = box.report(e, kind); for (const s of screens) s.fail(text, title, { tips, report, again: () => location.reload() }); }; // окно со словами, советами и данными, которые можно скопировать
+const broken = (screens, kind, e) => { const [title, text, tips] = kind === 'hidden' ? hiddenOf(navigator, webglOf('high-performance')) : WORDS[kind] || WORDS.program, report = box.report(e, kind); for (const s of screens) s.fail(text, title, { tips, report, again: () => location.reload() }); }; // окно со словами, советами и данными, которые можно скопировать
 
 async function start() {
   if (LIVE && await toSecure() === 'moved') return;
