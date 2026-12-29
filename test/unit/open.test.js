@@ -4,15 +4,15 @@ import assert from 'node:assert/strict';
 import { openGPU, secondGPU } from '../../src/engine/gpu.js';
 import { launch } from '../../src/launch.js';
 import { cardOf, clean, createBox, systemOf } from '../../src/blackbox.js';
-import { WORDS, fault, kindOf } from '../../src/trouble.js';
+import { WORDS, fault, hiddenOf, kindOf } from '../../src/trouble.js';
 import { makeConfig } from '../../src/config.js'; import * as W from '../../src/view/wgsl.js'; import { oldCode, oldRows } from '../../src/view/simple.js';
 
 const later = ms => new Promise(r => setTimeout(r, ms)), REMOVED = 'D3D12 creating pipeline state failed with DXGI_ERROR_DEVICE_REMOVED (0x887A0005) - While initializing [ComputePipeline "тепло: обмен"]';
 globalThis.GPUShaderModule = class { }; globalThis.GPUPipelineLayout = class { };
-function card({ build = async d => d, vendor = 'nvidia', features = ['timestamp-query'], none = false, late = false } = {}) { // видеокарта понарошку. asked: о чём просили браузер, order: что и когда собирали
+function card({ build = async d => d, vendor = 'nvidia', features = ['timestamp-query'], none = false, late = false, shut = 0, dead = 0, mute = 0 } = {}) { // видеокарта понарошку. asked: о чём просили браузер, order: что и когда собирали
   const log = { asked: [], order: [], features: null, now: 0, most: 0, codes: [] }; let lose; const lost = new Promise(r => { lose = r; }); class Module extends GPUShaderModule { getCompilationInfo() { return Promise.resolve({ messages: [] }); } }
   const make = async d => { log.order.push(d.label); log.now++; log.most = Math.max(log.most, log.now); await later(3); try { return await build(d, log); } finally { log.now--; } }, dev = { lost, createShaderModule: d => { log.codes.push(d.code); return new Module(); }, createComputePipelineAsync: make, createRenderPipelineAsync: make, pushErrorScope() { }, popErrorScope: async () => null, addEventListener() { }, destroy() { log.destroyed = true; } };
-  const adapter = { features: new Set(features), limits: { maxBufferSize: 268435456, maxStorageBuffersPerShaderStage: 10 }, info: { vendor, architecture: 'turing', device: '', description: '' }, requestDevice: async o => { log.features = o.requiredFeatures; return dev; } };
+  const adapter = { features: new Set(features), limits: { maxBufferSize: 268435456, maxStorageBuffersPerShaderStage: 10 }, info: { vendor, architecture: 'turing', device: '', description: '' }, requestDevice: async o => { log.features = o.requiredFeatures; log.opened = (log.opened || 0) + 1; if (mute-- > 0) return new Promise(() => { }); if (shut-- > 0) throw new Error('Failed to create device: DXGI_ERROR_DEVICE_REMOVED'); if (dead-- > 0) return { ...dev, lost: Promise.resolve({ reason: 'unknown', message: 'A valid external Instance reference no longer exists.' }) }; return dev; } };
   const nav = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0', language: 'ru', hardwareConcurrency: 8, deviceMemory: 8, gpu: { requestAdapter: async o => { log.asked.push(o.powerPreference); if (o.featureLevel) log.levels = [...log.levels || [], o.featureLevel]; return none || late && o.featureLevel !== 'compatibility' ? null : o.powerPreference === 'low-power' && log.second ? log.second : adapter; } } };
   Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true, writable: true }); return { log, lose, dev, adapter };
 }
@@ -41,6 +41,13 @@ test('после сброса браузер не сразу отдаёт вид
   const a = card(), ask = navigator.gpu.requestAdapter; let no = 3, waits = 0; navigator.gpu.requestAdapter = async o => no-- > 0 ? null : ask(o); const g = await openGPU({ patient: 5, wait: async () => { waits++; } }); assert.ok(g.dev); assert.equal(waits, 3); a.log.none = true; let e = (await openGPU({ patient: 2, wait: async () => { } }).then(() => null, x => x)); assert.equal(e, null);
   const r = await way([fault('lost', REMOVED), fault('hidden', 'не дал')]); assert.deepEqual([r.ok, r.error.kind], [false, 'lost']); const q = await way([fault('hidden', 'не дал'), fault('hidden', 'не дал')]); assert.equal(q.error.kind, 'hidden');
 });
+test('видеокарта есть, но после сброса не открывается: ждём всё дольше и каждый раз просим её заново', async () => {
+  let waits = []; const wait = async ms => { waits.push(ms); }, a = card({ shut: 2 }), g = await openGPU({ patient: 5, wait }); assert.ok(g.dev); assert.deepEqual(waits, [1000, 2000]); assert.equal(a.log.asked.length, 3, 'видеокарту просим заново: старую второй раз не открыть'); assert.equal(g.lost, false);
+  waits = []; const b = card({ dead: 2 }), h = await openGPU({ patient: 5, wait }); assert.ok(h.dev === b.dev, 'открылась уже отключённой: это тоже сбой'); assert.equal(waits.length, 2); await later(5); assert.equal(h.lost, false);
+  waits = []; card({ shut: 99 }); const e = await openGPU({ patient: 4, wait }).then(() => null, x => x); assert.equal(e.kind, 'lost'); assert.match(e.message, /не открылась.*DEVICE_REMOVED/); assert.deepEqual(waits, [1000, 2000, 3000, 4000]);
+  waits = []; card({ shut: 1 }); assert.equal((await openGPU({ wait }).then(() => null, x => x)).kind, 'lost'); assert.deepEqual(waits, [], 'в первый раз не ждём: сразу идём на бережную попытку');
+  waits = []; card({ mute: 1 }); assert.ok((await openGPU({ patient: 1, wait, limit: 30 })).dev, 'молчит: не ждём вечно, просим заново'); assert.deepEqual(waits, [1000]);
+});
 test('нет WebGPU: повторять незачем', async () => { const r = await way([fault('none', 'нет')]); assert.deepEqual([r.ok, r.did], [false, ['обычно']]); });
 
 test('вид сбоя узнаём по словам браузера', () => { const of = t => kindOf(new Error(t)); assert.equal(of(REMOVED), 'lost'); assert.equal(of('DXGI_ERROR_DEVICE_HUNG'), 'lost'); assert.equal(of('CreateBuffer failed with E_OUTOFMEMORY (0x8007000E)'), 'memory'); assert.equal(of('expected ;'), 'program'); assert.equal(kindOf(new Error('x'), true), 'lost'); for (const [title, text, tips] of Object.values(WORDS)) assert.ok(title && text && tips.length && !/—/.test(title + text + tips.join())); });
@@ -63,4 +70,8 @@ test('спросили как старую, а она умеет всё: игр�
 test('программы картинки для старой видеокарты: в вершинах нет буферов хранения, строки приходят аргументами', () => {
   const cfg = makeConfig(3), stage = code => code.slice(code.indexOf('@vertex')); for (const [name, code, rows] of [['предметы', W.VOX, ['vox']], ['кубики', W.PART, ['dsp', 'vel']], ['капли', W.DROP, ['dsp', 'vel']], ['значки', W.GIZ, ['G']]]) { const was = code(cfg), now = oldCode(was, rows); assert.ok(/var<storage/.test(was), name + ': проверка пустая'); assert.ok(!/var<storage/.test(now), name + ': остался буфер хранения'); assert.ok(stage(now).includes('@location(0) ' + rows[0] + '0:'), name); for (const k of rows) assert.ok(!now.includes(k + '['), `${name}: ${k} читается из буфера`); }
   assert.deepEqual(oldRows(['dsp', 'vel']).map(r => [r.arrayStride, r.attributes.map(a => [a.shaderLocation, a.offset])]), [[32, [[0, 0], [1, 16]]], [16, [[2, 0]]]]); assert.throws(() => oldCode('fn vs(){}', ['dsp']), /нет dsp/);
+});
+test('видеокарту не дали: в браузере внутри мессенджера советуем открыть в Chrome, в самом Chrome обновить его, на компьютере включить ускорение', () => {
+  const phone = 'Mozilla/5.0 (Linux; Android 15; 2406APNFAG) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Mobile Safari/537.36', inside = hiddenOf({ userAgent: phone + ' XiaoMi/MiuiBrowser/14.40' }), chrome = hiddenOf({ userAgent: phone, userAgentData: { brands: [{ brand: 'Chromium', version: '158' }, { brand: 'Google Chrome', version: '158' }] } }), desk = hiddenOf({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/158.0.0.0' });
+  assert.match(inside[2][0], /Откройте игру в Chrome.*«Открыть с помощью»/); assert.match(chrome[2][0], /Обновите Chrome/); assert.ok(!chrome[2].some(t => /Откройте игру в Chrome/.test(t))); assert.match(desk[2][0], /аппаратное ускорение/); assert.ok(hiddenOf({ userAgent: '' })[2].length);
 });

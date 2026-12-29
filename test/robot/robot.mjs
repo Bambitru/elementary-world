@@ -1,12 +1,12 @@
 // Робот: открывает собранный файл в Chrome с программной видеокартой и играет через ручки ?test
 import { createRequire } from 'node:module'; import { existsSync, mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { pathToFileURL } from 'node:url'; import path from 'node:path';
 const TOOLS = process.env.PLAYWRIGHT_DIR || '/opt/npm-tools/node_modules/', require = createRequire(TOOLS), { chromium } = require('playwright'), sharp = require('sharp');
-const ROOT = path.resolve(import.meta.dirname, '../..'), FILE = process.env.GAME || path.join(ROOT, 'dist/elemental.html'), CHROME = process.env.CHROME || '/usr/bin/google-chrome';
+const ROOT = path.resolve(import.meta.dirname, '../..'), FILE = process.env.GAME || path.join(ROOT, 'dist/elemental.html'), CHROME = process.env.CHROME || '/usr/bin/google-chrome', TONGUE = process.env.TONGUE || 'ru', LOCALE = { ru: 'ru-RU', en: 'en-GB', de: 'de-DE', zh: 'zh-CN', fr: 'fr-FR', eo: 'eo' }; // TONGUE=de: игра на другом языке, проверки словами рассчитаны на русский
 
-export async function open({ s = 3, w = 600, h = 400, q = '', live = false, smooth = false, touch = false, storage = null, profile = false } = {}) { // profile: обычный профиль на диске, без него окно как в режиме инкогнито
+export async function open({ s = 3, w = 600, h = 400, q = '', live = false, smooth = false, touch = false, storage = null, profile = false, tongue = TONGUE } = {}) { // profile: обычный профиль на диске, без него окно как в режиме инкогнито
   if (!existsSync(FILE)) throw new Error('Сначала соберите игру: npm run build');
   const args = ['--no-sandbox', '--enable-unsafe-webgpu', '--disable-background-networking', ...(live ? ['--use-vulkan=swiftshader', '--enable-features=Vulkan', '--use-angle=vulkan'] : ['--use-webgpu-adapter=swiftshader'])];
-  const look = { viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }, dir = profile ? mkdtempSync(path.join(tmpdir(), 'mir-')) : '', browser = profile ? await chromium.launchPersistentContext(dir, { executablePath: CHROME, headless: true, args, ...look }) : await chromium.launch({ executablePath: CHROME, headless: true, args }), context = profile ? browser : await browser.newContext(look), page = await context.newPage(), errors = [];
+  const look = { viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch, locale: LOCALE[tongue] || tongue }, dir = profile ? mkdtempSync(path.join(tmpdir(), 'mir-')) : '', browser = profile ? await chromium.launchPersistentContext(dir, { executablePath: CHROME, headless: true, args, ...look }) : await chromium.launch({ executablePath: CHROME, headless: true, args }), context = profile ? browser : await browser.newContext(look), page = await context.newPage(), errors = [];
   page.on('console', m => { const t = m.text(); if (m.type() === 'error' && !/favicon|ERR_/.test(t)) errors.push(t.slice(0, 500)); }); page.on('pageerror', e => errors.push(String(e.stack || e).slice(0, 700)));
   if (storage) await page.addInitScript(storage);
   await page.goto(pathToFileURL(FILE).href + `?s=${s}${live ? '' : `&test&smooth=${smooth ? 1 : 0}`}${q}`);

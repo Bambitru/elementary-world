@@ -11,16 +11,22 @@ export function gpuKind(info, agent) { // weak: сетка крупнее, бе�
   return { name: arc ? 'Intel Arc' : NAMES[vendor] || info && info.vendor || I18N.t('неизвестна'), weak, windowsBuiltIn: weak && vendor === 'intel' && /Windows/.test(agent) };
 }
 
-const ask = power => navigator.gpu.requestAdapter({ powerPreference: power }), CORE = 'core-features-and-limits', olds = new WeakSet(); let opened = ''; // какую видеокарту дали в прошлый раз
+const ask = power => navigator.gpu.requestAdapter({ powerPreference: power }), CORE = 'core-features-and-limits', olds = new WeakSet(); let opened = '', aged = false; /* прошлую открыли в режиме совместимости: полную больше не ждём */ // какую видеокарту дали в прошлый раз
 const askOld = async power => { const a = await navigator.gpu.requestAdapter({ powerPreference: power, featureLevel: 'compatibility' }).catch(() => null); if (a) olds.add(a); return a; }; // старая видеокарта: полного WebGPU не умеет, но в режиме совместимости считает
 export async function secondGPU() { if (!navigator.gpu) return false; const a = await ask('low-power').catch(() => null); return !!a && cardOf(a) !== opened; } // есть ли в компьютере другая
+const inTime = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(`не отвечает ${Math.round(ms / 1000)} с`)), ms); })]).finally(() => clearTimeout(t)); }; // видеокарта может и промолчать
 const DEAF = { begin() { }, built() { }, failed() { }, lost() { } }; // никто не записывает
 
-// gentle: программы собираем по одной и ничего лишнего не просим, так драйверу легче; other: та видеокарта, что слабее; patient: сколько раз спросить видеокарту, если её пока нет; watch и box записывают, что происходит
-export async function openGPU({ gentle = false, other = false, patient = 0, watch = DEAF, box = null, wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
-  if (!navigator.gpu) throw fault('none', 'браузер не умеет WebGPU'); const power = other ? 'low-power' : 'high-performance'; let adapter = await ask(power); for (let k = 0; !adapter && k < patient; k++) { await wait(1000); adapter = await ask(power); } if (!adapter) adapter = await askOld(power); // после сброса сперва ждём ту же видеокарту: она умеет больше
-  const late = !!adapter && olds.has(adapter), whole = late && adapter.features.has(CORE), old = late && !whole; if (old) gentle = true; /* old: режим совместимости. whole: спросили как старую, а она умеет всё */ opened = adapter ? cardOf(adapter) : ''; if (box) box.card(adapter, (other ? 'слабая' : 'мощная') + (old ? ', режим совместимости' : '')); if (!adapter) throw fault('hidden', 'браузер не дал видеокарту');
-  const timing = !gentle && adapter.features.has('timestamp-query'); let dev; try { dev = await adapter.requestDevice({ requiredFeatures: [...timing ? ['timestamp-query'] : [], ...whole ? [CORE] : []] }); } catch (e) { throw fault(kindOf(e, true), 'видеокарта не открылась: ' + (e && e.message || e)); }
+// gentle: программы собираем по одной и ничего лишнего не просим, так драйверу легче; other: та видеокарта, что слабее; patient: сколько раз подождать видеокарту, если её пока нет или она ещё не открывается после сброса; watch и box записывают, что происходит
+export async function openGPU({ gentle = false, other = false, patient = 0, watch = DEAF, box = null, wait = ms => new Promise(r => setTimeout(r, ms)), limit = 15000 } = {}) {
+  if (!navigator.gpu) throw fault('none', 'браузер не умеет WebGPU'); const power = other ? 'low-power' : 'high-performance'; let adapter = null, dev = null, old = false, timing = false, why = null;
+  for (let k = 0; !dev; k++) { // после сброса видеокарта приходит в себя не сразу: ждём всё дольше и каждый раз просим её заново, одну и ту же второй раз не открыть
+    adapter = await ask(power) || (aged || k >= patient ? await askOld(power) : null); const late = !!adapter && olds.has(adapter), whole = late && adapter.features.has(CORE); old = late && !whole; /* old: режим совместимости. whole: спросили как старую, а она умеет всё */ timing = !gentle && !old && !!adapter && adapter.features.has('timestamp-query'); if (adapter) { opened = cardOf(adapter); aged = old; }
+    if (box && (adapter || k >= patient)) box.card(adapter, (other ? 'слабая' : 'мощная') + (old ? ', режим совместимости' : ''));
+    if (adapter) try { const d = await inTime(adapter.requestDevice({ requiredFeatures: [...timing ? ['timestamp-query'] : [], ...whole ? [CORE] : []] }), limit), dead = await Promise.race([d.lost, new Promise(r => setTimeout(r, 20))]); if (dead) throw new Error(dead.message || 'сразу отключилась'); dev = d; } catch (e) { why = fault(kindOf(e, true), 'видеокарта не открылась: ' + (e && e.message || e)); }
+    if (dev) break; if (k >= patient) throw why || fault('hidden', 'браузер не дал видеокарту'); if (box) box.note(`видеокарта ещё не готова, ждём ${k + 1} с`); await wait(1000 * (k + 1));
+  }
+  if (old) gentle = true;
   const modules = new Map(), programs = new Map(), gpu = { dev, timing, old, error: '', lost: false, ...gpuKind(adapter.info, navigator.userAgent) }; if (old) gpu.weak = true; // программы собираются один раз: второму игроку достаются готовые
   const gone = new Promise((_, no) => { dev.lost.then(i => { gpu.lost = true; watch.lost(i); no(fault('lost', i.message || 'видеокарта сбросилась')); }); }); gone.catch(() => { }); // связь пропала: ответов можно ждать вечно
   gpu.module = (code, label) => {
