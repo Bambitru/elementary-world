@@ -36,5 +36,5 @@ export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, 
     const back = matter.readback(en); dev.queue.submit([en.finish()]); if (back) matter.collect(back);
     if (grab) grab.b.mapAsync(1).then(() => shot({ data: new Uint8Array(grab.b.getMappedRange()).slice(), bpr: grab.row, W: grab.w, H: grab.h, fmt }));
   };
-  await hire('simple'); await me.choose(rich); return me;
+  await hire('simple'); await me.choose(rich && !gpu.old); return me;
 }

@@ -32,12 +32,12 @@ export const powerOf = (i, steps, S, org) => { // ток: сколько бло�
   const n = i[252]; return { zones: [0, 1, 2].map(k => i[204 + k * 16] / steps / S ** 3), bodies: Array.from({ length: 48 }, (_, b) => i[268 + (b >> 2) * 16 + (b & 3)] / steps), hum: { n: n / steps / S ** 3, x: (n ? i[253] / n / S : 0) + org[0], y: (n ? i[254] / n / S : 0) + org[1], z: (n ? i[255] / n / S : 0) + org[2] } };
 };
 export function createMatter(gpu, cfg) {
-  const { dev } = gpu, { S, SUB, NX, NY, NZ, NN, NQ, KK, MAXP, MAXB, VSLOT } = cfg, U = GPUBufferUsage, ST = U.STORAGE | U.COPY_DST, OUT = U.COPY_SRC, B = gpu.buffer;
+  const { dev } = gpu, { S, SUB, NX, NY, NZ, NN, NQ, KK, MAXP, MAXB, VSLOT } = cfg, U = GPUBufferUsage, ST = U.STORAGE | U.COPY_DST, OUT = U.COPY_SRC, LINE = gpu.old ? U.VERTEX : 0 /* старой видеокарте эти буферы отдаём строками вершин, см. view/simple.js */, B = gpu.buffer;
   const buf = {
-    pos: B(MAXP * 16, ST | OUT), vel: B(MAXP * 16, ST | OUT), aff: B(MAXP * 48, ST | OUT), str: B(MAXP * 32, ST), dsp: B(MAXP * 32, ST | OUT),
+    pos: B(MAXP * 16, ST | OUT), vel: B(MAXP * 16, ST | OUT | LINE), aff: B(MAXP * 48, ST | OUT), str: B(MAXP * 32, ST), dsp: B(MAXP * 32, ST | OUT | LINE),
     grid: B(NN * 20, ST), gv: B(NN * 16, ST), hg: B(NN * 8, ST), tg: B(NN * 8, ST), glow: B(NN * 4, ST), lum: B(NN * 16, ST), stat: B((NN + cfg.BX * cfg.BY * cfg.BZ) * 4, ST),
     blk: B((NQ * 3 + 1) * 4, ST), order: B(MAXP * 4, ST), qargs: B(16, ST | U.INDIRECT), args: B(64, ST | U.INDIRECT), cnt: B((MAXP + 16) * 4, ST | OUT), req: B(REQ * 32, ST),
-    body: B(MAXB * 176, ST), react: B(MAXB * 64, ST | OUT), ring: B(MAXB * 16 * 32, ST), vox: B(MAXB * VSLOT * 8, ST), pick: B(32, ST | OUT), par: B(PAR * 16, U.UNIFORM | U.COPY_DST),
+    body: B(MAXB * 176, ST | (gpu.old ? U.UNIFORM : 0)), react: B(MAXB * 64, ST | OUT), ring: B(MAXB * 16 * 32, ST), vox: B(MAXB * VSLOT * 8, ST | LINE), pick: B(32, ST | OUT), par: B(PAR * 16, U.UNIFORM | U.COPY_DST),
     elec: B(NN * 4, ST | OUT), sea: B(NN * 16, ST), lay: B(NN * 16, ST), tape: B(cfg.snap.cap * 32 * cfg.snap.count, ST), many: B(cfg.snap.count * 16, ST | OUT), marks: B(MAXP * 32 * MARKS, ST | OUT), marked: B(MARKS * 16, ST | OUT)
   };
   const lightTex = dev.createTexture({ size: [NX, NY, NZ], dimension: '3d', format: 'rgba8unorm', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING }), lightView = lightTex.createView();

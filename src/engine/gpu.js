@@ -10,18 +10,20 @@ export function gpuKind(info, agent) { // weak: сетка крупнее, бе�
   return { name: arc ? 'Intel Arc' : NAMES[vendor] || info && info.vendor || 'неизвестна', weak, windowsBuiltIn: weak && vendor === 'intel' && /Windows/.test(agent) };
 }
 
-const ask = power => navigator.gpu.requestAdapter({ powerPreference: power }); let opened = ''; // какую видеокарту дали в прошлый раз
+const ask = power => navigator.gpu.requestAdapter({ powerPreference: power }), CORE = 'core-features-and-limits', olds = new WeakSet(); let opened = ''; // какую видеокарту дали в прошлый раз
+const askOld = async power => { const a = await navigator.gpu.requestAdapter({ powerPreference: power, featureLevel: 'compatibility' }).catch(() => null); if (a) olds.add(a); return a; }; // старая видеокарта: полного WebGPU не умеет, но в режиме совместимости считает
 export async function secondGPU() { if (!navigator.gpu) return false; const a = await ask('low-power').catch(() => null); return !!a && cardOf(a) !== opened; } // есть ли в компьютере другая
 const DEAF = { begin() { }, built() { }, failed() { }, lost() { } }; // никто не записывает
 
 // gentle: программы собираем по одной и ничего лишнего не просим, так драйверу легче; other: та видеокарта, что слабее; patient: сколько раз спросить видеокарту, если её пока нет; watch и box записывают, что происходит
 export async function openGPU({ gentle = false, other = false, patient = 0, watch = DEAF, box = null, wait = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
-  if (!navigator.gpu) throw fault('none', 'браузер не умеет WebGPU'); const power = other ? 'low-power' : 'high-performance'; let adapter = await ask(power); for (let k = 0; !adapter && k < patient; k++) { await wait(1000); adapter = await ask(power); } opened = adapter ? cardOf(adapter) : ''; if (box) box.card(adapter, other ? 'слабая' : 'мощная'); if (!adapter) throw fault('hidden', 'браузер не дал видеокарту');
-  const timing = !gentle && adapter.features.has('timestamp-query'); let dev; try { dev = await adapter.requestDevice({ requiredFeatures: timing ? ['timestamp-query'] : [] }); } catch (e) { throw fault(kindOf(e, true), 'видеокарта не открылась: ' + (e && e.message || e)); }
-  const modules = new Map(), programs = new Map(), gpu = { dev, timing, error: '', lost: false, ...gpuKind(adapter.info, navigator.userAgent) }; // программы собираются один раз: второму игроку достаются готовые
+  if (!navigator.gpu) throw fault('none', 'браузер не умеет WebGPU'); const power = other ? 'low-power' : 'high-performance'; let adapter = await ask(power); for (let k = 0; !adapter && k < patient; k++) { await wait(1000); adapter = await ask(power); } if (!adapter) adapter = await askOld(power); // после сброса сперва ждём ту же видеокарту: она умеет больше
+  const late = !!adapter && olds.has(adapter), whole = late && adapter.features.has(CORE), old = late && !whole; if (old) gentle = true; /* old: режим совместимости. whole: спросили как старую, а она умеет всё */ opened = adapter ? cardOf(adapter) : ''; if (box) box.card(adapter, (other ? 'слабая' : 'мощная') + (old ? ', режим совместимости' : '')); if (!adapter) throw fault('hidden', 'браузер не дал видеокарту');
+  const timing = !gentle && adapter.features.has('timestamp-query'); let dev; try { dev = await adapter.requestDevice({ requiredFeatures: [...timing ? ['timestamp-query'] : [], ...whole ? [CORE] : []] }); } catch (e) { throw fault(kindOf(e, true), 'видеокарта не открылась: ' + (e && e.message || e)); }
+  const modules = new Map(), programs = new Map(), gpu = { dev, timing, old, error: '', lost: false, ...gpuKind(adapter.info, navigator.userAgent) }; if (old) gpu.weak = true; // программы собираются один раз: второму игроку достаются готовые
   const gone = new Promise((_, no) => { dev.lost.then(i => { gpu.lost = true; watch.lost(i); no(fault('lost', i.message || 'видеокарта сбросилась')); }); }); gone.catch(() => { }); // связь пропала: ответов можно ждать вечно
   gpu.module = (code, label) => {
-    let m = modules.get(code); if (m) return m; m = dev.createShaderModule({ code, label }); m.key = modules.size; modules.set(code, m);
+    if (old) code = code.replaceAll('@interpolate(flat)', '@interpolate(flat, either)'); let m = modules.get(code); if (m) return m; m = dev.createShaderModule({ code, label }); m.key = modules.size; modules.set(code, m);
     m.getCompilationInfo().then(i => { for (const x of i.messages) if (x.type === 'error') { console.error(`WGSL ${label} ${x.lineNum}:${x.linePos} ${x.message} | ${code.split('\n')[x.lineNum - 1]}`); gpu.error ||= `${label}: ${x.message}`; } });
     return m;
   };
@@ -38,7 +40,7 @@ export async function openGPU({ gentle = false, other = false, patient = 0, watc
   gpu.lend = () => { // та же видеокарта для одного игрока. Что он завёл, помним, чтобы вернуть память, когда он уйдёт
     const own = new Map(), keep = make => (...a) => { const o = make.apply(dev, a), gone = o.destroy.bind(o); o.destroy = () => { own.delete(o); gone(); }; own.set(o, a[0].size > 0 ? +a[0].size : 0); return o; }, extra = { createBuffer: keep(dev.createBuffer), createTexture: keep(dev.createTexture), createQuerySet: keep(dev.createQuerySet), real: dev };
     const mine = new Proxy(dev, { get: (o, k) => { if (k in extra) return extra[k]; const v = o[k]; return typeof v === 'function' ? v.bind(o) : v; } }); done = all = 0;
-    return { get error() { return gpu.error; }, set error(e) { gpu.error = e; }, get progress() { return gpu.progress; }, set progress(f) { gpu.progress = f; }, dev: mine, timing, name: gpu.name, weak: gpu.weak, windowsBuiltIn: gpu.windowsBuiltIn, module: gpu.module, pipeline: gpu.pipeline, attempt: gpu.attempt, buffer: (size, usage) => mine.createBuffer({ size: Math.ceil(size / 16) * 16, usage }), free: () => { for (const o of [...own.keys()]) o.destroy(); }, get taken() { let s = 0; for (const v of own.values()) s += v; return s; } /* сколько памяти заняли буферы */ };
+    return { get error() { return gpu.error; }, set error(e) { gpu.error = e; }, get progress() { return gpu.progress; }, set progress(f) { gpu.progress = f; }, dev: mine, timing, old: gpu.old, name: gpu.name, weak: gpu.weak, windowsBuiltIn: gpu.windowsBuiltIn, module: gpu.module, pipeline: gpu.pipeline, attempt: gpu.attempt, buffer: (size, usage) => mine.createBuffer({ size: Math.ceil(size / 16) * 16, usage }), free: () => { for (const o of [...own.keys()]) o.destroy(); }, get taken() { let s = 0; for (const v of own.values()) s += v; return s; } /* сколько памяти заняли буферы */ };
   };
   dev.addEventListener('uncapturederror', e => { if (box) box.note('ошибка видеокарты: ' + e.error.message); if (!gpu.error) { gpu.error = e.error.message; console.error('GPU', gpu.error); } });
   return gpu;

@@ -103,7 +103,7 @@ test('FUN и фантомные звёзды читаются обратно, м
   const s = done({ fun: { on: true, best: { [odd.id]: 700 }, ways: { [odd.id]: [extra] } }, ghosts: [odd.id] }); assert.deepEqual(readSave(JSON.stringify(s)), s); const bad = readSave(JSON.stringify({ v: 1, best: {}, ways: {}, fun: { on: 'да', best: { [odd.id]: 5000, нет: 3 }, ways: { [odd.id]: [odd.tools[0], 'dynamite', extra] } }, ghosts: ['нет', 5, odd.id, odd.id] })); assert.deepEqual(bad.fun, { on: false, best: { [odd.id]: 1000 }, ways: { [odd.id]: [extra] } }); assert.deepEqual(bad.ghosts, [odd.id]); assert.equal(readSave(JSON.stringify(emptySave())).fun, undefined);
   const m = JSON.parse(mergeSaves(JSON.stringify(done({ fun: { on: false, best: { [odd.id]: 600 }, ways: {} }, ghosts: [ice] })), JSON.stringify(done({ fun: { on: true, best: { [odd.id]: 900 }, ways: { [odd.id]: [extra] } }, ghosts: [lava] })))); assert.deepEqual(m.fun, { on: false, best: { [odd.id]: 900 }, ways: { [odd.id]: [extra] } }); assert.deepEqual([...m.ghosts].sort(), [ice, lava].sort());
 });
-test('кто прошёл без толчков ещё до выпуска 16, свою звезду не потеряет: она видна по недавним попыткам', () => {
+test('кто прошёл без толчков ещё до выпуска 17, свою звезду не потеряет: она видна по недавним попыткам', () => {
   const take = (k, id, points, kicks) => ({ k, id, n: 100, kicks, points, at: 5, lost: 0 }); assert.deepEqual(readSave(JSON.stringify({ ...emptySave(), takes: [take('a1', rubble, 960, 0), take('a2', pit, 0, 0), take('a3', well, 800, 1)] })).ghosts, [rubble]);
 });
 test('последний непройденный этап открывает FUN-режим и фантомные звёзды, и об этом говорят один раз', () => {
