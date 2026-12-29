@@ -13,7 +13,7 @@ import { SKINS, gemsOf, isMine, lack, skinOf, starsOf } from '../skins.js';
 import { drawBall } from './ball.js';
 import { momentOf } from '../play/recorder.js';
 import { createBubble } from './bubble.js';
-import { FUN_TOTAL, KICK, START, STAR2, STAR3, WAYS_TOTAL, funFound, funOn, funOpen, ghostsOpen, isOpen, openTools, rating, stars, waysFound } from '../score.js';
+import { FUN_TOTAL, KICK, START, STAR2, STAR3, WAYS_TOTAL, funFound, funOn, funOpen, ghostsOpen, hasGhost, isOpen, openTools, rating, stars, waysFound } from '../score.js';
 
 export const TOOLS = { // название, подсказка, за что платят
   hand: [I18N.t('Рука'), I18N.t('Тащите предмет: он толкает всё на пути, а резкий взмах несёт его поверху. Ещё рука гребёт песок и воду'), I18N.t('Предмет или секунда стоит')], hammer: [I18N.t('Молот'), I18N.t('Крошит камень и лёд'), I18N.t('Удар стоит')],
@@ -104,7 +104,7 @@ export function createScreen(root) { // root: страница или тенев
   const gift = list => { const text = list.filter(Boolean).join('\n'); $('gift').hidden = !text; $('gift').textContent = text; }, dress = list => !list || !list.length ? '' : I18N.t('{0} для шара: {1}. Надеть: меню «Ещё», «Примерочная».', list.length > 1 ? I18N.t('Новые наряды') : I18N.t('Новый наряд'), list.map(s => s.name).map(I18N.lower).join(', '));
   me.won = (r, { stage, spent, kicks, tape = 0 }) => { // r: итог из правил счёта; tape: сколько очков у записи, 0: записи нет
     const mine = tape === r.points && !r.fun, see = $('tapeWon'), best = document.createElement('i'); see.hidden = !tape; best.textContent = I18N.t('Лучшая: '); see.lastElementChild.replaceChildren(mine ? I18N.t('Запись') : best, mine ? '' : num(tape)); drawIcon(see.firstElementChild, 'play'); see.dataset.tip = mine ? I18N.t('Посмотреть, как вы это прошли') : I18N.t('Посмотреть лучшее прохождение: {0}', num(tape)); // на узком экране слово «Лучшая» прячется, остаётся значок и число
-    [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i > 2 ? 'ghost' : i < r.stars ? 'got' : ''; }); $('ghostStar').hidden = kicks > 0; // четвёртая, фантомная: прошли без толчков
+    [...$('stars').children].forEach((c, i) => { drawIcon(c, 'star'); c.className = i > 2 ? 'ghost' : i < r.stars ? 'got' : ''; }); $('ghostStar').hidden = kicks > 0 || !hasGhost(stage.id); // четвёртая, фантомная: прошли без толчков
     const fresh = r.before && r.points > r.before;
     $('sum').replaceChildren(row(I18N.t('Ресурсы'), spent >= .5 ? '−' + num(spent) : '0'), row(I18N.t('Толчки: ') + kicks, kicks ? '−' + Math.round((1 - KICK ** kicks) * 100) + '%' : '0%'), row(I18N.t('Очки'), num(r.points), 'big'), row(fresh ? I18N.t('Новый рекорд, было') : I18N.t('Рекорд'), num(fresh ? r.before : Math.max(r.before, r.points))));
     const own = r.fun ? Object.keys(stage.fun) : stage.tools, all = own.length, got = ((r.fun ? r.save.fun.ways : r.save.ways)[stage.id] || []).length, both = r.used && r.used.length > 1, text = [r.way ? I18N.t('Пройдено {0}.', BY[r.way]) : both ? I18N.t('Пройдено вместе: {0}. Значок способа даёт только один ресурс.', listed(r.used.map(t => BY[t]))) : I18N.t('Пройдено без инструментов!'), r.fun ? I18N.t('FUN-режим: рекорды у него свои, рейтинг прежний. FUN-способов на этапе: {0} из {1}.', got, all) : got < all ? I18N.t('Найдено способов: {0} из {1}.', got, all) : I18N.t('Все способы найдены.')];

@@ -3,7 +3,7 @@ import '../lang.js';
 import { MAZE, SANDBOX, STAGES, groundOf, stageById } from '../stages.js';
 import { gearAt } from '../maze/save.js';
 import { progressOf } from '../race.js';
-import { GUESTS, KEPT, TOOL_ORDER, emptySave, finish, funOpen, isOpen, openTools, points, readTakes, spentAll, toolsOf } from '../score.js';
+import { GUESTS, KEPT, TOOL_ORDER, emptySave, finish, funOpen, hasGhost, isOpen, openTools, points, readTakes, spentAll, toolsOf } from '../score.js';
 import { G } from '../config.js';
 import { M } from '../materials.js';
 import { KINDS } from '../objects.js';
@@ -119,7 +119,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   }
   // ---------- запись лучшего прохождения ----------
   g.haunted = async () => { // проходы без толчков, которые были до появления фантомных звёзд, помнят лучшие записи
-    if (g.save.ghosts || !g.fetchTape) return; const found = []; for (const id of Object.keys(g.save.tapes || {})) { let t = null; try { t = await g.fetchTape(id); } catch { /* не прочлась, и ладно */ } if (t && t.points > 0 && t.kicks === 0) found.push(id); } if (found.length) { put({ ...g.save, ghosts: [...new Set([...(g.save.ghosts || []), ...found])] }); g.menu(); }
+    if (g.save.ghosts || !g.fetchTape) return; const found = []; for (const id of Object.keys(g.save.tapes || {})) { let t = null; try { t = await g.fetchTape(id); } catch { /* не прочлась, и ладно */ } if (t && t.points > 0 && t.kicks === 0 && hasGhost(id)) found.push(id); } if (found.length) { put({ ...g.save, ghosts: [...new Set([...(g.save.ghosts || []), ...found])] }); g.menu(); }
   };
   g.taped = (id = g.stage.id) => (g.save.tapes || {})[id] || 0; // сколько очков у записи этапа, 0: записи нет
   function keepTape(t) { tapes.set(t.id, t); g.save = { ...g.save, tapes: { ...g.save.tapes, [t.id]: t.points } }; if (g.onTape) Promise.resolve(g.onTape(t.id, t)).catch(e => console.warn('запись не сохранилась', e)); }

@@ -1,4 +1,5 @@
-// Для тех, кто прошёл игру: лишние материалы FUN-режима с ценой (не больше двух на этап, каждым этап проходится, это проверяет робот) и где бывает фантомная звезда за проход без толчков
+// Для тех, кто прошёл игру: лишние материалы FUN-режима с ценой (не больше двух на этап, каждым этап проходится, это проверяет робот) и где бывает фантомная звезда за проход без толчков.
+// ghost: без толчков пройти можно, но до этого надо додуматься (ghosts.mjs). free: толчки и так не нужны, поэтому звезды за это нет (still.mjs). Без пометки: как пройти без толчков, неизвестно, но кто сумеет, звезду получит
 export const EXTRA = {
   pit: { fun: { lava: 12, stone: 40 }, ghost: true },
   rubble: { fun: { barrel: 60 } },
@@ -11,9 +12,9 @@ export const EXTRA = {
   dam: { fun: { water: 10, barrel: 60 }, ghost: true },
   vessels: { fun: { oil: 20, sand: 27 }, ghost: true },
   powder: { fun: { lava: 60, hammer: 60 } },
-  tower: { fun: { hammer: 25 } },
+  tower: { fun: { hammer: 25 }, free: true },
   mill: { fun: { wind: 45, oil: 32 }, ghost: true },
-  cannon: { fun: { lava: 60, steam: 40 }, ghost: true },
+  cannon: { fun: { lava: 60, steam: 40 }, free: true },
   chain: { fun: { iron: 70, spark: 60 } },
   gap: { fun: { magnet: 60, fire: 60 } },
   fuse: { fun: { hammer: 100, fire: 100 } },
@@ -26,7 +27,7 @@ export const EXTRA = {
   crane: { fun: { iron: 150, fire: 60 } },
   gale: { fun: { stone: 110 } },
   updraft: { fun: { sand: 26, oil: 22 }, ghost: true },
-  lake: { fun: { ice: 20, stone: 16 }, ghost: true },
+  lake: { fun: { ice: 20, stone: 16 }, free: true },
   drain: { fun: { hammer: 26 } },
   factory: { fun: { iron: 25 } }
 };

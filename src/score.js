@@ -32,6 +32,7 @@ export const funOpen = save => !!save.all || beaten(save), funOn = save => !!(sa
 export const toolsOf = (s, save) => s.fun && funOn(save) ? [...s.tools, ...extras(s)] : s.tools;
 export const funFound = save => save.fun ? STAGES.reduce((a, s) => a + (save.fun.ways[s.id] || []).length, 0) : 0;
 export const ghostsOpen = beaten; // фантомную звезду за проход без толчков дают всегда, а где искать остальные, мерцанием видит тот, кто прошёл всю игру. Где они бывают: stage.ghost
+export const hasGhost = id => { const s = STAGES.find(s => s.id === id); return !!s && !s.free; }; // free: обычный способ и так обходится без толчков, звезда там досталась бы даром. Фантомная звезда это секрет и испытание
 
 // ---------- печать на сохранении ----------
 // Рекорды лежат в браузере открыто, их легко поправить руками. Печать это замечает. Прогресс при этом не трогаем: ошибиться тут нельзя, поэтому только знак «Читер?» и штрафной наряд, пока игрок не победит честно
@@ -44,7 +45,7 @@ const parsed = t => { try { return JSON.parse(t); } catch { return null; } };
 export function finish(old, id, spent, kicks) {
   const { doubt, ...save } = old; // победа честная: подозрение снято
   const p = points(spent, kicks), used = usedTools(spent), way = used.length === 1 ? used[0] : null, had = openTools(save), s = STAGES.find(s => s.id === id), fun = used.some(t => !s.tools.includes(t)), was = fun ? { on: true, best: {}, ways: {}, ...save.fun } : save, before = was.best[id] || 0;
-  const more = { best: { ...was.best, [id]: Math.max(before, p) }, ways: way ? { ...was.ways, [id]: [...new Set([...(was.ways[id] || []), way])] } : was.ways }, ghost = !kicks && !(save.ghosts || []).includes(id), next = { ...save, ...(fun ? { fun: { ...was, ...more } } : more), ...(ghost ? { ghosts: [...(save.ghosts || []), id] } : {}) };
+  const more = { best: { ...was.best, [id]: Math.max(before, p) }, ways: way ? { ...was.ways, [id]: [...new Set([...(was.ways[id] || []), way])] } : was.ways }, ghost = !kicks && hasGhost(id) && !(save.ghosts || []).includes(id), next = { ...save, ...(fun ? { fun: { ...was, ...more } } : more), ...(ghost ? { ghosts: [...(save.ghosts || []), id] } : {}) };
   return { save: next, points: p, stars: stars(p), way, used, fun, ghost, opened: !beaten(save) && beaten(next) /* пройден последний этап: открылись FUN-режим и фантомные звёзды */, before, cleared: !!doubt, rewards: openTools(next).filter(t => !had.includes(t)) };
 }
 
@@ -64,7 +65,7 @@ export function readSave(text) { // чужое, старое и испорчен
   const open = STAGES.filter(({ id }) => Array.isArray(d.seen) && d.seen.includes(id)).map(({ id }) => id), guests = readGuests(d.guests), takes = readTakes(d.takes); if (open.length) s.seen = open; if (guests.length) s.guests = guests; if (takes.length) s.takes = takes;
   if (plain(d.tapes)) for (const { id } of STAGES) if (Number.isFinite(d.tapes[id]) && d.tapes[id] > 0) s.tapes = { ...s.tapes, [id]: Math.min(START, Math.round(d.tapes[id])) }; // у каких этапов есть запись и сколько в ней очков
   if (plain(d.fun)) { const f = s.fun = { on: d.fun.on === true, best: {}, ways: {} }, b = plain(d.fun.best) ? d.fun.best : {}, w = plain(d.fun.ways) ? d.fun.ways : {}; for (const q of STAGES) { if (Number.isFinite(b[q.id]) && b[q.id] > 0) f.best[q.id] = Math.min(START, Math.round(b[q.id])); const ok = extras(q).filter(t => Array.isArray(w[q.id]) && w[q.id].includes(t)); if (ok.length) f.ways[q.id] = ok; } }
-  const ghosts = STAGES.filter(({ id }) => Array.isArray(d.ghosts) && d.ghosts.includes(id) || takes.some(t => t.id === id && t.points > 0 && !t.kicks)).map(({ id }) => id); if (ghosts.length) s.ghosts = ghosts; // прежние выпуски фантомных звёзд не знали, но попытки помнят
+  const ghosts = STAGES.filter(({ id }) => hasGhost(id) && (Array.isArray(d.ghosts) && d.ghosts.includes(id) || takes.some(t => t.id === id && t.points > 0 && !t.kicks))).map(({ id }) => id); if (ghosts.length) s.ghosts = ghosts; // прежние выпуски фантомных звёзд не знали, но попытки помнят. Выпуски 17–26 давали звезду и там, где толкать не нужно: такая убирается
   for (const { id, tools } of STAGES) {
     const p = d.best[id], w = Array.isArray(d.ways[id]) ? d.ways[id].map(t => NOW[id] && NOW[id][t] || t) : null;
     if (Number.isFinite(p) && p > 0) s.best[id] = Math.min(START, Math.round(p));
