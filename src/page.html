@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Элементарный мир</title>
+<meta name="claude:search" content="Браузерная головоломка с физикой: шар, вода, песок, лава, лёд, огонь, пар, порох, соль, электричество, магнит и ветер. Тридцать этапов, у каждого несколько решений, время можно замедлить, любую попытку пересмотреть и отдать другому игроку строкой, шар переодевается, длинный лабиринт от третьего лица через шесть земель и большая песочница: парк Краснодар, Красная площадь, Байкал, Эльбрус. Кубическая графика. Играют мышью или пальцами на планшете, одному или вдвоём на разделённом экране. Похоже на физическую песочницу, где катят шар к цели.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#15273b">
+<style>/*FONT*/</style>
+<style id="style">/*STYLE*/</style>
+<script>/*LANG*/</script>
+</head>
+<body>
+<div id="table"><div id="game">
+<canvas id="view" aria-label="Остров: игровое поле"></canvas>
+<div id="dusk" aria-hidden="true"></div>
+<div id="stats" class="box"><b id="fps">0</b><small>fps</small></div>
+<div id="score" class="box" hidden><div><b id="points">1000</b><small>очков</small></div><div><small>Толчки</small><b id="kicks">0</b></div><div id="ways"></div></div>
+<div id="menu">
+  <button class="btn icon" id="back" type="button" aria-label="Перемотать назад: держать"><canvas aria-hidden="true"></canvas></button>
+  <button class="btn" id="return" type="button">Вернуть шар</button>
+  <button class="btn" id="again" type="button">Заново</button>
+  <button class="btn icon" id="tip" type="button" aria-label="Подсказка"><canvas aria-hidden="true"></canvas></button>
+  <button class="btn" id="places" type="button" aria-expanded="false" aria-controls="map" hidden>Места</button>
+  <button class="btn" id="more" type="button" aria-expanded="false" aria-controls="panel">Ещё</button>
+</div>
+<div id="quest" hidden>
+  <div id="road" class="box"><b id="landName"></b><i id="roadBar"><span></span></i><small id="roadText"></small></div>
+  <div id="bag" class="box" aria-label="Сумка: ключи и умения"></div>
+  <div id="boost" class="box" hidden><b></b><i><span></span></i></div>
+  <div id="news" class="box" role="status" hidden><canvas aria-hidden="true"></canvas><div><b id="newsName"></b><p id="newsText"></p></div></div>
+</div>
+<div id="oops" role="status" hidden><b id="oopsText"></b><small>Время идёт назад</small></div>
+<div id="show" class="box" role="status" hidden><b>Робот показывает</b><button class="btn main" id="showStop" type="button">Хватит</button></div>
+<canvas id="ghost" aria-hidden="true" hidden></canvas>
+<div id="press" aria-hidden="true" hidden><canvas></canvas><b></b></div>
+<div id="rewind" class="box" hidden><canvas aria-hidden="true"></canvas><b id="rewindTime">0,0 с</b></div>
+<div id="lulled" class="box" aria-hidden="true"><canvas></canvas><b>Медленно</b></div>
+<div id="panel" class="box" hidden>
+  <h1>Элементарный мир</h1>
+  <div id="stages" role="group" aria-label="Этапы"></div>
+  <button class="btn" id="maze" type="button" aria-pressed="false">Лабиринт</button>
+  <button class="btn" id="sandbox" type="button" aria-pressed="false">Песочница</button>
+  <button class="btn" id="fun" type="button" aria-pressed="false" disabled>FUN-режим</button>
+  <p id="rating"></p>
+  <button class="btn half" id="skinsOpen" type="button">Примерочная</button>
+  <button class="btn half" id="tapesOpen" type="button">Записи</button>
+  <button class="btn half" id="bookOpen" type="button">Книга</button>
+  <button class="btn half" id="two" type="button" aria-pressed="false">Два игрока</button>
+  <button class="btn half" id="raceOpen" type="button" hidden>Гонка</button>
+  <button class="btn half" id="turn" type="button" aria-pressed="false" hidden>Сесть напротив</button>
+  <button class="btn half" id="full" type="button" aria-pressed="false" hidden>На весь экран</button>
+  <button class="btn half" id="rich" type="button" aria-pressed="true">Красивая графика</button>
+  <button class="btn half" id="sound" type="button">Звук: громко</button>
+  <button class="btn half" id="time" type="button" hidden>Время: день</button>
+  <button class="btn half" id="openAll" type="button" aria-pressed="false">Открыть всё</button>
+  <button class="btn half" id="pause" type="button" aria-pressed="false">Пауза</button>
+  <button class="btn half" id="slow" type="button" aria-pressed="false">Медленно</button>
+  <button class="btn half" id="heat" type="button" aria-pressed="false">Тепло</button>
+  <p id="langsName">Язык</p>
+  <div id="langs" role="group" aria-labelledby="langsName"><button class="btn" type="button" data-lang="en" lang="en" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#012169" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="M0 0l30 20M30 0L0 20"/><path stroke="#c8102e" stroke-width="1.6" d="M0 0l30 20M30 0L0 20"/><path stroke="#fff" stroke-width="6.6" d="M15 0v20M0 10h30"/><path stroke="#c8102e" stroke-width="4" d="M15 0v20M0 10h30"/></svg><span>English</span></button><button class="btn" type="button" data-lang="de" lang="de" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path d="M0 0h30v7H0z"/><path fill="#d00" d="M0 6.67h30v7H0z"/><path fill="#ffce00" d="M0 13.33h30V20H0z"/></svg><span>Deutsch</span></button><button class="btn" type="button" data-lang="zh" lang="zh-CN" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#de2910" d="M0 0h30v20H0z"/><g fill="#ffde00"><polygon points="5.00,2.00 5.67,4.07 7.85,4.07 6.09,5.35 6.76,7.43 5.00,6.15 3.24,7.43 3.91,5.35 2.15,4.07 4.33,4.07"/><polygon points="10.39,1.08 10.33,1.80 11.00,2.09 10.29,2.25 10.22,2.97 9.85,2.35 9.14,2.52 9.62,1.97 9.25,1.34 9.91,1.63"/><polygon points="12.72,3.31 12.38,3.95 12.88,4.47 12.17,4.34 11.83,4.98 11.73,4.27 11.01,4.14 11.66,3.82 11.56,3.10 12.07,3.62"/><polygon points="12.94,6.66 12.37,7.11 12.62,7.79 12.01,7.38 11.44,7.83 11.64,7.13 11.04,6.72 11.76,6.70 11.97,6.00 12.21,6.68"/><polygon points="10.34,8.06 10.32,8.79 11.00,9.03 10.30,9.24 10.28,9.96 9.87,9.36 9.17,9.56 9.62,8.99 9.21,8.38 9.89,8.63"/></g></svg><span>中文</span></button><button class="btn" type="button" data-lang="ru" lang="ru" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#fff" d="M0 0h30v7H0z"/><path fill="#0039a6" d="M0 6.67h30v7H0z"/><path fill="#d52b1e" d="M0 13.33h30V20H0z"/></svg><span>Русский</span></button><button class="btn" type="button" data-lang="eo" lang="eo" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#090" d="M0 0h30v20H0z"/><path fill="#fff" d="M0 0h10v10H0z"/><g fill="#090"><polygon points="5.00,1.30 5.90,4.06 8.80,4.06 6.45,5.77 7.35,8.54 5.00,6.83 2.65,8.54 3.55,5.77 1.20,4.06 4.10,4.06"/></g></svg><span>Esperanto</span></button><button class="btn" type="button" data-lang="fr" lang="fr" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#fff" d="M0 0h30v20H0z"/><path fill="#002654" d="M0 0h10v20H0z"/><path fill="#ce1126" d="M20 0h10v20H20z"/></svg><span>Français</span></button></div>
+  <p id="info"></p>
+  <p id="gpuTip" hidden>Игра идёт на встроенной видеокарте. Чтобы включить мощную, откройте в Windows «Система», «Дисплей», «Графика», добавьте браузер и выберите «Высокая производительность».</p>
+</div>
+<div id="map" class="box" role="dialog" aria-label="Карта страны" hidden>
+  <div id="land"><canvas id="chart" title="Щёлкните, чтобы полететь"></canvas><div id="pins"></div><i id="ballAt" title="Шар"></i><i id="here" title="Вы здесь"></i></div>
+  <div id="list"></div>
+  <p id="mapHelp">Лететь: WASD или стрелки. Выше и ниже: E и Q. Быстрее: с Shift. Щёлкните карту, и камера полетит туда.</p>
+</div>
+<p id="how">C: толкнуть шар к финишу изо всех сил<br>Shift: держать, чтобы замедлить время<br>Правая кнопка: вполсилы и вдвое дешевле<br>Обе кнопки сразу: втрое сильнее и дороже<br>WASD или стрелки: повернуть остров<br>Правая кнопка мимо острова: тоже повернуть<br>Колесо: ближе и дальше<br>Z: перемотать назад, V: начать заново</p>
+<p id="howFly" hidden>WASD или стрелки: лететь<br>E и Q: выше и ниже, Shift: быстрее<br>Shift на месте: замедлить время<br>Правая кнопка: повернуть<br>Колесо: ближе и дальше<br>M: карта, B: шар сюда, N: день и ночь</p>
+<p id="howRoll" hidden>WASD или стрелки: катиться<br>Мышь: лить, жечь, ставить<br>Правая кнопка, Q и E: повернуть взгляд<br><span id="howMore"></span>F: замедлить время, V: комната с начала</p>
+<div id="low"><div id="tape" class="box" role="region" aria-label="Запись прохождения" hidden><div><b id="tapeName"></b><span id="tapeTime"></span><button class="btn" id="tapeCopy" type="button"><canvas aria-hidden="true"></canvas><span>Скопировать</span></button><button class="btn icon" id="tapePause" type="button" aria-label="Пауза"><canvas aria-hidden="true"></canvas></button><button class="btn main" id="tapeStop" type="button">Хватит</button></div><ol id="steps"></ol><p id="noSteps" hidden>Без единого нажатия: шар докатился сам</p><textarea id="tapeLine" readonly rows="2" aria-label="Строка с записью" hidden></textarea></div><button id="found" class="box" type="button" hidden><canvas aria-hidden="true"></canvas><span role="status"><b id="foundName"></b><small id="foundCount"></small></span></button><button id="undo" class="btn main" type="button" hidden>Вернуть, как было <b id="undoLeft">10</b></button><div id="talk"><button class="act" id="lull" type="button" aria-pressed="false"><canvas aria-hidden="true"></canvas><span>Медленно</span></button><div id="hint" class="box" role="status"></div></div><div id="bar" class="box" role="toolbar" aria-label="Инструменты"></div></div>
+<div id="stick" aria-hidden="true"><i></i></div>
+<div id="acts"><button class="act" id="haste" type="button" hidden>Разгон</button><button class="act" id="leap" type="button" hidden>Прыжок</button><button class="act" id="down" type="button" hidden>Ниже</button><button class="act" id="up" type="button" hidden>Выше</button></div>
+<div id="fx" aria-hidden="true"></div>
+<div id="won" class="box dlg" role="dialog" aria-labelledby="wonTitle" hidden>
+  <h2 id="wonTitle">Получилось!</h2>
+  <div id="stars"><canvas></canvas><canvas></canvas><canvas></canvas><canvas id="ghostStar" hidden></canvas></div>
+  <div id="sum"></div>
+  <p id="gift" hidden></p>
+  <p id="wonText"></p>
+  <div class="go"><button class="btn main" id="next" type="button">Дальше</button><button class="btn" id="better" type="button">Улучшить</button><button class="btn" id="tapeWon" type="button" hidden><canvas aria-hidden="true"></canvas><span></span></button></div>
+</div>
+<div id="race" aria-label="Гонка" hidden><i id="raceOther"></i><i id="raceMe"></i><b id="raceText"></b></div>
+<div id="raceCount" role="status" hidden></div>
+<div id="raceEnd" class="box dlg" role="dialog" aria-labelledby="raceTitle" hidden>
+  <h2 id="raceTitle"></h2>
+  <div id="raceSum"></div>
+  <div class="go"><button class="btn main" id="raceAgain" type="button">Ещё раз</button><button class="btn" id="raceStop" type="button">Закончить</button></div>
+</div>
+<div id="book" class="box dlg" role="dialog" aria-labelledby="bookTitle" hidden>
+  <h2 id="bookTitle">Книга открытий</h2>
+  <p id="bookCount"></p>
+  <div id="pages"></div>
+  <div class="go"><button class="btn main" id="bookClose" type="button">Закрыть</button></div>
+</div>
+<div id="tapes" class="box dlg" role="dialog" aria-labelledby="tapesTitle" hidden>
+  <h2 id="tapesTitle">Записи</h2>
+  <p id="tapesNews" role="status" hidden></p>
+  <div id="inbox"><label for="letter">Строка от другого игрока</label><textarea id="letter" rows="2" placeholder="Вставьте её сюда" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea><button class="btn main" id="letterShow" type="button" disabled>Смотреть</button><p id="letterSay" role="status"></p></div>
+  <div id="reels"></div>
+  <div class="go"><button class="btn main" id="tapesClose" type="button">Закрыть</button></div>
+</div>
+<div id="skins" class="box dlg" role="dialog" aria-labelledby="skinsTitle" hidden>
+  <h2 id="skinsTitle">Примерочная</h2>
+  <div id="fit"><div id="mirror"><canvas aria-hidden="true"></canvas><div role="status"><b></b><p></p><small></small></div></div><div id="rack" role="group" aria-label="Наряды для шара"></div></div>
+  <div class="go"><button class="btn main" id="skinsClose" type="button">Закрыть</button><p id="skinsCount"></p></div>
+</div>
+<div id="stamp" role="img" aria-label="Читер?">Читер?</div>
+<div id="bubble" aria-hidden="true" hidden><span></span><kbd></kbd></div>
+<div id="load"><b>Элементарный мир</b><span>Собираю остров…</span></div>
+<div id="stop" class="box dlg" role="alert" aria-labelledby="stopTitle" hidden><h2 id="stopTitle">Не получилось</h2><p id="stopText"></p><ol id="stopTips" hidden></ol>
+  <div id="fault" hidden><label for="faultText">Не помогло? Пришлите эти данные тому, кто дал вам игру: по ним видно причину. В них только ошибка, браузер и видеокарта.</label><textarea id="faultText" readonly rows="6" spellcheck="false"></textarea><div class="go"><button class="btn main" id="faultCopy" type="button">Скопировать данные</button><button class="btn" id="faultAgain" type="button">Попробовать снова</button></div></div></div>
+</div></div>
+<script>I18N.dom(document.getElementById("table"))</script>
+<script>/*SCRIPT*/</script>
+</body>
+</html>

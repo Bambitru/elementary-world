@@ -1,0 +1,19 @@
+{
+  "name": "elementary-world",
+  "version": "19.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Элементарный мир: головоломки с настоящей физикой в одном файле",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"test/unit/*.test.js\"",
+    "robot": "node test/robot/all.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0"
+  },
+  "devDependencies": {
+    "@fontsource/press-start-2p": "6.0.0",
+    "esbuild": "0.28.2"
+  }
+}

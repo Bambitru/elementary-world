@@ -1,0 +1,2 @@
+import { open, suite, must } from './robot.mjs';
+await suite([['страница открывается с диска и считает физику', async () => { const g = await open({ w: 900, h: 600 }); try { must(!g.errors.length, g.errors.join(' | ')); await g.run(8); const e = await g.ev(() => KIT.error()); must(!e && !g.errors.length, e + g.errors.join(' | ')); await g.shot('smoke', { ui: true }); return JSON.stringify(await g.ev(() => KIT.ball())); } finally { await g.close(); } }]]);
