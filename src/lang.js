@@ -287,7 +287,6 @@ const DICT=[
 ["вполсилы","half power","halbe Kraft","一半力度","demi-force","duonforte"],
 ["обеими кнопками, втрое","both buttons, triple power","beide Tasten, dreifach","左右键同按，三倍","les deux boutons, triple force","ambaŭ butonoj, trioble"],
 ["втрое","triple power","dreifach","三倍","triple force","trioble"],
-["Ж",";","Ö",";","M",";"],
 ["Держите, и время пойдёт назад","Hold to turn back time","Halten, um die Zeit zurückzudrehen","按住让时间倒流","Maintenez pour remonter le temps","Tenu, kaj la tempo iros reen"],
 ["Шар вернётся на старт","The ball goes back to the start","Der Ball kehrt zum Start zurück","小球回到起点","La balle revient au départ","La pilko revenos al la starto"],
 ["Начать этап заново","Start the stage over","Etappe neu beginnen","重新开始本关","Recommencer l’étape","Rekomenci la etapon"],
