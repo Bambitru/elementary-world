@@ -37,16 +37,16 @@ fn at(n:i32)->vec2f{ let w=f32(hg[n*2])/SM; if(w<0.0005){return vec2f(0.0,AMB);}
   let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;} let n=i32(ni); tg[n]=at(n).y;
 }`;
 
+// Растекание и предметы это две программы, а не одна: общую не собирал драйвер встроенной Intel 12-го поколения, видеокарта отключалась прямо при запуске.
+// Поэтому здесь нет таблиц внутри программы: соседи и чуткость предметов перебраны по одному
 export const HDIFF = c => common(c) + `
 @group(0) @binding(0) var<uniform> U:Par;
 @group(0) @binding(1) var<storage,read> hg:array<i32>;
 @group(0) @binding(2) var<storage,read_write> tg:array<f32>;
 @group(0) @binding(3) var<storage,read> stat:array<u32>;
-@group(0) @binding(4) var<storage,read> B:array<Body>;
-@group(0) @binding(5) var<storage,read_write> react:array<atomic<i32>>;
-@group(0) @binding(6) var<storage,read> pick:array<vec4f>;
-@group(0) @binding(7) var<storage,read> elec:array<u32>;
-` + bodyFns + feelWGSL() + `
+@group(0) @binding(4) var<storage,read> pick:array<vec4f>;
+@group(0) @binding(5) var<storage,read> elec:array<u32>;
+fn flow(q:i32,T0:f32)->f32{ let wq=f32(hg[q*2])/SM; if(wq>0.02){ return (tg[q]-T0)*min(wq,1.0); } return 0.0; }
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u,@builtin(num_workgroups) nw:vec3u){
   let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;} let n=i32(ni);
   let w=f32(hg[n*2])/SM; let T0=tg[n];
@@ -54,8 +54,7 @@ export const HDIFF = c => common(c) + `
   let ip=vec3i(n%NX,(n/NX)%NY,n/(NX*NY)); let x=vec3f(ip);
   var T=T0;
   if(all(ip>vec3i(0)) && ip.x<NX-1 && ip.y<NY-1 && ip.z<NZ-1){
-    var o=array<i32,6>(1,-1,NX,-NX,NX*NY,-NX*NY); var s=0.0;
-    for(var k=0;k<6;k++){ let q=n+o[k]; let wq=f32(hg[q*2])/SM; if(wq>0.02){ s+=(tg[q]-T0)*min(wq,1.0); } }
+    var s=flow(n+1,T0); s+=flow(n-1,T0); s+=flow(n+NX,T0); s+=flow(n-NX,T0); s+=flow(n+NX*NY,T0); s+=flow(n-NX*NY,T0);
     T+=0.10*s;
   }
   // остывание на воздухе: чем меньше вещества вокруг, тем быстрее
@@ -64,16 +63,31 @@ export const HDIFF = c => common(c) + `
   if((stat[n]&128u)!=0u){ T=mix(T,1280.0,0.10); }          // горячее дно
   if(U.tool==3u && pick[0].w>0.5){ let d=length(x-pick[0].xyz); T+=U.power*(1.0-smoothstep(U.radius*0.3,U.radius,d)); }
   if(U.tool==4u && pick[0].w>0.5){ let d=length(x-pick[0].xyz); let k=1.0-smoothstep(U.radius*0.3,U.radius,d); T=mix(T,-160.0,k*U.power); }
+  tg[NN+n]=T;
+}`;
+
+// Предметы берут тепло у вещества вокруг и отдают своё. Работает сразу после растекания, по его ответу
+export const HBODY = c => common(c) + `
+@group(0) @binding(0) var<uniform> U:Par;
+@group(0) @binding(1) var<storage,read> hg:array<i32>;
+@group(0) @binding(2) var<storage,read_write> tg:array<f32>;
+@group(0) @binding(3) var<storage,read> B:array<Body>;
+@group(0) @binding(4) var<storage,read_write> react:array<atomic<i32>>;
+` + bodyFns + feelWGSL() + `
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u,@builtin(num_workgroups) nw:vec3u){
+  let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;} let n=i32(ni);
+  let w=f32(hg[n*2])/SM; if(w<0.0005){return;}
+  let x=vec3f(vec3i(n%NX,(n/NX)%NY,n/(NX*NY))); var T=tg[NN+n]; var met=false;
   for(var b=0u;b<U.nb;b++){
     let bp=B[b].p; if(bp.w<=0.0){continue;} let d=x-bp.xyz; if(any(abs(d)>vec3f(bp.w))){continue;}
     let fe=feelB(u32(max(-B[b].e.w,0.0)+0.5)); var ins=false; if(B[b].e.w>0.5){ ins=length(d)<B[b].e.x+0.3; } else { ins=occ(b,qrot(qinv(B[b].q),d)*fe); }
-    if(!ins){continue;}
+    if(!ins){continue;} met=true;
     let q=(T-B[b].w.w)*0.06; T-=q; let r=b*16u;
     atomicAdd(&react[r+7u],i32(clamp(q*w,-1e3,1e3)*select(100.0,1200.0,fe<0.99&&q>5.0))); // чуткой бочке хватает и слабого огня
     let a=min(abs(q*w)*20.0,4000.0);
     atomicAdd(&react[r+8u],i32(d.x*a)); atomicAdd(&react[r+9u],i32(d.y*a)); atomicAdd(&react[r+10u],i32(d.z*a)); atomicAdd(&react[r+11u],i32(a));
   }
-  tg[NN+n]=T;
+  if(met){ tg[NN+n]=T; }
 }`;
 
 export const REACT = c => common(c) + liveFn + propsWGSL() + changesWGSL() + `

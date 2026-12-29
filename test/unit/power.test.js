@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { powerOf } from '../../src/engine/matter.js';
 import { ACT, CHARGE, MARK, SPREAD, WIRES } from '../../src/engine/wgsl/power.js';
-import { HDIFF } from '../../src/engine/wgsl/heat.js';
+import { HBODY, HDIFF } from '../../src/engine/wgsl/heat.js';
 import { SHOW } from '../../src/engine/wgsl/life.js';
 import { makeConfig } from '../../src/config.js';
 import { createBus } from '../../src/bus.js';
@@ -23,7 +23,7 @@ before(async () => { const w = console.warn; console.warn = () => { }; await RAP
 const cfg = makeConfig(3), size = [cfg.BX, cfg.BY, cfg.BZ], floor = () => landOf(new Uint8Array(size[0] * size[1] * size[2]).fill(3, 0, size[0]), size);
 test('проводят железо, провод, батарея и приёмник; пресная вода озёр, дерево, камень и лёд нет', () => { for (const t of [T.METAL, P.WIRE, P.BATTERY, P.COIL]) assert.ok(WIRES.includes(t), String(t)); for (const t of [P.WATER, T.STONE, T.PLANK, T.FROST, T.GLASS, P.LAKEICE]) assert.ok(!WIRES.includes(t), String(t)); });
 test('из веществ ток пускает только солёная вода', () => { const code = MARK(cfg); assert.match(code, /if\(m==BRINE\)\{ f=256u; \}/); assert.doesNotMatch(code, /m==WATER/); assert.match(SHOW(cfg), /if\(m==BRINE\)/); assert.doesNotMatch(SHOW(cfg), /m==WATER/); });
-test('в проходах тока не больше восьми буферов', () => { for (const code of [CHARGE, MARK, SPREAD, HDIFF, SHOW]) assert.ok((code(cfg).match(/var<storage/g) || []).length <= 8, (code(cfg).match(/var<storage/g) || []).length); assert.ok(ACT.VALUE === 255); });
+test('в проходах тока не больше восьми буферов', () => { for (const code of [CHARGE, MARK, SPREAD, HDIFF, HBODY, SHOW]) assert.ok((code(cfg).match(/var<storage/g) || []).length <= 8, (code(cfg).match(/var<storage/g) || []).length); assert.ok(ACT.VALUE === 255); });
 test('ответ видеокарты: сколько тока в отмеченном месте, какие предметы под током и где гудит', () => {
   const i = new Int32Array(48 * 16), S = 3, steps = 2; i[12 * 16 + 12] = S ** 3 * steps * .5; i[(16 + 1) * 16 + 12 + 2] = 40; i.set([54 * 2, 54 * 2 * 12, 54 * 2 * 15, 54 * 2 * 24], 15 * 16 + 12);
   const q = powerOf(i, steps, S, [16, 0, 32]); assert.deepEqual(q.zones, [.5, 0, 0]); assert.equal(q.bodies[6], 20); assert.equal(q.bodies.filter(Boolean).length, 1); assert.ok(q.hum.n > 0); assert.deepEqual([q.hum.x, q.hum.y, q.hum.z], [20, 5, 40]);

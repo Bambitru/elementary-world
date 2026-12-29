@@ -71,7 +71,7 @@ async function start() {
   addEventListener('click', e => { const b = e.composedPath().find(n => n.dataset && n.dataset.lang); if (b) speak(b.dataset.lang); });
 
   const got = await launch({ gentle: hardware().gentle, box, second: secondGPU, ease: () => { remember({ gentle: true, coarse: true, rich: false, sorry: true }); screen.building(I18N.t('Видеокарта споткнулась. Пробую полегче…')); }, make: async (how, watch) => {
-    gpu = await openGPU({ ...how, watch, box }); if (TABLET) gpu.weak = true; /* планшету начинаем с картинки полегче, дальше чёткость подстроится сама */ try { await sit(0); if (gpu.lost) throw fault('lost', 'видеокарта сбросилась сразу после сборки'); } catch (e) { players.length = 0; gpu.dev.destroy(); throw e; }
+    gpu = await openGPU({ ...how, watch, box, hard: hardware().hard }); if (TABLET) gpu.weak = true; /* планшету начинаем с картинки полегче, дальше чёткость подстроится сама */ try { await sit(0); if (gpu.lost) throw fault('lost', 'видеокарта сбросилась сразу после сборки'); } catch (e) { players.length = 0; if (e.program) remember({ hard: [...new Set([...hardware().hard || [], e.program])].slice(-6) }); gpu.dev.destroy(); throw e; }
   } });
   if (!got.ok) { console.error('не открылась', got.error); mark(got.error); return broken([screen], got.error.kind, got.error); } gpu.dev.lost.then(i => { if (i.reason !== 'destroyed') rescue(fault('lost', i.message || 'видеокарта сбросилась'), true); }); const hw = hardware();
   if (hw.stage) remember({ stage: undefined }); if (hw.sorry) { remember({ sorry: undefined }); screen.hint(I18N.t('Видеокарта не выдержала красивую графику, пока рисую просто. Включить её снова можно в меню «Ещё»'), 12000); }

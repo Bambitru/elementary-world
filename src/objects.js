@@ -46,4 +46,4 @@ fn lookB(w:f32)->u32{ return select(u32(max(-w,0.0)+0.5),u32(${FIRST_SKIN}.0+w-0
 export const wireWGSL = () => `fn wireB(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.wire ? 1 : K.fuse ? 2 : 0)).join(',')}); return a[min(k,${list.length - 1}u)]; }\n`;
 export const thawWGSL = () => `fn thawB(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.thaws || 0)).join(',')}); return a[min(k,${list.length - 1}u)]; }\n`; // кого топит соль
 // На каком расстоянии предмет чувствует тепло: меньше единицы значит и рядом с собой
-export const feelWGSL = () => `fn feelB(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.feel || 1)).join(',')}); return a[min(k,${list.length - 1}u)]; }\n`;
+export const feelWGSL = () => `fn feelB(k:u32)->f32{ ${list.map((K, i) => K.feel ? `if(k${i === list.length - 1 ? '>' : '='}=${i}u){return ${f(K.feel)};} ` : '').join('')}return 1.0; }\n`;

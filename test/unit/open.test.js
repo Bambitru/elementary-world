@@ -5,7 +5,7 @@ import { openGPU, secondGPU } from '../../src/engine/gpu.js';
 import { launch } from '../../src/launch.js';
 import { cardOf, clean, createBox, systemOf } from '../../src/blackbox.js';
 import { WORDS, fault, hiddenOf, kindOf, noneOf } from '../../src/trouble.js';
-import { makeConfig } from '../../src/config.js'; import * as W from '../../src/view/wgsl.js'; import { oldCode, oldRows } from '../../src/view/simple.js';
+import { HBODY, HDIFF } from '../../src/engine/wgsl/heat.js'; import { makeConfig } from '../../src/config.js'; import * as W from '../../src/view/wgsl.js'; import { oldCode, oldRows } from '../../src/view/simple.js';
 
 const later = ms => new Promise(r => setTimeout(r, ms)), REMOVED = 'D3D12 creating pipeline state failed with DXGI_ERROR_DEVICE_REMOVED (0x887A0005) - While initializing [ComputePipeline "тепло: обмен"]';
 globalThis.GPUShaderModule = class { }; globalThis.GPUPipelineLayout = class { };
@@ -23,8 +23,8 @@ test('обычно программы собираются разом, бере�
   const b = card(), h = await openGPU({ gentle: true }); let part = 0; h.progress = p => { part = p; }; const made = await h.attempt(() => ['раз', 'два', 'три'].map(l => program(h, l))); assert.equal(b.log.most, 1); assert.deepEqual(b.log.order, ['раз', 'два', 'три']); assert.deepEqual(b.log.features, []); assert.equal(h.timing, false); assert.equal(part, 1); assert.ok(made.every(q => q.p));
 });
 test('видеокарта отключилась посреди сборки: причина названа, следующие программы не начинаем', async () => {
-  const box = createBox({ now: () => 0 }), a = card({ build: async d => { if (d.label === 'тепло: обмен') { a.lose({ reason: 'unknown', message: 'Device removed: DXGI_ERROR_DEVICE_HUNG' }); throw new Error(REMOVED); } return d; } }), g = await openGPU({ gentle: true, watch: box.try('бережная') });
-  const e = await g.attempt(() => ['раз', 'тепло: обмен', 'три', 'четыре'].map(l => program(g, l))).then(() => null, e => e); assert.ok(e); assert.equal(e.kind, 'lost'); assert.match(e.message, /тепло: обмен/); await later(20); assert.deepEqual(a.log.order, ['раз', 'тепло: обмен'], 'после потери связи новых программ не начинаем'); assert.match(box.tries[0].lost, /DEVICE_HUNG/); assert.ok(box.tries[0].programs.get('раз').ms >= 0 && box.tries[0].programs.get('тепло: обмен').bad);
+  const box = createBox({ now: () => 0 }), a = card({ build: async d => { if (d.label === 'узлы') { a.lose({ reason: 'unknown', message: 'Device removed: DXGI_ERROR_DEVICE_HUNG' }); throw new Error(REMOVED); } return d; } }), g = await openGPU({ gentle: true, watch: box.try('бережная') });
+  const e = await g.attempt(() => ['раз', 'узлы', 'три', 'четыре'].map(l => program(g, l))).then(() => null, e => e); assert.ok(e); assert.equal(e.kind, 'lost'); assert.match(e.message, /узлы/); await later(20); assert.deepEqual(a.log.order, ['раз', 'узлы'], 'после потери связи новых программ не начинаем'); assert.match(box.tries[0].lost, /DEVICE_HUNG/); assert.ok(box.tries[0].programs.get('раз').ms >= 0 && box.tries[0].programs.get('узлы').bad);
 });
 test('связь пропала молча: ждать вечно не будем', async () => { const a = card({ build: () => new Promise(() => { }) }), g = await openGPU(); const p = g.attempt(() => program(g, 'раз')).then(() => null, e => e); await later(5); a.lose({ reason: 'unknown', message: 'пропала' }); const e = await Promise.race([p, later(300).then(() => 'висит')]); assert.equal(e.kind, 'lost'); });
 test('не подошла сама программа: это не потеря связи', async () => { card({ build: async () => { throw new Error('unresolved identifier'); } }); const g = await openGPU(), e = await g.attempt(() => program(g, 'склейка')).then(() => null, e => e); assert.equal(e.kind, 'program'); assert.match(e.message, /склейка/); });
@@ -48,6 +48,12 @@ test('видеокарта есть, но после сброса не откр�
   waits = []; card({ shut: 1 }); assert.equal((await openGPU({ wait }).then(() => null, x => x)).kind, 'lost'); assert.deepEqual(waits, [], 'в первый раз не ждём: сразу идём на бережную попытку');
   waits = []; card({ mute: 1 }); assert.ok((await openGPU({ patient: 1, wait, limit: 30 })).dev, 'молчит: не ждём вечно, просим заново'); assert.deepEqual(waits, [1000]);
 });
+test('бережно: программы, на которых падал драйвер, собираются последними, а сбой называет свою программу', async () => {
+  const a = card({ build: async d => { if (d.label === 'узлы') throw new Error(REMOVED); return d; } }), g = await openGPU({ gentle: true, hard: ['узлы'] }), e = await g.attempt(() => ['раз', 'тепло: обмен', 'узлы', 'два', 'три'].map(l => program(g, l))).then(() => null, x => x);
+  assert.deepEqual(a.log.order, ['раз', 'два', 'три', 'тепло: обмен', 'узлы']); assert.equal(e.kind, 'lost'); assert.equal(e.program, 'узлы');
+  const b = card(), h = await openGPU({ gentle: true }), made = await h.attempt(() => ['тепло: обмен', 'раз'].map(l => program(h, l))); assert.deepEqual(b.log.order, ['раз', 'тепло: обмен']); assert.equal(b.log.most, 1); assert.ok(made.every(p => p.p));
+});
+test('тепло: внутри программ нет таблиц, на них падал драйвер Intel', () => { const cfg = makeConfig(3), body = code => code.slice(code.indexOf('@group')); for (const code of [HDIFF(cfg), HBODY(cfg)]) assert.doesNotMatch(body(code), /=\s*array</); assert.match(HBODY(cfg), /return 0\.72;/, 'бочка чует огонь рядом'); });
 test('нет WebGPU: повторять незачем', async () => { const r = await way([fault('none', 'нет')]); assert.deepEqual([r.ok, r.did], [false, ['обычно']]); });
 
 test('вид сбоя узнаём по словам браузера', () => { const of = t => kindOf(new Error(t)); assert.equal(of(REMOVED), 'lost'); assert.equal(of('DXGI_ERROR_DEVICE_HUNG'), 'lost'); assert.equal(of('CreateBuffer failed with E_OUTOFMEMORY (0x8007000E)'), 'memory'); assert.equal(of('expected ;'), 'program'); assert.equal(kindOf(new Error('x'), true), 'lost'); for (const [title, text, tips] of Object.values(WORDS)) assert.ok(title && text && tips.length && !/—/.test(title + text + tips.join())); });

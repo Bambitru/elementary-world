@@ -59,7 +59,7 @@ export function createMatter(gpu, cfg) {
     qsum: pass(BINS.QSUM, 'блоки: суммы', [[0, buf.blk], [1, buf.qargs]]), qput: pass(BINS.QPUT, 'блоки: порядок', [[0, buf.pos], [1, buf.blk], [2, buf.cnt], [3, buf.order]]),
     group: pass(LIFE.GROUP, 'склейка', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.gv], [5, buf.cnt], [6, buf.blk], [7, buf.order]], true),
     hclear: pass(BINS.CLEAR, 'тепло: очистка', [[0, buf.hg]]), hp2g: pass(HEAT.HP2G, 'тепло: на сетку', [[0, buf.pos], [1, buf.vel], [2, buf.hg], [3, buf.blk], [4, buf.order]]),
-    hgrid: pass(HEAT.HGRID, 'тепло: температура', [[1, buf.hg], [2, buf.tg]]), hdiff: pass(HEAT.HDIFF, 'тепло: обмен', [[1, buf.hg], [2, buf.tg], [3, buf.stat], [4, buf.body], [5, buf.react], [6, buf.pick], [7, buf.elec]], true),
+    hgrid: pass(HEAT.HGRID, 'тепло: температура', [[1, buf.hg], [2, buf.tg]]), hdiff: pass(HEAT.HDIFF, 'тепло: обмен', [[1, buf.hg], [2, buf.tg], [3, buf.stat], [4, buf.pick], [5, buf.elec]], true), hbody: pass(HEAT.HBODY, 'тепло: предметы', [[1, buf.hg], [2, buf.tg], [3, buf.body], [4, buf.react]], true),
     charge: pass(POWER.CHARGE, 'ток: источники', [[1, buf.elec], [2, buf.stat], [3, buf.body], [4, buf.react]], true), wet: pass(POWER.MARK, 'ток: вода', [[0, buf.pos], [1, buf.elec], [2, buf.cnt]]), dry: pass(BINS.CLEAR, 'соль: очистка', [[0, buf.sea]]), soak: pass(SALT.SOAK, 'соль: на сетку', [[0, buf.pos], [1, buf.aff], [2, buf.sea], [3, buf.cnt]]), salty: pass(SALT.SALTY, 'соль: обмен', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.sea], [5, buf.cnt], [6, buf.body], [7, buf.react]], true), spread: pass(POWER.SPREAD, 'ток: шаг', [[0, buf.elec]]),
     bare: pass(BINS.CLEAR, 'оседание: очистка', [[0, buf.lay]]), layers: pass(LAYERS, 'оседание: слои', [[0, buf.pos], [1, buf.lay], [2, buf.cnt]]), sink: pass(SINK, 'оседание: скорость', [[1, buf.aff], [2, buf.str], [3, buf.lay], [4, buf.cnt], [5, buf.pos]], true),
     turn: pass(HEAT.REACT, 'превращения', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.tg], [6, buf.pick], [7, buf.cnt], [8, buf.react]], true),
@@ -147,14 +147,14 @@ export function createMatter(gpu, cfg) {
     if (idle) { current(); p.end(); dev.queue.submit([en.finish()]); me.frame++; me.applied = me.frame; me.clock += dt; steps++; return; } // веществ нет, но ток идёт по железу и проводу
     run(P.catchup, 0, Math.ceil(MAXB / 16)); if (reqN) run(P.spawn, 0, Math.ceil(reqN / 64)); run(P.commit, 0, 1); layout(run); if (glue) run(P.group, SLOT_GROUP, 'blocks'); if (live) current();
     if (me.pumps.length) run(P.pump, 0, 'cubes'); if (me.salty) { run(P.dry, 0, NODES); run(P.soak, 0, 'cubes'); run(P.salty, 0, 'cubes'); } if (layered(me.kinds)) { run(P.bare, 0, NODES); run(P.layers, 0, 'cubes'); run(P.sink, 0, 'cubes'); }
-    run(P.hclear, 0, Math.ceil(NN * 2 / 4 / 64)); run(P.hp2g, 0, 'blocks'); run(P.hgrid, 0, NODES); run(P.hdiff, 0, NODES); run(P.turn, 0, 'cubes');
+    run(P.hclear, 0, Math.ceil(NN * 2 / 4 / 64)); run(P.hp2g, 0, 'blocks'); run(P.hgrid, 0, NODES); run(P.hdiff, 0, NODES); run(P.hbody, 0, NODES); run(P.turn, 0, 'cubes');
     for (let i = 0; i < SUB; i++) { run(P.clear, 0, Math.ceil(NN * 5 / 4 / 64)); run(P.p2g, i, 'blocks'); run(P.grid, i, NODES); run(P.g2p, i, 'cubes'); }
     run(P.show, 0, 'cubes'); p.end(); dev.queue.submit([en.finish()]);
     born += reqN; reqN = 0; me.frame++; me.clock += dt; steps++;
   };
   // Плотность и тепло на сетке без движения: после переезда окна и перемотки по ним рисуется свет и ставится курсор
   const quiet = () => { const f = new Float32Array(PAR / 4); f.set([1e-4, 0, 0, KK, me.clock]); f.set([org[0] * S, org[1] * S, org[2] * S, open ? 1 : 0], 56); write(buf.par, f, SLOT_FIELDS * PAR); };
-  const fields = run => { run(P.clear, 0, Math.ceil(NN * 5 / 4 / 64)); run(P.p2g, SLOT_FIELDS, 'blocks'); run(P.hclear, 0, Math.ceil(NN * 2 / 4 / 64)); run(P.hp2g, 0, 'blocks'); run(P.hgrid, 0, NODES); run(P.hdiff, SLOT_FIELDS, NODES); };
+  const fields = run => { run(P.clear, 0, Math.ceil(NN * 5 / 4 / 64)); run(P.p2g, SLOT_FIELDS, 'blocks'); run(P.hclear, 0, Math.ceil(NN * 2 / 4 / 64)); run(P.hp2g, 0, 'blocks'); run(P.hgrid, 0, NODES); run(P.hdiff, SLOT_FIELDS, NODES); run(P.hbody, SLOT_FIELDS, NODES); };
   me.forget = slot => write(buf.ring, new Uint32Array(128), slot * 512); // на этом месте новый предмет
   // Свет и курсор перед рисованием кадра
   me.light = (en, { nb, blend, eye, dir }) => {
