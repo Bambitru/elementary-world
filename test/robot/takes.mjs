@@ -7,8 +7,8 @@ const rows = ev => ev(() => [...document.querySelectorAll('#reels .reel')].map(r
 const news = ev => ev(() => document.getElementById('tapesNews').hidden ? '' : document.getElementById('tapesNews').textContent), strip = ev => ev(() => ({ name: document.getElementById('tapeName').textContent, time: document.getElementById('tapeTime').textContent, chips: [...document.querySelectorAll('#steps button')].map(b => b.querySelector('b').textContent) }));
 const track = (ev, n) => ev(async n => { globalThis.PATH ||= []; for (let i = 0; i < n; i++) { await KIT.run(1); const b = KIT.ball(); PATH.push([b.x, b.y, b.z]); } }, n), forget = ev => ev(() => { globalThis.PATH = []; });
 const watch = ev => ev(async () => { let far = 0, n = 0, low = 9; while (KIT.replay.on && !KIT.replay.over && n++ < 6000) { await KIT.run(1); const b = KIT.ball(); low = Math.min(low, b.y); if (n > 20) far = Math.max(far, Math.min(...PATH.map(p => Math.hypot(b.x - p[0], b.y - p[1], b.z - p[2])))); } KIT.screen.replayAt(KIT.replay.at()); return { far, n, low, over: KIT.replay.over }; });
-const off = async g => { // шар улетает с острова: сильный толчок назад и вбок, стенок там нет
-  await g.ev(async () => { const b = KIT.bodies.ball.rb; b.setTranslation({ x: b.translation().x, y: 7.2, z: b.translation().z }, true); }); await track(g.ev, 2); await g.P.kick(-3.6, 1.2); await track(g.ev, 130); };
+const off = async g => { // шар улетает с острова: толчок с земли, и дальше его подхватывает вверх, назад и вбок, стенок там нет
+  await g.P.kick(-3.6, 1.2); await g.ev(async () => { const b = KIT.bodies.ball.rb, t = b.translation(); b.setTranslation({ x: t.x, y: 7.2, z: t.z }, true); b.setLinvel({ x: -7, y: 3, z: 2.4 }, true); }); await track(g.ev, 130); };
 let line = '';
 await suite([
   ['шар улетел, V: попытка в «Недавних»; показ точный и виден полёт; сохранил, скопировал, вернулся к своей игре', game(async (g, P, ev, page) => {

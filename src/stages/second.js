@@ -15,7 +15,7 @@ export const SECOND = [
     mech: { press: { by: 'weight', zone: [9, 4, 2, 11, 7, 4], need: 1.5, at: [10, 4.5, 3], face: 'up' }, moves: GATE, wire: [[10, 5.06, 4.5], [10, 5.06, 5.06], [10, 4.06, 5.06], [8.5, 4.06, 5.5], [8.5, 6.06, 6.02], [8.5, 6.06, 6.9]] }
   },
   {
-    id: 'steam', n: 7, name: 'Пар', theme: 0, light: 'noon', tools: ['fire', 'water'], price: { fire: 170, water: 45 }, gives: ['steam'],
+    id: 'steam', n: 7, name: 'Пар', theme: 0, light: 'noon', tools: ['fire', 'water'], price: { fire: 40, water: 45 }, gives: ['steam'],
     hint: 'Сделайте пар: он поднимется под колпак и нажмёт кнопку. Нагрейте воду или плесните её на раскалённые камни',
     ball: BALL, pad: PAD, trap: null, cam: { yaw: -.30, pitch: .74, dist: 20.5, tx: 7.9, ty: 4.0, tz: 6.8 }, kick: KICK, pour: { y: 4, top: 6.7, r: .45, x: [7.5, 8.5], z: [2.5, 3.5] }, help: () => '',
     ground(g) {
@@ -59,7 +59,7 @@ export const SECOND = [
     bodies: [[3, 11.7], [4.3, 12.2], [5.6, 11.8], [6.9, 12.2], [8.2, 11.7], [2.6, 5.5]].map(([x, z]) => ['stone', x, 4.5, z]), fills: [[[3, 2, 8, 5, 4.5, 10], 'water', 20], [[5, 3, 8, 7, 4, 10], 'water', 20], [[7, 3, 8, 9, 4.5, 10], 'water', 20]]
   },
   {
-    id: 'lift', n: 11, name: 'Лифт', theme: 1, light: 'volcano', tools: ['fire', 'lava'], price: { fire: 150, lava: 100 }, gives: [],
+    id: 'lift', n: 11, name: 'Лифт', theme: 1, light: 'volcano', tools: ['fire', 'lava'], price: { fire: 35, lava: 100 }, gives: [],
     hint: 'Шар стоит на поршне. Сделайте под ним пар, и поршень поднимет шар на второй этаж',
     ball: [4, 6.46, 9], rides: true, pad: [10.7, 13, 7, 11], top: 7, trap: null, cam: { yaw: -.30, pitch: .60, dist: 20.5, tx: 7.6, ty: 4.9, tz: 8.2 }, kick: { max: 7.4, up: .10 }, pour: { y: 3, top: 4.9, r: .32, x: [3.5, 3.5], z: [8.7, 8.7] }, help: () => '',
     ground(g) {
@@ -98,7 +98,7 @@ export const SECOND = [
     mech: { wheel: { at: [6.5, 6.6, 3.5], r: 1.2, n: 6, turns: .85, dir: -1 }, moves: { ...GATE, follow: true }, wire: [[6.5, 5, 5.06], [6.5, 4.06, 5.06], [6.5, 4.06, 5.9], [6.5, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
   },
   {
-    id: 'cannon', n: 15, name: 'Паровая пушка', theme: 0, light: 'night', tools: ['fire', 'oil'], price: { fire: 200, oil: 110 }, gives: ['oil'],
+    id: 'cannon', n: 15, name: 'Паровая пушка', theme: 0, light: 'night', tools: ['fire', 'oil'], price: { fire: 36, oil: 110 }, gives: ['oil'],
     hint: 'Между островами пропасть. Накопите под колпаком пар, и пушка выстрелит. Масло плавает на воде, а от раскалённых камней загорается',
     ball: [4, 5.76, 9], pad: [10.6, 14, 7, 10], trap: null, cam: { yaw: -.26, pitch: .70, dist: 21.5, tx: 7.6, ty: 4.2, tz: 7 }, kick: { max: 6, up: .10 }, pour: { y: 5, top: 6.6, r: .42, x: [3.7, 6.4], z: [2.7, 3.3] }, help: () => '',
     ground(g) {
