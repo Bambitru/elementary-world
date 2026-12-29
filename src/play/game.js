@@ -42,7 +42,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   const book = createBook({ bus, has: () => g.save.book || [], onFound: p => { if (g.showing) return; g.save = { ...g.save, book: [...(g.save.book || []), p.id] }; onSave(g.save); screen.pages(g.save.book); screen.found(p, g.save.book.length); bus.emit('page', { id: p.id }); } }); // книга открытий
   g.points = () => points(g.spent, g.kicks);
   g.stir = () => { g.touched = true; stirred = 2; }; // игрок что-то сделал
-  bus.on('kick', e => rec.event('kick', { power: e.pull }));
+  bus.on('kick', e => rec.event('kick', { power: e.pull })); let warned = 0; bus.on('fend', () => { if (warned <= 0) screen.hint('Рукой шар не сдвинуть. Потяните за сам шар', 3500); warned = 12; }); // ношей шар не толкают: говорим об этом, но не на каждом касании
   g.pay = (tool, units) => { g.stir(); rec.pay(tool, units); const p = g.stage.price[tool]; if (p) g.spent[tool] = (g.spent[tool] || 0) + p * units; };
   g.priceOf = tool => g.stage.price[tool] || 0;
 
@@ -51,7 +51,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   const useMech = m => { mech = g.mech = m; };
   function begin(kept) { // всё с начала: вещества, предметы, счёт. kept: какой игрок оставил страну
     dig.reset(); matter.reset(); bodies.reset(g.land); g.spent = {}; g.kicks = 0; g.from = null; g.poured = { water: 0, sand: 0 }; g.won = 0; g.stuck = 0; g.burn = 0; g.caught = false; g.aiming = false; g.touched = false;
-    bodies.make('ball', ...g.stage.ball); useMech(own); quest.enter(null); bodies.gravity(PULL); matter.pull = PULL; matter.sky = !!g.stage.sky; for (const b of g.stage.bodies) bodies.make(...b); for (const [box, matterKey, temp, packed] of g.stage.fills) matter.fill(box, M[matterKey], temp, false, packed); own.reset(g.stage); twin.reset(g.stage.twin ? { ball: g.stage.ball, mech: g.stage.twin } : {}, true); if (g.stage.twin && g.stage.twin.press) { twin.slot = 1; matter.watch([g.stage.mech.press ? g.stage.mech.press.zone : g.stage.twin.press.zone, g.stage.twin.press.zone]); } matter.power = !!g.stage.power; travel.enter(g.world && !g.world.maze ? g.world : null, g.land); if (g.world && g.world.maze) { quest.enter(g.world, g.land); useMech(quest.mech); g.tools = quest.tools; } gear.reset(g.stage);
+    bodies.make('ball', ...g.stage.ball); useMech(own); quest.enter(null); bodies.guard = !g.free; bodies.gravity(PULL); matter.pull = PULL; matter.sky = !!g.stage.sky; for (const b of g.stage.bodies) bodies.make(...b); for (const [box, matterKey, temp, packed] of g.stage.fills) matter.fill(box, M[matterKey], temp, false, packed); own.reset(g.stage); twin.reset(g.stage.twin ? { ball: g.stage.ball, mech: g.stage.twin } : {}, true); if (g.stage.twin && g.stage.twin.press) { twin.slot = 1; matter.watch([g.stage.mech.press ? g.stage.mech.press.zone : g.stage.twin.press.zone, g.stage.twin.press.zone]); } matter.power = !!g.stage.power; travel.enter(g.world && !g.world.maze ? g.world : null, g.land); if (g.world && g.world.maze) { quest.enter(g.world, g.land); useMech(quest.mech); g.tools = quest.tools; } gear.reset(g.stage);
     if (g.showing || g.free || !g.stage.pad) rec.stop(); else rec.start({ id: g.stage.id, S }, newKey());
     if (kept) revive(kept); screen.closeWon(); screen.clearFx(); screen.pulse(false); screen.score(g.points(), 0); if (g.onLoad) g.onLoad();
   }
@@ -158,7 +158,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
     if (!g.free) screen.score(g.points(), g.kicks);
   };
   g.done = () => g.won >= WIN_STEPS; bodies.buried = () => matter.touch.grain > 6; bodies.dress(skinOf(g.save));
-  g.twin = twin; g.machines = (dt, put) => { for (const m of g.stage.twin ? [own, twin] : [mech]) if (put) m.marks(put); else m.step(dt); if (put) gear.marks(put); else gear.step(dt, { mech, twin }); if (put) sparks(bodies.list, g.land.at, put); }; // у шлюза механизмов два
+  g.twin = twin; g.machines = (dt, put) => { if (!put && warned > 0) warned -= dt; for (const m of g.stage.twin ? [own, twin] : [mech]) if (put) m.marks(put); else m.step(dt); if (put) gear.marks(put); else gear.step(dt, { mech, twin }); if (put) sparks(bodies.list, g.land.at, put); }; // у шлюза механизмов два
 
   // ---------- гонка вдвоём ----------
   g.goal = () => { const s = quest.on ? null : g.free ? stageById(g.first()) : g.stage; return s ? { kind: 'stage', id: s.id, name: s.name } : { kind: 'land', land: quest.info().id, name: quest.info().land }; }; // по чему гоняться: этап или земля, где сейчас игрок

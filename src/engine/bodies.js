@@ -74,7 +74,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   }
   function piece(o, seen, id) { // кусок становится отдельным предметом
     const n = o.dim, t = o.rb.translation(), vox = new Uint8Array(n ** 3); for (let k = 0; k < vox.length; k++) if (seen[k] === id) { vox[k] = 1; o.vox[k] = 0; }
-    const c = make(o.kind, t.x, t.y, t.z, { vox, rot: o.rb.rotation() }); c.T.set(o.T); c.hot = o.hot; c.avgT = o.avgT; c.rb.setLinvel(o.rb.linvel(), true); c.rb.setAngvel(o.rb.angvel(), true);
+    const c = make(o.kind, t.x, t.y, t.z, { vox, rot: o.rb.rotation() }); c.T.set(o.T); c.hot = o.hot; c.avgT = o.avgT; c.byHand = o.byHand; c.rb.setLinvel(o.rb.linvel(), true); c.rb.setAngvel(o.rb.angvel(), true);
   }
   const least = (o, dust) => o.dim ** 3 * (dust ? .42 : o.K.scrap || .06), crumble = (o, seen, id, drop) => each(o.dim, (x, y, z, k) => { if (seen[k] === id) { o.vox[k] = 0; drop(k, x, y, z); } }); // после молота мелкие остатки рассыпаются
   function chip(o, test, how = {}) {
@@ -198,13 +198,36 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     if (--o.rest > 0) return; if (o.tied && (v.y < -.6 || wet && v.y > o.lid * .6)) o.rest = 1; else { o.rest = 0; o.tied = false; }
   }
 
+  // ---------- рука шар не толкает ----------
+  // Предмет в руке, только что брошенный, железо под магнитом и всё, что они сдвинули, шару хода не дают: ни прямо, ни через другие предметы. Иначе этапы проходили бы без толчков.
+  // Стоит шар: пока они его касаются, он неподвижен, как столб. Катится: они могут его только притормозить. byHand: сколько ещё шагов предмет считается движением руки
+  const LATE = 12, SLOW = .6, BRAKE = .97, LINGER = 8, pace = v => Math.hypot(v.x, v.y, v.z); me.guard = false; // guard: этап с очками, рука честная
+  function touching(o) { // кого предмет сейчас касается и насколько в него вошёл: Map предмет → просвет, меньше нуля, если вошёл
+    const out = new Map(); for (let i = 0; i < o.rb.numColliders(); i++) { const c = o.rb.collider(i), close = []; world.contactPairsWith(c, d => { close.push(d); }); for (const d of close) { const b = byCollider.get(d.handle); if (!b || b === o) continue; let gap = 9; world.contactPair(c, d, m => { for (let k = 0; k < m.numContacts(); k++) if (m.contactDist(k) < .03 || m.contactImpulse(k) > 0) gap = Math.min(gap, m.contactDist(k)); }); if (gap < 9) out.set(b, Math.min(gap, out.get(b) ?? 9)); } } return out;
+  }
+  function part(o, b) { // предмет улёгся, рука его больше не двигает. Если он прислонился к шару, отодвигаем на волосок и ждём ещё: иначе шар выдавит, и он покатится сам
+    const gap = touching(b).get(o); if (gap === undefined || gap > .004 || (o.leans = (o.leans || 0) + 1) > 6) { o.leans = 0; return; } const t = o.rb.translation(), q = b.rb.translation(), l = Math.hypot(t.x - q.x, t.z - q.z) || 1, k = (.006 - gap) / l; o.rb.setTranslation({ x: t.x + (t.x - q.x) * k, y: t.y, z: t.z + (t.z - q.z) * k }, true); o.rb.setLinvel(ZERO, true); o.rb.setAngvel(ZERO, true); o.byHand = LATE;
+  }
+  function brace() { // перед шагом: держать ли шар на месте
+    const b = me.ball; if (!b) return; const on = me.guard && !me.lead && b.felt > 0 && b.calm >= LATE && pace(b.rb.linvel()) < SLOW; if (!!b.still !== on) { b.still = on; b.rb.lockTranslations(on, true); b.rb.lockRotations(on, true); } if (on) { b.rb.setLinvel(ZERO, true); b.rb.setAngvel(ZERO, true); }
+  }
+  function curb(dt) { // после шага: рука шару скорости не прибавляет
+    const b = me.ball; if (!b) return; if (!me.guard || me.lead) { b.felt = 0; return; } if (me.held && me.held !== b) me.held.byHand = LATE;
+    let any = false; for (const o of [...me.list]) if (o && o.byHand > 0 && !o.isBall) { any = true; if (o !== me.held && pace(o.rb.linvel()) < .25) { if (--o.byHand <= 0) part(o, b); continue; } o.byHand = LATE; for (const q of touching(o).keys()) if (!q.isBall && !q.fixed && !q.pinned) q.byHand = LATE; } // сдвинутое рукой двигает следующее
+    const felt = any && [...touching(b).keys()].some(o => o.byHand > 0); if (felt && !b.felt && me.held) bus.emit('fend', b.rb.translation()); /* felt: сколько ещё шагов помним касание. Предмет соскользнул, но ещё вплотную: не отпускаем шар сразу */
+    if (felt && !b.still) { const { rb } = b, u = b.v0, q = b.p0, v = rb.linvel(), p = rb.translation(), rise = Math.max(u.y, 0);
+      if (b.calm >= LATE && pace(u) < SLOW) { rb.setTranslation(q, true); rb.setLinvel(ZERO, true); rb.setAngvel(ZERO, true); }
+      else { const top = Math.hypot(u.x, u.z) * BRAKE, now = Math.hypot(v.x, v.z), k = now > top ? top / now : 1, w = rb.angvel(); if (k < 1 || v.y > rise) { rb.setLinvel({ x: v.x * k, y: Math.min(v.y, rise), z: v.z * k }, true); rb.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, true); rb.setTranslation({ x: k < 1 ? q.x + v.x * k * dt : p.x, y: Math.min(p.y, q.y + rise * dt), z: k < 1 ? q.z + v.z * k * dt : p.z }, true); } } }
+    b.felt = felt ? LINGER : Math.max(0, (b.felt || 0) - 1); b.calm = pace(b.rb.linvel()) < SLOW ? (b.calm || 0) + 1 : 0;
+  }
+
   // ---------- шаг ----------
   function step(dt) { // возвращает true, если шар улетел с острова
     if (land.big) { roam(); swim(dt); }
     for (const o of me.list) if (o && !o.fixed && !o.pinned) { const f = o.now || o.mean; o.now = null; o.used.unshift(f || DRY); if (o.used.length > 16) o.used.pop(); if (f) { o.rb.applyImpulse({ x: f[0], y: f[1], z: f[2] }, true); o.rb.applyTorqueImpulse({ x: f[3], y: f[4], z: f[5] }, true); } if (o.rest) hush(o, !!f); }
     if (me.lead) for (const o of me.list) if (o && o.led) place(o, o.led); // силы воды могли сдвинуть: возвращаем туда, где предмет стоит в записи
-    for (const o of me.list) if (o) { o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); o.v0 = o.rb.linvel(); }
-    world.timestep = tick = dt; world.step(events); frame++;
+    brace(); for (const o of me.list) if (o) { o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); o.v0 = o.rb.linvel(); }
+    world.timestep = tick = dt; world.step(events); frame++; curb(dt);
     const best = new Map(); events.drainContactForceEvents(e => {
       const h1 = e.collider1(), h2 = e.collider2(), a = byCollider.get(h1), b = byCollider.get(h2), v = a && a.v0 || ZERO, u = b && b.v0 || ZERO, D = e.maxForceDirection(), rel = Math.abs((v.x - u.x) * D.x + (v.y - u.y) * D.y + (v.z - u.z) * D.z);
       const id = (a ? a.slot : -1) * 100 + (b ? b.slot : -1), was = best.get(id); if (rel > 1.2 && (!was || rel > was.rel)) best.set(id, { h1, h2, a, b, rel }); // у обломка несколько коробок, удар один
