@@ -44,6 +44,7 @@ node test/robot/air.mjs                   # ветер, магнит и насо
 node test/robot/country.mjs               # большая страна: переезд окна, перемотка, раскопки, гейзеры
 node test/robot/quest.mjs                 # лабиринт: каждая комната с настоящими веществами
 node test/robot/quest.mjs --all           # лабиринт целиком, как играет человек
+node test/robot/crumble.mjs               # лабиринт: земля падает только в перелёте, игра при этом не замирает
 node test/robot/idle.mjs                  # никто ничего не трогает: этап не проходит себя сам
 node test/robot/float.mjs                 # кто тонет, а кто всплывает: вещества и предметы в воде, масле и рассоле
 node test/robot/holes.mjs                 # ни один этап не проходится одними толчками и возвратами

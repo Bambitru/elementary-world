@@ -12,6 +12,8 @@ import { KEYS, SPEED } from '../../src/maze/lands.js';
 import { emptySave, mergeSaves, readSave } from '../../src/score.js';
 import { facesOf } from '../../src/view/faces.js';
 import { createTools } from '../../src/play/tools.js';
+import { createMeadow } from '../../src/view/rich/meadow.js';
+import { MAZE } from '../../src/stages/maze.js';
 import { runAt, walker } from './walker.js';
 
 let W; before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; W = labyrinth(); });
@@ -42,9 +44,21 @@ test('камера сама заходит за шар, но пока держа
   assert.ok(b.z - a.z > 3, `проехал ${(b.z - a.z).toFixed(1)}`); assert.ok(Math.abs(b.x - a.x) < .4, `увело на ${(b.x - a.x).toFixed(2)}`); assert.ok(Math.abs(w.camera.goal.yaw - y0) > .4, 'камера не повернулась');
   w.q.want = [0, 1]; w.step(1); w.q.turned(-200, 0); w.step(30); const v = w.bodies.ball.rb.linvel(), s = -Math.sin(w.camera.goal.yaw), c = -Math.cos(w.camera.goal.yaw); assert.ok((v.x * s + v.z * c) / Math.hypot(v.x, v.z) > .93, 'повернули взгляд мышью: W ведёт туда, куда смотрим');
 });
-test('прошёл дверь: она закрылась, а пройденное упало и назад не вернуться', () => {
-  const w = start(0); assert.ok(w.part(0), w.stuck); const [x0, , y0, , z0] = W.parts[1].gate, L = w.game.land; assert.ok(L.at(x0, y0, z0 + 1), 'дверь закрыта'); w.step(120); const [cx, cz] = W.parts[0].cells[0]; let left = 0; for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) for (let y = 0; y < 96; y++) if (L.at(cx * 16 + x, y, cz * 16 + z)) left++; assert.equal(left, 0);
-  assert.ok(at(cx * 16 + 3, W.parts[0].floor - 1, cz * 16 + 8), 'сам мир при этом цел: следующая игра начнётся с начала'); assert.equal(w.game.save.maze.run.part, 1);
+const left = (L, cells) => { let n = 0; for (const [cx, cz] of cells) for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) for (let y = 0; y < 96; y++) if (L.at(cx * 16 + x, y, cz * 16 + z)) n++; return n; }, cellsOf = land => W.parts.filter(p => p.land === land).flatMap(p => p.cells);
+test('прошёл дверь: она закрылась, а пройденная комната стоит на месте, чтобы игра не тормозила', () => {
+  const w = start(0), L = w.game.land, was = left(L, W.parts[0].cells); assert.ok(w.part(0), w.stuck); const [x0, , y0, , z0] = W.parts[1].gate; assert.ok(L.at(x0, y0, z0 + 1), 'дверь закрыта'); w.step(300); assert.ok(Math.abs(left(L, W.parts[0].cells) - was) < 12, 'комната цела'); assert.equal(w.game.save.maze.run.part, 1);
+});
+test('земля пройдена: она падает вся, но только в перелёте, и к посадке уже упала', () => {
+  for (const k of [5, 28]) { const w = start(k), L = w.game.land, land = W.parts[k].land, cells = cellsOf(land), ahead = left(L, W.parts[k + 1].cells); w.step(60); const was = left(L, cells); assert.ok(left(L, W.parts.find(p => p.land === land).cells) > 0, 'начало земли на месте');
+    w.q.launch(); w.step(20); assert.equal(left(L, cells), was, 'сначала взлетели'); for (let i = 0; i < 700 && w.q.state === 'flight'; i++) w.step(1); assert.equal(w.q.part, k + 1); assert.equal(left(L, cells), 0, land); assert.equal(left(L, W.parts[k + 1].cells), ahead, 'новая земля цела'); }
+  assert.ok(at(W.parts[0].cells[0][0] * 16 + 3, W.parts[0].floor - 1, W.parts[0].cells[0][1] * 16 + 8), 'сам мир при этом цел: следующая игра начнётся с начала');
+});
+test('вернулся в лабиринт посреди земли: пройденные комнаты этой земли стоят, двери за спиной закрыты, прошлой земли нет', () => {
+  const w = start(8), L = w.game.land; assert.equal(left(L, cellsOf('garden')), 0); for (const k of [6, 7]) assert.ok(left(L, W.parts[k].cells) > 0, W.parts[k].room); for (const k of [7, 8]) { const [x0, , y0, y1, z0, z1] = W.parts[k].gate; for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) assert.ok(L.at(x0, y, z), 'дверь закрыта'); }
+});
+test('блоки исчезли разом: трава на каждом лоскуте пересажена один раз, а на пустом месте её нет', () => {
+  let n = 0; const map = new Uint8Array(W.map), land = { ...W, map, big: true, at: (x, y, z) => x < 0 || y < 0 || z < 0 || x >= 320 || y >= 96 || z >= 320 ? 0 : map[x + 320 * (y + 96 * z)] }, m = createMeadow({ stage: MAZE, land, rich: .8, make: () => ({}), write: () => { n++; } }), here = () => m.groups.find(s => s && s.x0 === 16 && s.z0 === 32); m.around(24, 40, 25); assert.ok(here().still + here().blades > 0); n = 0;
+  const list = []; for (let x = 16; x < 32; x++) for (let z = 32; z < 48; z++) { for (let y = 0; y < 96; y++) map[x + 320 * (y + 96 * z)] = 0; list.push([x, 0, z]); } m.touch(list); assert.ok(n <= 10, `записей ${n}`); assert.equal(here().still + here().blades, 0);
 });
 test('упал с моста, утонул в трясине: один откат с причиной, а не много', () => {
   const w = start(8), p = W.parts[8]; w.go(p.org[0] + 6, p.org[2] + 8.5); w.bodies.ball.rb.setTranslation({ x: p.org[0] + 6, y: p.org[1] + 4.8, z: p.org[2] + 11.4 }, true); w.step(200); assert.equal(w.q.back.why, 'Шар упал вниз'); assert.equal(w.q.backs, 1);

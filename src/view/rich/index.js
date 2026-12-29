@@ -86,7 +86,7 @@ export function createRich(gpu, cfg0, matter, { fmt, smooth, effects, faces }) {
   let from = null, goal = null, turnT = 1; const blend = (a, b, k) => Object.fromEntries(Object.keys(b).map(q => [q, Array.isArray(b[q]) ? b[q].map((v, i) => a[q][i] + (v - a[q][i]) * k) : (a[q] || 0) + ((b[q] || 0) - (a[q] || 0)) * k])); // свет меняется плавно
   me.setLight = (name, now) => { const l = LIGHTS[name]; if (!l) return; if (now || !light) { light = l; goal = null; } else { from = light; goal = l; turnT = 0; } };
   const paneOf = land => { const q = land.map.includes(LAND.GLASS) ? paneMesh(land.map, land.size) : { data: new Float32Array(4), count: 0 }; if (panes) panes.destroy(); panes = B(Math.max(16, q.data.byteLength), U.VERTEX | U.COPY_DST); if (q.count) dev.queue.writeBuffer(panes, 0, q.data); paneN = q.count; }; let ground = null; me.glass = () => paneOf(ground);
-  me.dug = list => { if (meadow) for (const [x, , z] of list) meadow.touch(x, z); };
+  me.dug = list => { if (meadow) meadow.touch(list); };
 
   // ---------- кадр ----------
   me.paint = (en, out, view, stamp) => {
