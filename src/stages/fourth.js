@@ -21,7 +21,7 @@ export const FOURTH = [
     mech: { press: { by: 'weight', zone: [10, 3.9, 3, 11, 6.4, 4], need: 1.5, latch: true, at: [10.5, FLUSH, 3.5], face: 'up' }, moves: GATE, wire: [[10.5, 4.06, 5.2], [10.5, 4.06, 5.6], [9.6, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
   },
   {
-    id: 'dune', n: 22, name: I18N.t('Дюна'), theme: 0, light: 'desert', tools: ['wind', 'hammer'], price: { wind: 75, hammer: 42 }, gives: ['wind'],
+    id: 'dune', n: 22, name: I18N.t('Дюна'), theme: 0, light: 'dune', tools: ['wind', 'hammer'], price: { wind: 75, hammer: 42 }, gives: ['wind'],
     hint: I18N.t('Пока на кнопке лежит песок, ворота закрыты. Сдуйте его: нажмите ветром у кучи и ведите сквозь неё'),
     ball: BALL, pad: PAD, trap: null, cam: { ...VIEW, tz: 6.8 }, kick: KICK, help: () => '',
     ground(g) { g.base(T.DUNE, T.SANDSTONE); g.set(2, 9, 2, 3, 1, 2, T.SANDSTONE); lane(g, T.SANDSTONE); g.set(3, 8, 4, 4, 2, 4, T.SANDSTONE); g.set(3, 4, 4, 4, 2, 4, T.PLANK); g.set(7, 7, 4, 4, 3, 3, 0); }, // стол с кучей, слева дощатая ступенька для ветра
