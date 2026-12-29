@@ -5,7 +5,7 @@ import '../lang.js';
 import { T } from '../stages/blocks.js';
 import { P } from '../world/paint.js';
 
-const GATE = (x, y = 4.5) => ({ kind: 'gate', at: [0, 1].flatMap(k => [7.5, 8.5, 9.5].map(z => [x, y + k, z])), by: [0, -2.06, 0], sec: .9 });
+const GATE = (x, y = 4.5) => ({ kind: 'gate', at: [0, 1].flatMap(k => [7.5, 8.5, 9.5].map(z => [x, y + k, z])), by: [0, -2.06, 0], sec: .45 });
 export const lane = (g, L, x0 = 0, x1 = 15, y = 4) => { g.set(x0, x1, y, y + 1, 6, 6, L.wall); g.set(x0, x1, y, y + 1, 10, 10, L.wall); };
 
 export const ROOMS = {
