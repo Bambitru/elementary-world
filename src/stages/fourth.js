@@ -1,5 +1,6 @@
 // Этапы 21–30: магнит, ветер и насос. Магнит тянет железо даже за стеклом, но не поднимает. Ветер катит шар, сдувает песок и пар, крутит колесо. Насос качает воду вверх.
 // Приборы этапа лежат в gear, см. play/gear.js. Медь у труб это P.LOCK1
+import '../lang.js';
 import { KICK, T } from './blocks.js';
 import { P } from '../world/paint.js';
 import { BALL, GATE, PAD, lane } from './second.js';
@@ -9,8 +10,8 @@ const VIEW = { yaw: -.30, pitch: .74, dist: 20.5, tx: 7.9, ty: 4.0, tz: 6.9 }, P
 
 export const FOURTH = [
   {
-    id: 'magnet', n: 21, name: 'Стеклянный ход', theme: 0, light: 'day', tools: ['magnet', 'sand'], price: { magnet: 80, sand: 90 }, gives: ['magnet'],
-    hint: 'Железо лежит в стеклянном ходе, рукой его не достать. Нажмите рядом с ним магнитом и ведите к красной кнопке',
+    id: 'magnet', n: 21, name: I18N.t('Стеклянный ход'), theme: 0, light: 'day', tools: ['magnet', 'sand'], price: { magnet: 80, sand: 90 }, gives: ['magnet'],
+    hint: I18N.t('Железо лежит в стеклянном ходе, рукой его не достать. Нажмите рядом с ним магнитом и ведите к красной кнопке'),
     ball: BALL, pad: PAD, trap: null, cam: { ...VIEW, tz: 6.5 }, kick: KICK, pour: { y: 4, top: 7.2, r: .34, x: [10.5, 10.5], z: [3.5, 3.5] }, help: () => '',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.set(1, 12, 2, 3, 1, 4, T.STONE); lane(g, T.STONE); // дорожка с воротами, за ней каменная полка с ходом
@@ -20,16 +21,16 @@ export const FOURTH = [
     mech: { press: { by: 'weight', zone: [10, 3.9, 3, 11, 6.4, 4], need: 1.5, latch: true, at: [10.5, FLUSH, 3.5], face: 'up' }, moves: GATE, wire: [[10.5, 4.06, 5.2], [10.5, 4.06, 5.6], [9.6, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
   },
   {
-    id: 'dune', n: 22, name: 'Дюна', theme: 0, light: 'desert', tools: ['wind', 'hammer'], price: { wind: 75, hammer: 42 }, gives: ['wind'],
-    hint: 'Пока на кнопке лежит песок, ворота закрыты. Сдуйте его: нажмите ветром у кучи и ведите сквозь неё',
+    id: 'dune', n: 22, name: I18N.t('Дюна'), theme: 0, light: 'desert', tools: ['wind', 'hammer'], price: { wind: 75, hammer: 42 }, gives: ['wind'],
+    hint: I18N.t('Пока на кнопке лежит песок, ворота закрыты. Сдуйте его: нажмите ветром у кучи и ведите сквозь неё'),
     ball: BALL, pad: PAD, trap: null, cam: { ...VIEW, tz: 6.8 }, kick: KICK, help: () => '',
     ground(g) { g.base(T.DUNE, T.SANDSTONE); g.set(2, 9, 2, 3, 1, 2, T.SANDSTONE); lane(g, T.SANDSTONE); g.set(3, 8, 4, 4, 2, 4, T.SANDSTONE); g.set(3, 4, 4, 4, 2, 4, T.PLANK); g.set(7, 7, 4, 4, 3, 3, 0); }, // стол с кучей, слева дощатая ступенька для ветра
     bodies: [], fills: [[[6.1, 5, 2.1, 8.9, 5.95, 4.9], 'sand', 20, 'heap']], /* горка слежалась и сама не осыпается */
     mech: { press: { by: 'weight', zone: [6.9, 4.9, 2.9, 8.1, 8, 4.1], need: .6, tare: 1, off: true, latch: true, at: [7.5, FLUSH + 1, 3.5], face: 'up' }, moves: GATE, wire: [[7.5, 5.06, 5.06], [7.5, 4.06, 5.06], [7.5, 4.06, 5.9], [7.5, 5.06, 6.4], [8.5, 6.06, 6.4], [8.5, 6.06, 6.9]] }
   },
   {
-    id: 'geyser', n: 23, name: 'Гейзер', theme: 2, light: 'winter', tools: ['wind', 'hand'], price: { wind: 60, hand: 200 }, gives: [], sky: true,
-    hint: 'Пар из гейзера улетает в небо, а кнопка под колпаком. Загоните его туда ветром или заткните гейзер валуном: пар пойдёт по медной трубе',
+    id: 'geyser', n: 23, name: I18N.t('Гейзер'), theme: 2, light: 'winter', tools: ['wind', 'hand'], price: { wind: 60, hand: 200 }, gives: [], sky: true,
+    hint: I18N.t('Пар из гейзера улетает в небо, а кнопка под колпаком. Загоните его туда ветром или заткните гейзер валуном: пар пойдёт по медной трубе'),
     ball: BALL, pad: PAD, trap: null, cam: { yaw: -.30, pitch: .66, dist: 21.5, tx: 7.6, ty: 4.6, tz: 6.6 }, kick: KICK, help: () => '',
     ground(g) {
       g.base(T.SNOW, T.DIRT); g.set(1, 12, 2, 2, 1, 2, T.DIRT); g.set(1, 12, 3, 3, 1, 2, T.SNOW); g.set(2, 10, 2, 3, 1, 5, T.STONE); lane(g, T.FROST);
@@ -41,8 +42,8 @@ export const FOURTH = [
     mech: { press: { by: 'steam', zone: [7, 6, 3, 9, 8, 5], need: .9, latch: true, at: [8, 7.5, 4], face: 'down' }, moves: GATE, wire: [[8.5, 9.06, 4], [8.5, 9.06, 6.06], [8.5, 7.4, 6.06], [8.5, 6.06, 6.5]] }
   },
   {
-    id: 'pump', n: 24, name: 'Насос', theme: 0, light: 'noon', power: true, tools: ['magnet', 'salt'], price: { magnet: 80, salt: 260 }, gives: [],
-    hint: 'Насосу нужен ток, а в проводе разрыв с чистой водой. Подтяните к нему железо магнитом или посолите воду',
+    id: 'pump', n: 24, name: I18N.t('Насос'), theme: 0, light: 'noon', power: true, tools: ['magnet', 'salt'], price: { magnet: 80, salt: 260 }, gives: [],
+    hint: I18N.t('Насосу нужен ток, а в проводе разрыв с чистой водой. Подтяните к нему железо магнитом или посолите воду'),
     ball: [5, 4.76, 9], back: [5, 4.76, 9], pad: [10.7, 13, 7, 11], top: 6, trap: null, cam: { yaw: -.30, pitch: .64, dist: 22, tx: 7.6, ty: 4.6, tz: 8.6 }, kick: { max: 7.4, up: .12 }, pour: { y: 4, top: 5.8, r: .3, x: [5.5, 5.5], z: [13.5, 13.5] }, help: () => '',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.set(1, 14, 2, 2, 12, 14, T.DIRT); g.set(1, 14, 3, 3, 12, 14, T.GRASS); g.set(1, 7, 1, 4, 1, 5, T.STONE); g.set(2, 5, 3, 4, 3, 4, 0); // пруд, из которого берёт насос: воды в нём как раз на колодец
@@ -55,8 +56,8 @@ export const FOURTH = [
     mech: { press: coil(9, {}, 13), wire: [[9.5, 5.06, 12.4], [9.5, 4.06, 11.4], [.8, 4.06, 11.4], [.8, 4.06, 6.4], [1.2, 5.06, 5.4], [1.6, 5.3, 2.4]] }
   },
   {
-    id: 'crane', n: 25, name: 'Кран', theme: 0, light: 'sunset', power: true, tools: ['magnet', 'cold'], price: { magnet: 70, cold: 110 }, gives: [],
-    hint: 'Кран держит железо электромагнитом. Перетяните железо своим магнитом к кнопке или заморозьте солёную воду в проводе: ток пропадёт',
+    id: 'crane', n: 25, name: I18N.t('Кран'), theme: 0, light: 'sunset', power: true, tools: ['magnet', 'cold'], price: { magnet: 70, cold: 110 }, gives: [],
+    hint: I18N.t('Кран держит железо электромагнитом. Перетяните железо своим магнитом к кнопке или заморозьте солёную воду в проводе: ток пропадёт'),
     ball: BALL, pad: PAD, trap: null, cam: { ...VIEW, ty: 4.4 }, kick: KICK, help: () => '',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.set(1, 14, 2, 3, 1, 2, T.STONE); lane(g, T.STONE); line(g, 'bwwowwc', 1, 4); g.set(9, 13, 3, 3, 2, 5, T.METAL); g.set(11, 11, 3, 3, 4, 4, 0); // железный пол у крана скользкий
@@ -67,8 +68,8 @@ export const FOURTH = [
     twin: { press: coil(7), wire: [[7.5, 5.06, 3.6], [7.5, 5.06, 2.5], [10.6, 5.06, 2.2], [10.6, 8.6, 2.2], [11.5, 9.06, 3.2]] }
   },
   {
-    id: 'gale', n: 26, name: 'Встречный ветер', theme: 0, light: 'lagoon', power: true, tools: ['hand', 'magnet'], price: { hand: 150, magnet: 90 }, gives: [],
-    hint: 'Вентилятор сдувает шар обратно. Поставьте перед ним камень или вытяните магнитом железо из его провода',
+    id: 'gale', n: 26, name: I18N.t('Встречный ветер'), theme: 0, light: 'lagoon', power: true, tools: ['hand', 'magnet'], price: { hand: 150, magnet: 90 }, gives: [],
+    hint: I18N.t('Вентилятор сдувает шар обратно. Поставьте перед ним камень или вытяните магнитом железо из его провода'),
     ball: [3.78, 4.76, 9], pad: [10.7, 13, 8, 10], trap: null, cam: { ...VIEW, tz: 7.2 }, kick: KICK, help: () => '',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.walls(7, 10, T.STONE); g.set(11, 12, 3, 3, 8, 9, T.PAD); g.set(13, 14, 4, 6, 7, 10, P.SILVER); g.set(13, 13, 4, 5, 8, 9, P.GRATE); g.set(3, 12, 4, 4, 10, 10, T.GLASS); // дорожка уже, в конце вентилятор; передняя стенка стеклянная: сквозь неё видно, куда ставить камень
@@ -79,8 +80,8 @@ export const FOURTH = [
     mech: { press: coil(12), wire: [[12.5, 5.06, 5.4], [12.5, 5.06, 6.4], [13.5, 6.4, 6.9]] }
   },
   {
-    id: 'updraft', n: 27, name: 'Ветряк', theme: 0, light: 'day', tools: ['wind', 'water'], price: { wind: 45, water: 26 }, gives: [],
-    hint: 'Колесо включает вентилятор под шаром, и тот поднимет его на второй этаж. Крутите колесо ветром или водой',
+    id: 'updraft', n: 27, name: I18N.t('Ветряк'), theme: 0, light: 'day', tools: ['wind', 'water'], price: { wind: 45, water: 26 }, gives: [],
+    hint: I18N.t('Колесо включает вентилятор под шаром, и тот поднимет его на второй этаж. Крутите колесо ветром или водой'),
     ball: [4, 4.76, 9], pad: [10.7, 13, 7, 11], top: 6, trap: null, cam: { yaw: -.30, pitch: .64, dist: 22, tx: 7.6, ty: 5, tz: 7.2 }, kick: { max: 7.2, up: .10 }, pour: { y: 4, top: 9.3, r: .42, x: [9.6, 9.6], z: [3.5, 3.5] }, help: () => '',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.set(5, 12, 1, 3, 1, 2, T.STONE); g.set(7, 10, 0, 3, 3, 4, 0); g.set(6, 11, 3, 3, 5, 5, T.STONE); g.set(6, 6, 3, 3, 3, 4, T.STONE); g.set(11, 11, 3, 3, 3, 4, T.STONE); // под колесом сквозной колодец
@@ -93,15 +94,15 @@ export const FOURTH = [
     mech: { wheel: { at: [8.5, 6.6, 3.5], r: 1.2, n: 6, turns: .85, dir: 0 }, wire: [[8.5, 5, 5.06], [7, 4.06, 5.06], [4, 4.06, 5.06], [4, 4.06, 6.9]] }
   },
   {
-    id: 'lake', n: 28, name: 'Озеро', theme: 0, light: 'lagoon', tools: ['wind', 'cold'], price: { wind: 60, cold: 32 }, gives: [],
-    hint: 'Здесь шар толкается слабо, а вода его держит. Гоните его ветром, как парусник, или заморозьте озеро',
+    id: 'lake', n: 28, name: I18N.t('Озеро'), theme: 0, light: 'lagoon', tools: ['wind', 'cold'], price: { wind: 60, cold: 32 }, gives: [],
+    hint: I18N.t('Здесь шар толкается слабо, а вода его держит. Гоните его ветром, как парусник, или заморозьте озеро'),
     ball: [3.8, 4.76, 8.5], back: [3.8, 4.76, 8.5], pad: PAD, trap: null, cam: { ...VIEW, tz: 7.4 }, kick: { max: 4.4, up: .06 }, help: () => '',
     ground(g) { g.base(T.GRASS, T.DIRT); g.walls(6, 10, T.STONE); g.set(5, 9, 3, 3, 7, 9, 0); g.set(5, 9, 2, 2, 7, 9, T.SANDSTONE); g.set(11, 12, 3, 3, 7, 9, T.PAD); g.tree(3, 3, 2, T.LEAF); g.tree(11, 3, 1, T.LEAF); g.tree(6, 4, 1, T.LEAF); },
     bodies: [], fills: [[[5, 3, 7, 10, 3.94, 10], 'water', 14]]
   },
   {
-    id: 'drain', n: 29, name: 'Осушение', theme: 2, light: 'frost', power: true, tools: ['hand', 'fire'], price: { hand: 150, fire: 110 }, gives: [],
-    hint: 'Шар всплыл под стенкой, а проход внизу. Включите насос, дайте ему ток, или растопите ледяную пробку: вода уйдёт',
+    id: 'drain', n: 29, name: I18N.t('Осушение'), theme: 2, light: 'frost', power: true, tools: ['hand', 'fire'], price: { hand: 150, fire: 110 }, gives: [],
+    hint: I18N.t('Шар всплыл под стенкой, а проход внизу. Включите насос, дайте ему ток, или растопите ледяную пробку: вода уйдёт'),
     ball: [4, 6, 9], back: [4, 4.9, 9], pad: [10.7, 13, 8, 10], trap: null, cam: { yaw: -.30, pitch: .66, dist: 21, tx: 7.6, ty: 4.4, tz: 8 }, kick: KICK, help: () => '',
     ground(g) {
       g.base(T.SNOW, T.DIRT); g.set(1, 14, 2, 2, 12, 14, T.DIRT); g.set(1, 14, 3, 3, 12, 14, T.SNOW); g.set(2, 13, 4, 6, 7, 7, T.FROST); g.set(2, 2, 4, 6, 7, 10, T.FROST); g.set(3, 13, 4, 6, 10, 10, T.GLASS); g.set(13, 13, 4, 6, 7, 10, T.FROST); g.set(6, 6, 6, 7, 7, 10, T.FROST); g.set(11, 12, 3, 3, 8, 9, T.PAD); // затопленная дорожка, посередине стенка с проходом внизу
@@ -112,8 +113,8 @@ export const FOURTH = [
     mech: { press: coil(9, {}, 13), wire: [[9.5, 5.06, 12.4], [9.5, 4.06, 11.4], [1.5, 4.06, 11.4], [1.5, 4.06, 6.5], [3, 5.06, 6.5]] }
   },
   {
-    id: 'factory', n: 30, name: 'Завод', theme: 0, light: 'dusk', power: true, tools: ['magnet', 'hand'], price: { magnet: 45, hand: 75 }, gives: [],
-    hint: 'Насос поднимет шар, но наверху дует вентилятор. Одно железо держит его ток, а насосу железа как раз не хватает',
+    id: 'factory', n: 30, name: I18N.t('Завод'), theme: 0, light: 'dusk', power: true, tools: ['magnet', 'hand'], price: { magnet: 45, hand: 75 }, gives: [],
+    hint: I18N.t('Насос поднимет шар, но наверху дует вентилятор. Одно железо держит его ток, а насосу железа как раз не хватает'),
     ball: [5, 4.76, 9], back: [5, 4.76, 9], pad: [10.7, 13, 8, 10], top: 6, trap: null, cam: { yaw: -.30, pitch: .66, dist: 23.5, tx: 7.6, ty: 4.4, tz: 8.7 }, kick: { max: 7.4, up: .12 }, help: () => '',
     ground(g) {
       g.base(P.CONCRETE, P.DARK); g.set(1, 14, 2, 2, 12, 14, P.DARK); g.set(1, 14, 3, 3, 12, 14, P.CONCRETE); g.set(1, 7, 1, 4, 1, 5, P.DARK); g.set(2, 5, 3, 4, 3, 4, 0);

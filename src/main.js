@@ -1,4 +1,5 @@
 // Запуск: видеокарта, память и стол, за которым сидят один или два игрока. Каждый играет в свою игру на своей половине экрана
+import './lang.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { FLOOR } from './config.js';
 import { openGPU, secondGPU } from './engine/gpu.js';
@@ -25,7 +26,7 @@ const broken = (screens, kind, e) => { const [title, text, tips] = WORDS[kind] |
 async function start() {
   const table = createTable(), screen = createScreen(document), memory = LIVE ? openMemory({ [SAVES[0]]: mergeSaves, [SAVES[1]]: mergeSaves, [HARDWARE]: null }) : store; let gpu = null;
   const quiet = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = quiet; // Rapier ругается на собственный запуск
-  store = await memory; const players = [], race = createRace(players); let dead = false;
+  store = await memory; if (LIVE && I18N.resume(hardware().lang)) { location.reload(); return; } /* память открылась позже страницы: язык помним, перезапускаемся с ним один раз */ const players = [], race = createRace(players); let dead = false;
   box.more(() => { const { faults = [], ...h } = hardware(); return [...(players[0] ? players[0].facts() : ['остров не собран']), `помнит о компьютере: ${JSON.stringify(h)}`, ...faults.map(f => `прошлый сбой ${new Date(f.at).toLocaleString('ru-RU')}${f.stage ? `, этап ${f.stage}` : ''}: ${f.why}`)]; });
 
   // ---------- сбой или слабая видеокарта: запомнить, на каком этапе были, и начать полегче ----------
@@ -33,10 +34,10 @@ async function start() {
   const mark = (e, id) => { const { faults = [] } = hardware(); remember({ faults: [{ at: Date.now(), why: clean(e && e.message || e, 220), ...(id ? { stage: id } : {}) }, ...faults].slice(0, 3) }); }; // последние сбои тоже попадут в данные
   function rescue(e, lighter) {
     if (dead) return; dead = true; console.error('сбой', e); box.note('сбой: ' + (e && e.message || e)); const last = hardware().faults, now = Date.now(), again = now - (hardware().crash || 0) < 20000, p = players[0], two = players.length > 1; remember({ crash: now, stage: stage(), ...(lighter ? { gentle: true, ...(p ? { budget: Math.max(FLOOR, Math.round(p.matter.budget * .6)) } : {}), ...(two ? { two: undefined } : p && p.draw.rich ? { rich: false, sorry: true } : {}) } : {}) }); // вдвоём не потянула: сначала пробуем по одному
-    const all = players.length ? players.map(q => q.screen) : [screen]; if (again || !store.lasting) broken(all, lighter ? 'tired' : 'play', e); else { for (const s of all) s.fail(lighter ? 'Видеокарта не справилась. Перезапускаю игру полегче…' : 'Игра споткнулась. Перезапускаю…', 'Минутку'); reload(1300); } if (last === hardware().faults) mark(e, stage());
+    const all = players.length ? players.map(q => q.screen) : [screen]; if (again || !store.lasting) broken(all, lighter ? 'tired' : 'play', e); else { for (const s of all) s.fail(lighter ? I18N.t('Видеокарта не справилась. Перезапускаю игру полегче…') : I18N.t('Игра споткнулась. Перезапускаю…'), I18N.t('Минутку')); reload(1300); } if (last === hardware().faults) mark(e, stage());
   }
   function lighten() { // мелкая сетка не по силам: та же игра на крупной. Если запомнить негде, не перезапускаем по кругу
-    for (const p of players) p.hide(); remember({ coarse: true, stage: stage() }); if (!store.lasting) return; dead = true; for (const p of players) p.screen.fail('Делаю физику полегче, чтобы игра шла плавно…', 'Минутку'); reload(900);
+    for (const p of players) p.hide(); remember({ coarse: true, stage: stage() }); if (!store.lasting) return; dead = true; for (const p of players) p.screen.fail(I18N.t('Делаю физику полегче, чтобы игра шла плавно…'), I18N.t('Минутку')); reload(900);
   }
   // ---------- звук ----------
   const speaker = createSpeaker({ mode: hardware().sound }), sound = () => { const list = Object.keys(MODES); speaker.volume(list[(list.indexOf(speaker.mode) + 1) % list.length]); remember({ sound: speaker.mode }); for (const p of players) p.sound(); };
@@ -50,7 +51,7 @@ async function start() {
   async function two(on) { // второй игрок садится или уходит. Первый в это время играет дальше
     if (busy || dead || on === players.length > 1) return; race.finish(); busy = true; const say = () => { for (const p of players) { p.side(players.length > 1 ? p.n ? 1 : -1 : 0); p.screen.seat(players.length > 1 ? p.n : undefined); p.screen.pressed('two', players.length > 1); p.screen.el('raceOpen').hidden = players.length < 2; p.screen.el('turn').hidden = players.length < 2 || !p.n; } };
     try { if (on) { if (hardware().facing) table.flip(true); const p = await sit(1); p.flip(table.flipped); p.screen.pressed('turn', table.flipped); } else { const p = players.pop(); p.letGo(); p.leave(); p.gpu.free(); table.close(); } remember({ two: on || undefined }); }
-    catch (e) { console.error(e); if (players.length > 1) players.pop(); table.close(); players[0].screen.hint('Видеокарта не потянула вторую игру', 7000); gpu.error = ''; } finally { busy = false; say(); }
+    catch (e) { console.error(e); if (players.length > 1) players.pop(); table.close(); players[0].screen.hint(I18N.t('Видеокарта не потянула вторую игру'), 7000); gpu.error = ''; } finally { busy = false; say(); }
   }
 
   // ---------- клавиши ----------
@@ -63,11 +64,15 @@ async function start() {
   for (const t of ['gesturestart', 'gesturechange', 'dblclick']) addEventListener(t, e => e.preventDefault(), { passive: false }); // Safari на iPad иначе увеличивает всю страницу
   addEventListener('click', e => { if (e.detail) { const a = table.active(); if (a && a.blur && !typing(a)) a.blur(); } }); // после щелчка мышью пробел снова ставит паузу, а не жмёт ту же кнопку
 
-  const got = await launch({ gentle: hardware().gentle, box, second: secondGPU, ease: () => { remember({ gentle: true, coarse: true, rich: false, sorry: true }); screen.building('Видеокарта споткнулась. Пробую полегче…'); }, make: async (how, watch) => {
+  // ---------- язык ----------
+  const speak = id => { if (id === I18N.lang || dead || busy || !players.length) return; race.finish(); for (const p of players) p.hide(); remember({ lang: id, stage: stage() }); I18N.carry(id); if (!LIVE) return; dead = true; for (const p of players) p.screen.wait('…'); reload(700); }; // слова вписаны при запуске: сменить язык значит открыть страницу заново на том же этапе
+  addEventListener('click', e => { const b = e.composedPath().find(n => n.dataset && n.dataset.lang); if (b) speak(b.dataset.lang); });
+
+  const got = await launch({ gentle: hardware().gentle, box, second: secondGPU, ease: () => { remember({ gentle: true, coarse: true, rich: false, sorry: true }); screen.building(I18N.t('Видеокарта споткнулась. Пробую полегче…')); }, make: async (how, watch) => {
     gpu = await openGPU({ ...how, watch, box }); if (TABLET) gpu.weak = true; /* планшету начинаем с картинки полегче, дальше чёткость подстроится сама */ try { await sit(0); if (gpu.lost) throw fault('lost', 'видеокарта сбросилась сразу после сборки'); } catch (e) { players.length = 0; gpu.dev.destroy(); throw e; }
   } });
   if (!got.ok) { console.error('не открылась', got.error); mark(got.error); return broken([screen], got.error.kind, got.error); } gpu.dev.lost.then(i => { if (i.reason !== 'destroyed') rescue(fault('lost', i.message || 'видеокарта сбросилась'), true); }); const hw = hardware();
-  if (hw.stage) remember({ stage: undefined }); if (hw.sorry) { remember({ sorry: undefined }); screen.hint('Видеокарта не выдержала красивую графику, пока рисую просто. Включить её снова можно в меню «Ещё»', 12000); }
+  if (hw.stage) remember({ stage: undefined }); if (hw.sorry) { remember({ sorry: undefined }); screen.hint(I18N.t('Видеокарта не выдержала красивую графику, пока рисую просто. Включить её снова можно в меню «Ещё»'), 12000); }
   if (hw.two || query.has('two')) await two(true); if (TEST) globalThis.TABLE = { table, players, two, race };
   function loop(now) { requestAnimationFrame(loop); try { race.tick(performance.now()); } catch (e) { console.error(e); race.finish(); } for (const p of players) try { p.loop(now, document.hidden || dead); } catch (e) { rescue(e, false); } } if (LIVE) requestAnimationFrame(loop);
 }

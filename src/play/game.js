@@ -1,4 +1,5 @@
 // Ход этапа: счёт расхода и толчков, победа, помощь застрявшему, смена этапов
+import '../lang.js';
 import { MAZE, SANDBOX, STAGES, groundOf, stageById } from '../stages.js';
 import { gearAt } from '../maze/save.js';
 import { progressOf } from '../race.js';
@@ -42,7 +43,7 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   const book = createBook({ bus, has: () => g.save.book || [], onFound: p => { if (g.showing) return; g.save = { ...g.save, book: [...(g.save.book || []), p.id] }; onSave(g.save); screen.pages(g.save.book); screen.found(p, g.save.book.length); bus.emit('page', { id: p.id }); } }); // книга открытий
   g.points = () => points(g.spent, g.kicks);
   g.stir = () => { g.touched = true; stirred = 2; }; // игрок что-то сделал
-  bus.on('kick', e => rec.event('kick', { power: e.pull })); let warned = 0; bus.on('fend', () => { if (warned <= 0) screen.hint('Рукой шар не сдвинуть. Потяните за сам шар', 3500); warned = 12; }); // ношей шар не толкают: говорим об этом, но не на каждом касании
+  bus.on('kick', e => rec.event('kick', { power: e.pull })); let warned = 0; bus.on('fend', () => { if (warned <= 0) screen.hint(I18N.t('Рукой шар не сдвинуть. Потяните за сам шар'), 3500); warned = 12; }); // ношей шар не толкают: говорим об этом, но не на каждом касании
   g.priceOf = tool => g.stage.price[tool] || g.stage.fun && g.stage.fun[tool] || 0; // цена лишних материалов FUN-режима лежит отдельно
   g.pay = (tool, units) => { g.stir(); rec.pay(tool, units); const p = g.priceOf(tool); if (p) g.spent[tool] = (g.spent[tool] || 0) + p * units; };
 
@@ -55,10 +56,10 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
     if (g.showing || g.free || !g.stage.pad) rec.stop(); else rec.start({ id: g.stage.id, S }, newKey());
     if (kept) revive(kept); screen.closeWon(); screen.clearFx(); screen.pulse(false); screen.score(g.points(), 0); if (g.onLoad) g.onLoad();
   }
-  g.load = (id, now) => { const w = stageById(id), s = w === MAZE ? MAZE : w === SANDBOX && !openTools(g.save).length ? STAGES[0] : isOpen(g.save, w.id) ? w : STAGES[0]; g.building = s === MAZE ? 'Строю лабиринт…' : ''; if (defer && !now && s.world && (!g.world || g.stage !== s)) defer(() => g.enter(s)); else g.enter(s); };
+  g.load = (id, now) => { const w = stageById(id), s = w === MAZE ? MAZE : w === SANDBOX && !openTools(g.save).length ? STAGES[0] : isOpen(g.save, w.id) ? w : STAGES[0]; g.building = s === MAZE ? I18N.t('Строю лабиринт…') : ''; if (defer && !now && s.world && (!g.world || g.stage !== s)) defer(() => g.enter(s)); else g.enter(s); };
   g.enter = (s, race = null) => { // race: гонка по этому этапу или по одной земле лабиринта
     g.take(); g.showing = null; if (inCountry()) g.saveCountry(); const kept = s === SANDBOX ? g.country : null; if (kept && kept.time !== undefined) g.time = kept.time; offer(null); place(s, race, kept);
-    if (!quest.on) screen.hint(worth(kept) ? 'Здесь всё, как вы оставили. «Заново» уберёт постройки' : (g.free ? '' : `Этап ${g.stage.n}. ${g.stage.name}. `) + g.stage.hint, 9000);
+    if (!quest.on) screen.hint(worth(kept) ? I18N.t('Здесь всё, как вы оставили. «Заново» уберёт постройки') : (g.free ? '' : I18N.t('Этап {0}. {1}. ', g.stage.n, g.stage.name)) + g.stage.hint, 9000);
   };
   function place(s, race = null, kept = null) { // земля, камера и всё на своих местах
     lost = 0; g.racing = race; g.stage = s; g.free = g.stage === SANDBOX || g.stage === MAZE; g.tools = g.stage === SANDBOX ? openTools(g.save) : race ? g.stage.tools : toolsOf(g.stage, g.save); g.world = s.world ? built[s.world] ||= WORLDS[s.world]() : null; g.land = g.world ? g.world.maze ? landOf(quest.prepare(g.world, race ? gearAt(g.world.parts, g.world.parts.findIndex(p => p.land === race.land)) : g.save.maze && g.save.maze.run), g.world.size, { big: true, sills: g.world.sills, ghost: g.world.ghost }) : lands[s.world] ||= landOf(new Uint8Array(g.world.map), g.world.size, { big: true }) : landOf(groundOf(s), [cfg.BX, cfg.BY, cfg.BZ]);
@@ -89,8 +90,8 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
     if (g.racing || g.done() || quest.on && (quest.state !== 'play' || quest.back)) return offer(null); if (g.touched) offer({ ...g.bookmark(0), left: UNDO }); else if (g.undo) offer({ ...g.undo, left: UNDO });
   }
   g.tickUndo = seconds => { const m = g.undo; if (!m) return; m.left -= seconds; if (m.left <= 0 || quest.on && m.meta.quest && m.meta.quest.part !== quest.part) offer(null); else screen.undo(Math.ceil(m.left)); };
-  g.undoRestart = () => { const m = g.undo; if (!m) return false; g.take(); offer(null); g.putBack(m); screen.hint('Всё снова так, как было до «Заново»', 3500); return true; };
-  g.restart = () => { g.take(); remember(); if (quest.on) { if (quest.state === 'done') { g.save = { ...g.save, maze: { ...g.save.maze, run: null } }; g.enter(MAZE); } else { quest.again(); g.touched = false; } return; } begin(); if (inCountry()) { stirred = 2; g.country = null; } if (travel.on) travel.call(); screen.hint(travel.on ? 'Всё убрано, шар перед вами' : g.stage.hint, 6000); };
+  g.undoRestart = () => { const m = g.undo; if (!m) return false; g.take(); offer(null); g.putBack(m); screen.hint(I18N.t('Всё снова так, как было до «Заново»'), 3500); return true; };
+  g.restart = () => { g.take(); remember(); if (quest.on) { if (quest.state === 'done') { g.save = { ...g.save, maze: { ...g.save.maze, run: null } }; g.enter(MAZE); } else { quest.again(); g.touched = false; } return; } begin(); if (inCountry()) { stirred = 2; g.country = null; } if (travel.on) travel.call(); screen.hint(travel.on ? I18N.t('Всё убрано, шар перед вами') : g.stage.hint, 6000); };
   g.next = () => g.load(g.stage === MAZE ? SANDBOX.id : STAGES[g.stage.n] ? STAGES[g.stage.n].id : MAZE.id);
   g.first = () => (STAGES.find(s => isOpen(g.save, s.id) && !g.save.best[s.id]) || STAGES[0]).id; // с чего начать при запуске
   g.openAll = on => { put({ ...g.save, all: on }); if (g.free) { if (openTools(g.save).length) { g.tools = openTools(g.save); if (g.onLoad) g.onLoad(true); } else g.load(STAGES[0].id); } else if (!isOpen(g.save, g.stage.id)) g.load(g.first()); g.menu(); };
@@ -108,9 +109,9 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
   }
   function burnBall() {
     const t = bodies.ball.rb.translation(); for (let i = 0; i < 46; i++) matter.add((t.x + jitter(1.3)) * S, (t.y + jitter(1.3)) * S, (t.z + jitter(1.3)) * S, M.smoke, jitter(1.3) * S, 2.4 * S, jitter(1.3) * S, 1100);
-    bus.emit('burn', { x: t.x, y: t.y, z: t.z }); rec.event('burn'); ballHome(); g.burn = 0; screen.hint('Шар сгорел в лаве, вот новый. Сначала сделайте по ней дорогу', 5000);
+    bus.emit('burn', { x: t.x, y: t.y, z: t.z }); rec.event('burn'); ballHome(); g.burn = 0; screen.hint(I18N.t('Шар сгорел в лаве, вот новый. Сначала сделайте по ней дорогу'), 5000);
   }
-  g.lostBall = () => { rec.event('lost'); if (quest.on) return quest.fail('Шар упал вниз'); if (travel.on) { const [x, y, z] = g.stage.ball; travel.put({ x, y: y + .4, z }); travel.go(PLACES[0]); screen.hint('Шар упал с края страны и вернулся на стадион', 4000); return; } ballHome(); const again = ++lost === 2; screen.hint('Шар улетел с острова. Вот он снова' + (again ? '. Не успеваете? Держите Shift, и время замедлится' : ''), again ? 8000 : 3000); };
+  g.lostBall = () => { rec.event('lost'); if (quest.on) return quest.fail(I18N.t('Шар упал вниз')); if (travel.on) { const [x, y, z] = g.stage.ball; travel.put({ x, y: y + .4, z }); travel.go(PLACES[0]); screen.hint(I18N.t('Шар упал с края страны и вернулся на стадион'), 4000); return; } ballHome(); const again = ++lost === 2; screen.hint(I18N.t('Шар улетел с острова. Вот он снова') + (again ? I18N.t('. Не успеваете? Держите Shift, и время замедлится') : ''), again ? 8000 : 3000); };
 
   function win() {
     offer(null); screen.hint('', 0); const t = bodies.ball.rb.translation(), r = finish(g.save, g.stage.id, g.spent, g.kicks), tape = rec.finish({ points: r.points, spent: g.spent, kicks: g.kicks }), had = g.save; g.save = r.save; if (tape && !r.fun && r.points >= g.taped()) keepTape(tape); /* лучшая запись этапа без лишних материалов */ if (tape) stash(rec.key, tape, Date.now()); rec.stop(); /* победа записана, дальше писать нечего */ r.skins = freshSkins(had, g.save); put(g.save); g.menu(); bus.emit('win', { x: t.x, y: t.y, z: t.z, points: r.points });

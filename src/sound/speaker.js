@@ -1,10 +1,11 @@
 // Динамик: один на всю страницу. Считает волны, когда браузер свободен, и смешивает звуки обоих игроков.
 // Браузер разрешает звук только после первого касания или клавиши, поэтому движок создаётся в wake()
+import '../lang.js';
 import { SOUNDS, sound } from './synth.js';
 import { random } from '../maze/gen.js';
 
 const VOICES = 24, LOUD = { loud: .85, soft: .3, off: 0 };
-export const MODES = { loud: 'громко', soft: 'тихо', off: 'выключен' };
+export const MODES = { loud: I18N.t('громко'), soft: I18N.t('тихо'), off: I18N.t('выключен') };
 const idle = fn => typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 40);
 
 export function createSpeaker({ Context = globalThis.AudioContext || globalThis.webkitAudioContext, mode = 'loud', later = idle } = {}) {

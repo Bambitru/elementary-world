@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#15273b">
 <style>/*FONT*/</style>
 <style id="style">/*STYLE*/</style>
+<script>/*LANG*/</script>
 </head>
 <body>
 <div id="table"><div id="game">
@@ -58,6 +59,8 @@
   <button class="btn half" id="pause" type="button" aria-pressed="false">Пауза</button>
   <button class="btn half" id="slow" type="button" aria-pressed="false">Медленно</button>
   <button class="btn half" id="heat" type="button" aria-pressed="false">Тепло</button>
+  <p id="langsName">Язык</p>
+  <div id="langs" role="group" aria-labelledby="langsName"><button class="btn" type="button" data-lang="en" lang="en" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#012169" d="M0 0h30v20H0z"/><path stroke="#fff" stroke-width="4" d="M0 0l30 20M30 0L0 20"/><path stroke="#c8102e" stroke-width="1.6" d="M0 0l30 20M30 0L0 20"/><path stroke="#fff" stroke-width="6.6" d="M15 0v20M0 10h30"/><path stroke="#c8102e" stroke-width="4" d="M15 0v20M0 10h30"/></svg><span>English</span></button><button class="btn" type="button" data-lang="de" lang="de" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path d="M0 0h30v7H0z"/><path fill="#d00" d="M0 6.67h30v7H0z"/><path fill="#ffce00" d="M0 13.33h30V20H0z"/></svg><span>Deutsch</span></button><button class="btn" type="button" data-lang="zh" lang="zh-CN" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#de2910" d="M0 0h30v20H0z"/><g fill="#ffde00"><polygon points="5.00,2.00 5.67,4.07 7.85,4.07 6.09,5.35 6.76,7.43 5.00,6.15 3.24,7.43 3.91,5.35 2.15,4.07 4.33,4.07"/><polygon points="10.39,1.08 10.33,1.80 11.00,2.09 10.29,2.25 10.22,2.97 9.85,2.35 9.14,2.52 9.62,1.97 9.25,1.34 9.91,1.63"/><polygon points="12.72,3.31 12.38,3.95 12.88,4.47 12.17,4.34 11.83,4.98 11.73,4.27 11.01,4.14 11.66,3.82 11.56,3.10 12.07,3.62"/><polygon points="12.94,6.66 12.37,7.11 12.62,7.79 12.01,7.38 11.44,7.83 11.64,7.13 11.04,6.72 11.76,6.70 11.97,6.00 12.21,6.68"/><polygon points="10.34,8.06 10.32,8.79 11.00,9.03 10.30,9.24 10.28,9.96 9.87,9.36 9.17,9.56 9.62,8.99 9.21,8.38 9.89,8.63"/></g></svg><span>中文</span></button><button class="btn" type="button" data-lang="ru" lang="ru" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#fff" d="M0 0h30v7H0z"/><path fill="#0039a6" d="M0 6.67h30v7H0z"/><path fill="#d52b1e" d="M0 13.33h30V20H0z"/></svg><span>Русский</span></button><button class="btn" type="button" data-lang="eo" lang="eo" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#090" d="M0 0h30v20H0z"/><path fill="#fff" d="M0 0h10v10H0z"/><g fill="#090"><polygon points="5.00,1.30 5.90,4.06 8.80,4.06 6.45,5.77 7.35,8.54 5.00,6.83 2.65,8.54 3.55,5.77 1.20,4.06 4.10,4.06"/></g></svg><span>Esperanto</span></button><button class="btn" type="button" data-lang="fr" lang="fr" aria-pressed="false"><svg viewBox="0 0 30 20" aria-hidden="true"><path fill="#fff" d="M0 0h30v20H0z"/><path fill="#002654" d="M0 0h10v20H0z"/><path fill="#ce1126" d="M20 0h10v20H20z"/></svg><span>Français</span></button></div>
   <p id="info"></p>
   <p id="gpuTip" hidden>Игра идёт на встроенной видеокарте. Чтобы включить мощную, откройте в Windows «Система», «Дисплей», «Графика», добавьте браузер и выберите «Высокая производительность».</p>
 </div>
@@ -112,6 +115,7 @@
 <div id="stop" class="box dlg" role="alert" aria-labelledby="stopTitle" hidden><h2 id="stopTitle">Не получилось</h2><p id="stopText"></p><ol id="stopTips" hidden></ol>
   <div id="fault" hidden><label for="faultText">Не помогло? Пришлите эти данные тому, кто дал вам игру: по ним видно причину. В них только ошибка, браузер и видеокарта.</label><textarea id="faultText" readonly rows="6" spellcheck="false"></textarea><div class="go"><button class="btn main" id="faultCopy" type="button">Скопировать данные</button><button class="btn" id="faultAgain" type="button">Попробовать снова</button></div></div></div>
 </div></div>
+<script>I18N.dom(document.getElementById("table"))</script>
 <script>/*SCRIPT*/</script>
 </body>
 </html>

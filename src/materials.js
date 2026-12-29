@@ -5,37 +5,38 @@
 // look: цвет между a и b, shape капля или облачко, glow светится раскалённым, gloss блеск, loose как вразнобой лежит, flow течёт огненными реками, amber янтарная жидкость;
 // у жидкостей bond это солёность капли: 0 пресная, 1 рассол из только что растворённой крупинки, см. engine/wgsl/salt.js; leaves что остаётся вместо пара, с вероятностью солёности;
 // cool теряет градусов за шаг; life живёт столько шагов; fuel { over загорается, heat греется за шаг, top не жарче, steps горит шагов } горит; turns превращения: over/under порог, latent скрытая теплота, to во что.
+import './lang.js';
 export const GONE = 9000; // номер пустого места в списке кубиков
 
 export const MATERIALS = [
-  { key: 'water', name: 'Вода', rho: 1.00, grav: 1, cond: .10, rest: .93, visc: .70,
+  { key: 'water', name: I18N.t('Вода'), rho: 1.00, grav: 1, cond: .10, rest: .93, visc: .70,
     look: { a: [.07, .38, .80], b: [.18, .56, .94], shape: 'drop', foam: 1 },
     turns: [{ over: 100, latent: 330, to: 'steam', T: 135, phi: 1.3, bond: 0 }, { under: 0, latent: 60, to: 'ice', T: -8, bond: 1, phi: 1 }] },
-  { key: 'lava', name: 'Лава', rho: 2.30, shear: .22, coh: .60, bond: 1, grav: 1, cond: .10, grip: 1, burns: 1, thick: { at: 1150, per: 85 },
+  { key: 'lava', name: I18N.t('Лава'), rho: 2.30, shear: .22, coh: .60, bond: 1, grav: 1, cond: .10, grip: 1, burns: 1, thick: { at: 1150, per: 85 },
     look: { a: [.16, .09, .08], b: [.26, .143, .13], glow: 1, flow: 1, gloss: .3 }, turns: [{ under: 880, to: 'rock', bond: 1, phi: 1 }] },
-  { key: 'sand', name: 'Песок', rho: 1.60, shear: .40, mu: .80, coh: .015 /* только у слежавшегося, см. PACKED */, grav: 1, cond: .04, grip: 1,
+  { key: 'sand', name: I18N.t('Песок'), rho: 1.60, shear: .40, mu: .80, coh: .015 /* только у слежавшегося, см. PACKED */, grav: 1, cond: .04, grip: 1,
     look: { a: [.80, .67, .42], b: [.95, .84, .60], glow: 1, loose: .38 }, turns: [{ over: 1450, to: 'lava', T: 1200, bond: 1 }] },
-  { key: 'rock', name: 'Каменная крошка', rho: 2.30, shear: .45, mu: .95, coh: .28, grav: 1, cond: .06, grip: 1,
+  { key: 'rock', name: I18N.t('Каменная крошка'), rho: 2.30, shear: .45, mu: .95, coh: .28, grav: 1, cond: .06, grip: 1,
     look: { a: [.33, .32, .36], b: [.50, .49, .53], glow: 1, loose: .9, gloss: .2 }, turns: [{ over: 1120, to: 'lava', bond: 1 }] },
-  { key: 'ice', name: 'Ледяная крошка', rho: .92, shear: .45, mu: .45, coh: .30, bond: 1, grav: 1, cond: .08,
+  { key: 'ice', name: I18N.t('Ледяная крошка'), rho: .92, shear: .45, mu: .45, coh: .30, bond: 1, grav: 1, cond: .08,
     look: { a: [.62, .85, .97], b: [.86, .96, 1], loose: .8, gloss: .85 }, turns: [{ over: 0, latent: 60, to: 'water', T: 2, phi: 1, bond: 0 }] },
-  { key: 'steam', name: 'Пар', rho: .10, grav: -.35, cond: .12, rest: .6, gas: 1, cool: .14,
+  { key: 'steam', name: I18N.t('Пар'), rho: .10, grav: -.35, cond: .12, rest: .6, gas: 1, cool: .14,
     look: { a: [.83, .865, .892], b: [.918, .959, .989], shape: 'puff' }, turns: [{ under: 44, spread: 36, to: 'water', T: 36, bond: 0 }] },
-  { key: 'smoke', name: 'Дым', rho: .08, grav: -.45, cond: .02, rest: .6, gas: 1, cool: 5, life: 150, look: { a: [.192, .184, .192], b: [.288, .276, .288], shape: 'fade', glow: 1 } },
-  { key: 'chips', name: 'Щепки', rho: .55, shear: .35, mu: .80, grav: 1, cond: .05,
+  { key: 'smoke', name: I18N.t('Дым'), rho: .08, grav: -.45, cond: .02, rest: .6, gas: 1, cool: 5, life: 150, look: { a: [.192, .184, .192], b: [.288, .276, .288], shape: 'fade', glow: 1 } },
+  { key: 'chips', name: I18N.t('Щепки'), rho: .55, shear: .35, mu: .80, grav: 1, cond: .05,
     look: { a: [.55, .38, .20], b: [.74, .55, .33], glow: 1, loose: 1.4 }, fuel: { over: 300, heat: 9, steps: 70, to: 'smoke', T: 900 } },
-  { key: 'powder', name: 'Порох', rho: 1.30, shear: .40, mu: .75, grav: 1, cond: .32, grip: 1,
+  { key: 'powder', name: I18N.t('Порох'), rho: 1.30, shear: .40, mu: .75, grav: 1, cond: .32, grip: 1,
     look: { a: [.085, .08, .10], b: [.20, .185, .22], glow: 1, loose: .9 }, fuel: { over: 150, heat: 110, top: 1500, steps: 16, to: 'smoke', T: 1250 } },
-  { key: 'oil', name: 'Масло', rho: .80, grav: 1, cond: .06, rest: .93, visc: 1.4,
+  { key: 'oil', name: I18N.t('Масло'), rho: .80, grav: 1, cond: .06, rest: .93, visc: 1.4,
     look: { a: [.56, .33, .04], b: [.72, .47, .08], shape: 'drop', amber: 1, glow: 1 }, fuel: { over: 230, heat: 30, top: 1100, steps: 200, to: 'smoke', T: 950 } },
-  { key: 'soil', name: 'Земля', rho: 1.50, shear: .40, mu: .85, coh: .10, grav: 1, cond: .04, grip: 1,
+  { key: 'soil', name: I18N.t('Земля'), rho: 1.50, shear: .40, mu: .85, coh: .10, grav: 1, cond: .04, grip: 1,
     look: { a: [.30, .19, .11], b: [.47, .32, .20], glow: 1, loose: .7 }, turns: [{ over: 1400, to: 'lava', T: 1200, bond: 1 }] },
-  { key: 'salt', name: 'Соль', rho: 1.70, shear: .40, mu: .80, grav: 1, cond: .05, grip: 1,
+  { key: 'salt', name: I18N.t('Соль'), rho: 1.70, shear: .40, mu: .80, grav: 1, cond: .05, grip: 1,
     look: { a: [.86, .87, .92], b: [1, .99, .98], glow: 1, loose: .5, gloss: .45 } },
-  { key: 'brine', name: 'Солёная вода', rho: 1.08, bond: .35, grav: 1, cond: .10, rest: .93, visc: .70,
+  { key: 'brine', name: I18N.t('Солёная вода'), rho: 1.08, bond: .35, grav: 1, cond: .10, rest: .93, visc: .70,
     look: { a: [.05, .50, .54], b: [.20, .74, .70], shape: 'drop', foam: 1 },
     turns: [{ over: 104, latent: 330, to: 'steam', T: 135, phi: 1.3, bond: 0, leaves: 'salt' }, { under: -20, latent: 60, to: 'saltice', T: -28, bond: 1, phi: 1 }] },
-  { key: 'saltice', name: 'Солёный лёд', rho: .94, shear: .45, mu: .45, coh: .30, bond: 1, grav: 1, cond: .08,
+  { key: 'saltice', name: I18N.t('Солёный лёд'), rho: .94, shear: .45, mu: .45, coh: .30, bond: 1, grav: 1, cond: .08,
     look: { a: [.60, .88, .90], b: [.84, .98, .98], loose: .8, gloss: .8 }, turns: [{ over: -12, latent: 60, to: 'brine', T: -8, phi: 1, bond: .35 }] }
 ];
 export const M = Object.fromEntries(MATERIALS.map((m, i) => [m.key, i]));

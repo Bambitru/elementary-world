@@ -284,3 +284,16 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #noSteps{margin:0;color:var(--dim)}#steps:empty{display:none}.taping #hint,.taping #bar{display:none}
 @container(max-width:760px){#tape{width:calc(100cqw - 20px);padding:8px 10px;grid-template:"name copy pause stop" "time copy pause stop" "list list list list"/minmax(0,1fr) auto auto auto;gap:4px 8px}#tapeName{font-size:10px;line-height:1.35;white-space:normal}#tapeCopy span{display:none}#tapeCopy canvas{margin:0}#steps{margin-top:5px}#steps button{min-width:66px;padding:5px;font-size:12.5px}#steps canvas{width:26px;height:26px}}
 @container(max-height:480px){#tape{padding:6px 9px 5px}#steps canvas{width:22px;height:22px}#steps button{padding:4px 6px;gap:2px}}
+
+/* выбор языка */
+#langsName{margin:6px 2px -2px;font:400 11px/1.3 var(--pix);color:var(--hi)}
+#langs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#langs .btn{display:flex;align-items:center;gap:9px;padding:0 9px;height:40px;font-size:10px;text-align:left}#langs svg{width:27px;height:18px;flex:none;box-shadow:0 0 0 1px #0b1522}
+.touch #langs .btn{height:46px}#panel>.btn{line-height:1.3}
+html:not([data-ready]) #load>*{visibility:hidden}
+/* китайские знаки крупнее пиксельных букв, иначе их не прочесть */
+#game:lang(zh){--pix:"Press Start 2P","PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif}
+#game:lang(zh) .btn{font-size:14px;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif;font-weight:600}#game:lang(zh) #panel>.half{font-size:14px}#game:lang(zh) #bar button{font-size:14px}#game:lang(zh) .act,#game:lang(zh) #lull{font-size:14px}#game:lang(zh) #score small{font-size:12px}#game:lang(zh) #langs .btn{font:10px/1 var(--pix)}
+#langs [lang=zh-CN] span{font:600 15px/1 "PingFang SC","Microsoft YaHei","Noto Sans SC","Noto Sans CJK SC",sans-serif}
+@container(max-width:760px){#game:lang(zh) .btn{font-size:13px}#game:lang(zh) #bar button{font-size:12px}}
+@container(max-height:480px){#game:lang(zh) #bar button{font-size:11px}#game:lang(zh) .act,#game:lang(zh) #lull{font-size:12px}}

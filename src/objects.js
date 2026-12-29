@@ -2,6 +2,7 @@
 // rho плотность; crumb крошка; melt градусов; into во что плавится и с какой температурой; breaks скорость удара, от которой крошится; soft насколько быстро греется огнём; burns от скольких градусов горит само, catches как легко огонь переходит на соседний кубик, gone какая доля горящего сгорает за шаг; dust какая доля осколков исчезает под молотом;
 // wire проводит ток; magnetic тянется к магниту; thaws тает от соли; round катится шаром в полтора блока, как шар игрока; shape какие кубики есть у целого предмета; fixed стоит и ездит, как велит этап, силы его не двигают; fuse { at, sec } от такого жара загорается фитиль; blast { R, power } взрыв;
 // look: блеск, металл и собственный свет для красивой графики. Последний аргумент paint: включён ли предмет (нажатая кнопка светится)
+import './lang.js';
 import { M } from './materials.js';
 import { hash3 } from './math.js';
 import { PENALTY, SKINS } from './skins.js';
@@ -9,29 +10,29 @@ import { PENALTY, SKINS } from './skins.js';
 const NEVER = 1e9, rim = (x, y, z, n) => [x, y, z].filter(v => v === 0 || v === n - 1).length >= 2; // ребро предмета
 const HARD = { rho: 5, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .1, friction: .5, soft: 0 }; // не плавится и не бьётся
 export const KINDS = {
-  ball: { name: 'шар', rho: .16, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .55, friction: .7, look: { gloss: .44 },
+  ball: { name: I18N.t('шар'), rho: .16, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .55, friction: .7, look: { gloss: .44 },
     paint(x, y, z, n, h) { const c = n / 2 - .5, k = Math.floor((Math.atan2(z - c, x - c) / Math.PI + 1) * 3) % 2; return Math.abs(y - c) > n * .4 ? [250, 214, 70] : k ? [226 + h * 16, 58 + h * 14, 52] : [246, 240 + h * 8, 230]; } },
-  stone: { name: 'камень', rho: 2.3, crumb: M.rock, melt: 1120, into: [M.lava, 1230], breaks: 7.5, bounce: .12, friction: .4, soft: 2900,
+  stone: { name: I18N.t('камень'), rho: 2.3, crumb: M.rock, melt: 1120, into: [M.lava, 1230], breaks: 7.5, bounce: .12, friction: .4, soft: 2900,
     paint(x, y, z, n, h) { const g = (rim(x, y, z, n) ? 74 : 112) + h * 48 + (hash3(x >> 1, y >> 1, z >> 1) - .5) * 30; return [g, g, g + 6]; } },
-  boulder: { name: 'валун', rho: 2.6, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .1, friction: .8, soft: 0, round: 1,
+  boulder: { name: I18N.t('валун'), rho: 2.6, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .1, friction: .8, soft: 0, round: 1,
     paint(x, y, z, n, h) { const c = n / 2 - .5, k = hash3(x >> 1, y >> 1, z >> 1), s = Math.abs(Math.sin((x + y * 1.7 + z * .6) * .55 + k * 2)) < .16 ? -34 : 0, g = 128 + (k - .5) * 46 + h * 22 + s + (y - c) * 2; return [g + 14, g, g - 22]; } },
-  crate: { name: 'ящик', rho: .55, crumb: M.chips, melt: 330, into: [M.smoke, 820], breaks: 11, look: { gloss: .16 }, bounce: .2, friction: .45, soft: 2900, burns: 270, catches: .03, gone: .022, spread: .02,
+  crate: { name: I18N.t('ящик'), rho: .55, crumb: M.chips, melt: 330, into: [M.smoke, 820], breaks: 11, look: { gloss: .16 }, bounce: .2, friction: .45, soft: 2900, burns: 270, catches: .03, gone: .022, spread: .02,
     paint(x, y, z, n, h) { const p = y % 2 ? 10 : 0; return rim(x, y, z, n) ? [112 + h * 14, 76 + h * 10, 40] : [176 + h * 22 - p, 128 + h * 18 - p, 74 + h * 10]; } },
-  ice: { name: 'лёд', thaws: 1, rho: .92, crumb: M.ice, melt: 8, into: [M.water, 4], breaks: 5, look: { gloss: .92 }, bounce: .08, friction: .12, soft: 0, born: -12, scrap: .25, dust: .86,
+  ice: { name: I18N.t('лёд'), thaws: 1, rho: .92, crumb: M.ice, melt: 8, into: [M.water, 4], breaks: 5, look: { gloss: .92 }, bounce: .08, friction: .12, soft: 0, born: -12, scrap: .25, dust: .86,
     paint(x, y, z, n, h) { const g = h * 26 + (rim(x, y, z, n) ? 22 : 0); return [142 + g, 200 + g * .8, 224 + g * .6]; } },
-  iron: { name: 'железо', wire: 1, magnetic: 1, rho: 5, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .25, friction: .4, soft: 1400, spread: .15, look: { gloss: .9, metal: .55 },
+  iron: { name: I18N.t('железо'), wire: 1, magnetic: 1, rho: 5, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .25, friction: .4, soft: 1400, spread: .15, look: { gloss: .9, metal: .55 },
     paint(x, y, z, n, h, on) { const nail = [x, y, z].filter(v => v === 1 || v === n - 2).length >= 2 && !rim(x, y, z, n), g = nail ? 226 : rim(x, y, z, n) ? 92 + h * 10 : 146 + h * 16; return on ? rim(x, y, z, n) || h > .86 ? [170, 245, 255] : [96 + h * 30, 178 + h * 30, 236] : [g - 5, g, g + 7]; } },
-  gate: { name: 'ворота', fixed: 1, ...HARD, look: { gloss: .5 },
+  gate: { name: I18N.t('ворота'), fixed: 1, ...HARD, look: { gloss: .5 },
     paint(x, y, z, n, h) { const m = n >> 1; return rim(x, y, z, n) ? [66 + h * 10, 70 + h * 10, 82 + h * 10] : y === 1 || y === n - 2 ? (z === 1 || z === n - 2 ? [250, 206, 92] : [96 + h * 12, 100 + h * 12, 114 + h * 12]) : [(z % 2 ? 142 : 168) + h * 18, (z % 2 ? 84 : 102) + h * 12, 46 + h * 8]; } },
-  plate: { name: 'кнопка', fixed: 1, ...HARD, look: { gloss: .6, glow: 1 }, shape: (x, y, z, n) => y < 2 && x > 0 && z > 0 && x < n - 1 && z < n - 1,
+  plate: { name: I18N.t('кнопка'), fixed: 1, ...HARD, look: { gloss: .6, glow: 1 }, shape: (x, y, z, n) => y < 2 && x > 0 && z > 0 && x < n - 1 && z < n - 1,
     paint(x, y, z, n, h, on) { return on ? [92 + h * 20, 236, 116 + h * 16] : [232, 66 + h * 18, 52 + h * 12]; } },
-  lift: { name: 'поршень', fixed: 1, ...HARD, look: { gloss: .8, metal: .6 }, shape: (x, y, z, n) => y >= n - 2,
+  lift: { name: I18N.t('поршень'), fixed: 1, ...HARD, look: { gloss: .8, metal: .6 }, shape: (x, y, z, n) => y >= n - 2,
     paint(x, y, z, n, h) { return y === n - 1 && (x === 0 || z === 0 || x === n - 1 || z === n - 1) ? (x + z & 2 ? [248, 200, 46] : [44, 44, 52]) : [168 + h * 16, 176 + h * 16, 190 + h * 16]; } },
-  blade: { name: 'лопасть', fixed: 1, ...HARD, look: { gloss: .2 }, shape: (x, y, z, n) => y === n / 2 || y === n / 2 - 1,
+  blade: { name: I18N.t('лопасть'), fixed: 1, ...HARD, look: { gloss: .2 }, shape: (x, y, z, n) => y === n / 2 || y === n / 2 - 1,
     paint(x, y, z, n, h) { return x === n - 1 || z === 0 || z === n - 1 ? [104 + h * 14, 68 + h * 10, 38] : [(z % 2 ? 186 : 168) + h * 20, (z % 2 ? 134 : 118) + h * 16, 74 + h * 10]; } },
-  domino: { name: 'домино', ...HARD, rho: 1.5, stand: 1, bounce: .05, friction: .35, look: { gloss: .55 }, shape: (x, y, z, n) => (x === n / 2 || x === n / 2 - 1) && z > 0 && z < n - 1,
+  domino: { name: I18N.t('домино'), ...HARD, rho: 1.5, stand: 1, bounce: .05, friction: .35, look: { gloss: .55 }, shape: (x, y, z, n) => (x === n / 2 || x === n / 2 - 1) && z > 0 && z < n - 1,
     paint(x, y, z, n, h) { const a = z - 1, w = n - 3, dot = (y === 1 && (a === 0 || a === w)) || (y === n - 2 && (a === 0 || a === w)) || (n > 6 && (y === 3 || y === n - 4) && a === w >> 1); return dot ? [40, 44, 60] : [246 - h * 8, 240 - h * 8, 224 - h * 10]; } },
-  barrel: { name: 'бочка', ...HARD, rho: .9, breaks: 8.5, bounce: .1, friction: .6, soft: 2400, look: { gloss: .3 }, feel: .72, fuse: { at: 120, sec: .55 }, blast: { R: 3.3, power: 9 }, shape: (x, y, z, n) => Math.hypot(x - n / 2 + .5, z - n / 2 + .5) <= n * .46,
+  barrel: { name: I18N.t('бочка'), ...HARD, rho: .9, breaks: 8.5, bounce: .1, friction: .6, soft: 2400, look: { gloss: .3 }, feel: .72, fuse: { at: 120, sec: .55 }, blast: { R: 3.3, power: 9 }, shape: (x, y, z, n) => Math.hypot(x - n / 2 + .5, z - n / 2 + .5) <= n * .46,
     paint(x, y, z, n, h) { const c = n / 2 - .5, k = Math.floor((Math.atan2(z - c, x - c) / Math.PI + 1) * 4) % 2; return y === n - 1 && Math.hypot(x - c, z - c) < 1 ? [255, 226, 150] : y === 1 || y === n - 2 ? [92 + h * 10, 96 + h * 10, 108 + h * 10] : y === n / 2 || y === n / 2 - 1 ? [250, 188, 48] : [(k ? 190 : 164) + h * 16, 48 + h * 10, 38 + h * 8]; } }
 };
 export const paintOf = (kind, x, y, z, n, on) => { const c = KINDS[kind].paint(x, y, z, n, hash3(x, y, z), on); return (c[0] & 255) | (c[1] & 255) << 8 | (c[2] & 255) << 16; };

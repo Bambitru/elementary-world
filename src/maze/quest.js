@@ -1,4 +1,5 @@
 // Ход лабиринта: шар катится по клавишам, находит элементы, умения и ключи, открывает двери, пройденное падает, ошибка откатывает время
+import '../lang.js';
 import { G } from '../config.js';
 import { M } from '../materials.js';
 import { T } from '../stages/blocks.js';
@@ -40,7 +41,7 @@ export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, dra
   }
   const put = p => { const b = ball(); b.setEnabled(true); b.setTranslation({ x: p[0], y: p[1], z: p[2] }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); bodies.ball.s1 = null; };
   me.again = soft => { // комната с начала; soft: ошибка на аттракционе возвращает к его началу, а не ко входу в лабиринт
-    if (!me.on || me.state !== 'play') return; const p = part(); dig.setMeta(r.floor || 0); drop(p.id); matter.clear(); r = { ...calm(), floor: r.floor }; spawned.delete(p.id); spawn(p); me.mech.wake(); const camp = soft === true && me.camp && me.camp.part === me.part; put(camp ? me.camp.at : p.entry); if (!camp) screen.hint(p.hint || 'Комната с начала', 6000);
+    if (!me.on || me.state !== 'play') return; const p = part(); dig.setMeta(r.floor || 0); drop(p.id); matter.clear(); r = { ...calm(), floor: r.floor }; spawned.delete(p.id); spawn(p); me.mech.wake(); const camp = soft === true && me.camp && me.camp.part === me.part; put(camp ? me.camp.at : p.entry); if (!camp) screen.hint(p.hint || I18N.t('Комната с начала'), 6000);
   };
   const drop = id => { for (const o of [...bodies.list]) if (o && o.part === id) bodies.remove(o); };
 
@@ -71,7 +72,7 @@ export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, dra
     if (r.wantDash && me.skills.dash && r.cool <= 0 && r.face) { r.dash = .2; r.cool = 1; b.setLinvel({ x: r.face[0] * 14.5, y: Math.max(v.y, 1.2), z: r.face[1] * 14.5 }, true); bus.emit('dash', { x: t.x, y: t.y, z: t.z, power: 9 }); for (let i = 0; i < 26; i++) matter.add((t.x - r.face[0] * .8 + jitter(.6)) * S, (t.y + jitter(.6)) * S, (t.z - r.face[1] * .8 + jitter(.6)) * S, M.smoke, -r.face[0] * 5 * S, jitter(1) * S, -r.face[1] * 5 * S, 700); } r.wantDash = false;
     if (r.dash <= 0 && r.cool > .72 && h > speed() * 1.25) b.setLinvel({ x: v.x * .9, y: v.y, z: v.z * .9 }, true);
     if (me.skills.hover && me.held && r.air > .22 && (r.charge.hover ?? 1) > 0) { r.charge.hover = Math.max(0, (r.charge.hover ?? 1) - dt / 3.6); if (v.y < 5.2) b.applyImpulse({ x: 0, y: (g + 9) * dt * m, z: 0 }, true); for (let i = 0; i < 3; i++) matter.add((t.x + jitter(.4)) * S, (t.y - .85) * S, (t.z + jitter(.4)) * S, M.steam, jitter(.8) * S, -6 * S, jitter(.8) * S, 160); }
-    if (mud) { const sunk = Math.ceil(t.y - .75) - (t.y - .75); r.sink += dt; b.setLinvel({ x: clamp(v.x, -MUDDY.slow, MUDDY.slow), y: -MUDDY.sink, z: clamp(v.z, -MUDDY.slow, MUDDY.slow) }, true); if (l) { const n = [t.x + dir[0] * .95, t.z + dir[1] * .95], q = kindAt(n[0], t.y - .72, n[1]); if (q && q !== INK.MUD && !kindAt(n[0], t.y + .38, n[1])) b.setLinvel({ x: dir[0] * 2, y: 3.4, z: dir[1] * 2 }, true); } if (mudTop(t) - t.y > .3) me.fail('Трясина затянула шар'); if (sunk < 0) r.sink = 0; } else r.sink = Math.max(0, r.sink - dt * 2);
+    if (mud) { const sunk = Math.ceil(t.y - .75) - (t.y - .75); r.sink += dt; b.setLinvel({ x: clamp(v.x, -MUDDY.slow, MUDDY.slow), y: -MUDDY.sink, z: clamp(v.z, -MUDDY.slow, MUDDY.slow) }, true); if (l) { const n = [t.x + dir[0] * .95, t.z + dir[1] * .95], q = kindAt(n[0], t.y - .72, n[1]); if (q && q !== INK.MUD && !kindAt(n[0], t.y + .38, n[1])) b.setLinvel({ x: dir[0] * 2, y: 3.4, z: dir[1] * 2 }, true); } if (mudTop(t) - t.y > .3) me.fail(I18N.t('Трясина затянула шар')); if (sunk < 0) r.sink = 0; } else r.sink = Math.max(0, r.sink - dt * 2);
     blow(dt, b, t, m); erupt(dt, b, t);
   };
   const mudTop = t => { let y = Math.floor(t.y - .8); while (kindAt(t.x, y, t.z) === INK.MUD) y++; return y; };
@@ -101,14 +102,14 @@ export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, dra
   }
   me.storm = () => me.state === 'flight' ? .8 : Math.max((r.gust || 0) * .9, boost * .3); // насколько громко свистит ветер
   me.launch = () => { // взлетели: назад уже не перемотать, площадка под нами падает
-    if (me.state !== 'play' || !me.parts[me.part + 1]) return; const t = at(), next = me.parts[me.part + 1]; r.flight = soar([t.x, t.y, t.z], next.entry); me.state = 'flight'; me.fresh = true; for (const c of part().cells) falling.push({ cell: c, wait: .7 }); spawnSoon(next); screen.hint(`Летим: ${next.L.name}`, 3500); bus.emit('shot', { x: t.x, y: t.y, z: t.z, power: 12, quest: true }); };
+    if (me.state !== 'play' || !me.parts[me.part + 1]) return; const t = at(), next = me.parts[me.part + 1]; r.flight = soar([t.x, t.y, t.z], next.entry); me.state = 'flight'; me.fresh = true; for (const c of part().cells) falling.push({ cell: c, wait: .7 }); spawnSoon(next); screen.hint(I18N.t('Летим: {0}', next.L.name), 3500); bus.emit('shot', { x: t.x, y: t.y, z: t.z, power: 12, quest: true }); };
   bus.on('shot', e => { if (me.on && !e.quest && part().gun) { me.launch(); } });
   const spawnSoon = p => { if (!p.fills.length) spawn(p); };
 
   // ---------- двери, находки, обвал ----------
   const lacking = d => !d ? [] : d.keys ? KEYS.filter(k => !me.keys.includes(k)) : me.keys.includes(d.key) ? [] : [d.key];
   function pass(shut = true) { // шар вошёл в следующий отрезок: дверь закрылась, прошлое падает
-    if (lacking(part().door).length) return me.fail('Сначала найдите ключ'); const old = part(), next = me.parts[me.part + 1]; if (shut) { const [x0, x1, y0, y1, z0, z1] = next.gate, list = []; for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) list.push([x, y, z, next.L.wall]); dig.edit(list); }
+    if (lacking(part().door).length) return me.fail(I18N.t('Сначала найдите ключ')); const old = part(), next = me.parts[me.part + 1]; if (shut) { const [x0, x1, y0, y1, z0, z1] = next.gate, list = []; for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) list.push([x, y, z, next.L.wall]); dig.edit(list); }
     for (const q of old.take) if (!has(q) && ['element', 'skill'].includes(THINGS[q.what].kind)) gain(q); // проскочил мимо нужного: оно всё равно с шаром, иначе дальше не пройти
     drop(old.id); if (shut) for (const c of old.cells) falling.push({ cell: c, wait: old.cells.length > 1 ? Math.hypot(c[0] - next.cells[0][0], c[1] - next.cells[0][1]) * .28 : .1 }); start(me.part + 1); dig.forget(); r.floor = 0; me.fresh = true; if (next.L === old.L) bus.emit('press', { x: next.entry[0], y: next.entry[1], z: next.entry[2] });
   }
@@ -117,15 +118,15 @@ export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, dra
   }
   function door(t) {
     const d = part().door; if (!d || r.open) return; const [x0, x1, y0, y1, z0, z1] = d.box; if (t.x < x0 - 2.6 || t.x > x1 + 2.6 || t.z < z0 - 1.5 || t.z > z1 + 2.5) { r.asked = false; return; }
-    const lack = lacking(d); if (lack.length) { if (!r.asked) screen.hint(`Дверь заперта. Нужен ${THINGS[lack[0]].name.toLowerCase()}`, 4000); r.asked = true; return; }
-    const list = []; for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) list.push([x, y, z, 0]); dig.edit(list); r.open = true; screen.hint(d.keys ? 'Все пять ключей подошли!' : `${THINGS[d.key].name} подошёл, дверь открыта`, 4000); bus.emit('goal', { x: x0 + .5, y: y0 + 1, z: (z0 + z1 + 1) / 2 });
+    const lack = lacking(d); if (lack.length) { if (!r.asked) screen.hint(I18N.t('Дверь заперта. Нужен {0}', I18N.lower(THINGS[lack[0]].name)), 4000); r.asked = true; return; }
+    const list = []; for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) list.push([x, y, z, 0]); dig.edit(list); r.open = true; screen.hint(d.keys ? I18N.t('Все пять ключей подошли!') : I18N.t('{0} подошёл, дверь открыта', THINGS[d.key].name), 4000); bus.emit('goal', { x: x0 + .5, y: y0 + 1, z: (z0 + z1 + 1) / 2 });
   }
   const has = t => ({ gem: () => me.gems.includes(t.id), key: () => me.keys.includes(t.what), element: () => me.tools.includes(t.what), skill: () => me.skills[t.what] > t.before, end: () => !!me.done })[THINGS[t.what].kind]();
   function gain(q) { const thing = THINGS[q.what]; if (thing.kind === 'element') { me.tools = [...me.tools, q.what]; me.onTools(q.what); } else me.skills = { ...me.skills, [q.what]: Math.min(SPEED.length - 1, me.skills[q.what] + 1) }; screen.news(q.what, thing, thing.about); }
   function pick(t) {
     for (const q of part().take) {
       if (has(q) || Math.hypot(t.x - q.at[0], (t.y - q.at[1]) * .8, t.z - q.at[2]) > 1.35) continue; const thing = THINGS[q.what]; bus.emit('goal', { x: q.at[0], y: q.at[1], z: q.at[2], small: thing.kind === 'gem' });
-      if (thing.kind === 'end') { finish(q); return; } if (thing.kind === 'gem') { me.gems = [...me.gems, q.id]; screen.hint(`Кристалл! Уже ${me.gems.length} из ${me.total}`, 2600); } else if (thing.kind === 'key') { me.keys = [...me.keys, q.what]; screen.news(q.what, thing, 'Лежит в сумке и откроет дверь этой земли'); }
+      if (thing.kind === 'end') { finish(q); return; } if (thing.kind === 'gem') { me.gems = [...me.gems, q.id]; screen.hint(I18N.t('Кристалл! Уже {0} из {1}', me.gems.length, me.total), 2600); } else if (thing.kind === 'key') { me.keys = [...me.keys, q.what]; screen.news(q.what, thing, I18N.t('Лежит в сумке и откроет дверь этой земли')); }
       else gain(q); screen.quest(me.info()); onSave({ ...keepsake(), part: me.part });
     }
   }
@@ -150,7 +151,7 @@ export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, dra
     for (const [x, y, z] of part().icicles) { let q = r.icicles.find(a => a[0] === x); if (!q) { if (Math.abs(x - t.x) > 2.6) continue; q = [x, 0]; } const was = q[1], now = was + dt; r.icicles = [...r.icicles.filter(a => a[0] !== x), [x, now]]; if (was < .45) for (let i = 0; i < 2; i++) matter.add((x + jitter(1)) * S, (y - .7) * S, (z + jitter(3)) * S, M.ice, 0, -2 * S, 0, -8); if (was < .45 && now >= .45) for (const o of bodies.list) if (o && o.icicle === x && o.pinned) bodies.free(o); }
   }
   me.may = (id, p, dt, use) => { // достаёт ли элемент и осталось ли его
-    if (me.state !== 'play') return false; if (use) look.idle = 0; const t = at(); if (!p || Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z) > REACH) { if (use) screen.hint('Слишком далеко: подкатите шар ближе', 1800); return false; } const full = FULL[id]; if (!full) return true; const c = r.charge[id] ?? 1; if (c <= 0 || r.dry === id) { r.dry = id; if (use && !screen.hinting()) screen.hint(`${THINGS[id].name}: запас кончился, отпустите кнопку`, 1800); return false; } if (use) { r.charge[id] = Math.max(0, c - dt / full); r.spent = id; } return true;
+    if (me.state !== 'play') return false; if (use) look.idle = 0; const t = at(); if (!p || Math.hypot(p.x - t.x, p.y - t.y, p.z - t.z) > REACH) { if (use) screen.hint(I18N.t('Слишком далеко: подкатите шар ближе'), 1800); return false; } const full = FULL[id]; if (!full) return true; const c = r.charge[id] ?? 1; if (c <= 0 || r.dry === id) { r.dry = id; if (use && !screen.hinting()) screen.hint(I18N.t('{0}: запас кончился, отпустите кнопку', THINGS[id].name), 1800); return false; } if (use) { r.charge[id] = Math.max(0, c - dt / full); r.spent = id; } return true;
   };
   me.placed = o => { o.part = me.part; r.stones = [...r.stones, o.slot]; if (r.stones.length > 4) { const s = r.stones[0], q = bodies.list[s]; r.stones = r.stones.slice(1); if (q && q.kind === 'stone') bodies.remove(q); } };
   function refill(dt, using) { for (const k of [...me.tools, 'hover']) { if (using === k) continue; const c = r.charge[k] ?? 1; if (k !== 'hover' || r.air < .1) r.charge[k] = Math.min(1, c + dt / REFILL * (k === 'hover' ? 4 : 1)); if (r.dry === k && r.charge[k] > .12) r.dry = ''; } }
@@ -158,21 +159,21 @@ export function createQuest({ cfg, matter, bodies, camera, screen, bus, dig, dra
   // ---------- ошибка: время идёт назад само ----------
   me.fail = why => { if (me.state !== 'play' || me.back) return; me.backs++; me.back = { why, t: 0 }; screen.oops(why); bus.emit('oops', {}); };
   me.returned = ok => { me.back = null; boost = 0; trail = []; r.hot = 0; r.sink = 0; ready = clock; screen.oops(''); if (!ok) me.again(true); screen.quest(me.info()); };
-  bus.on('hit', e => { if (me.on && me.state === 'play' && e.power > 6.5 && (e.a === 'ball' && e.b === 'ice' || e.a === 'ice' && e.b === 'ball') && part().icicles.length) me.fail('Сосулька попала в шар'); });
-  bus.on('blast', e => { if (!me.on || me.state !== 'play') return; const t = at(); if (Math.hypot(t.x - e.x, t.y - e.y, t.z - e.z) < 3.4) me.fail('Шар стоял слишком близко к бочке'); });
+  bus.on('hit', e => { if (me.on && me.state === 'play' && e.power > 6.5 && (e.a === 'ball' && e.b === 'ice' || e.a === 'ice' && e.b === 'ball') && part().icicles.length) me.fail(I18N.t('Сосулька попала в шар')); });
+  bus.on('blast', e => { if (!me.on || me.state !== 'play') return; const t = at(); if (Math.hypot(t.x - e.x, t.y - e.y, t.z - e.z) < 3.4) me.fail(I18N.t('Шар стоял слишком близко к бочке')); });
 
   // ---------- шаг ----------
   me.step = dt => { // после шага физики
     if (!me.on) return; clock += dt; if (me.state !== 'done') me.time += dt; crumble(dt); if (me.state !== 'play') { if (r.flight && r.flight.t > .4 && !r.flight.left) { r.flight.left = true; } hud(dt); return; }
     const p = part(), t = at(), next = me.parts[me.part + 1]; settle(false); if (boost > .1 && Math.floor(clock * 24) !== Math.floor((clock - dt) * 24)) trail.push([t.x, t.y, t.z, clock]); while (trail.length && clock - trail[0][3] > .5) trail.shift(); const using = r.spent; r.spent = ''; refill(dt, using);
-    if (r.on && r.on.kind === T.MAGMA || matter.touch.burn > 5) { r.hot += dt; if (r.hot > .14) return me.fail(p.chase && p.chase.kind === 'lava' && r.hunt ? 'Лава догнала шар' : 'Шар сгорел в лаве'); } else r.hot = Math.max(0, r.hot - dt);
-    if (t.y < Math.min(p.low, floorNear(t) - 5)) return me.fail('Шар упал вниз');
+    if (r.on && r.on.kind === T.MAGMA || matter.touch.burn > 5) { r.hot += dt; if (r.hot > .14) return me.fail(p.chase && p.chase.kind === 'lava' && r.hunt ? I18N.t('Лава догнала шар') : I18N.t('Шар сгорел в лаве')); } else r.hot = Math.max(0, r.hot - dt);
+    if (t.y < Math.min(p.low, floorNear(t) - 5)) return me.fail(I18N.t('Шар упал вниз'));
     rides.step(dt, { p, r, t, pace: SPEED[Math.min(me.skills.speed, SPEED.length - 1)], fail: me.fail }); if (me.back) return; door(t); pick(t); if (me.state !== 'play') return; burning(dt); if (p.room === 'escape') tiles(dt, t); if (p.icicles.length) drip(dt, t);
     if (p.port && r.on && Math.hypot(t.x - p.port.at[0], t.z - p.port.at[1]) < p.port.r) return me.launch();
     if (next && !next.first && t.x > next.org[0] + 2.1 && t.y > next.floor - 1 && Math.abs(t.z - next.entry[2]) < 3) return pass(true); if (next && !spawned.has(next.id) && Math.hypot(next.entry[0] - t.x, next.entry[2] - t.z) < 26 && !next.first) spawnSoon(next); if (next && !next.first && !spawned.has(next.id) && t.x > next.org[0] - 1.2) spawn(next);
     r.firm = r.on && r.on.mid && !r.mud && !r.on.body && r.on.kind !== T.MAGMA && r.on.kind !== INK.CRUMBLE && r.on.kind !== INK.VENT && Math.hypot(ball().linvel().x, ball().linvel().z) < speed() * 1.2 ? r.firm + dt : 0; hud(dt);
   };
-  bus.on('hunt', e => { if (me.on) screen.hint(e.kind === 'boulder' ? 'Валун сорвался! Не останавливайтесь' : 'Пол плавится! Вперёд, не останавливайтесь', 3200); }); me.noise = () => me.on && me.state === 'play' ? rides.noise({ p: part(), r, t: at() }) : null;
+  bus.on('hunt', e => { if (me.on) screen.hint(e.kind === 'boulder' ? I18N.t('Валун сорвался! Не останавливайтесь') : I18N.t('Пол плавится! Вперёд, не останавливайтесь'), 3200); }); me.noise = () => me.on && me.state === 'play' ? rides.noise({ p: part(), r, t: at() }) : null;
   const floorNear = t => { const p = part(); return p.out === undefined ? p.floor : Math.min(p.floor, p.out); };
   function hud(dt) { ready += dt; if (Math.floor(clock * 4) !== Math.floor((clock - dt) * 4)) screen.quest(me.info()); }
   me.info = () => ({ id: part().L.id, land: part().L.name, part: me.part, parts: me.parts.length, time: me.time, backs: me.backs, keys: me.keys, skills: me.skills, gems: me.gems.length, all: me.total, charge: Object.fromEntries(me.tools.map(k => [k, r.charge[k] ?? 1])), hover: r.charge.hover ?? 1, boost });

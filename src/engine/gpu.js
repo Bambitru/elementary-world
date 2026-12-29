@@ -1,13 +1,14 @@
 // Доступ к видеокарте. Почему она не далась, говорит вид ошибки, слова для игрока в trouble.js
+import '../lang.js';
 import { cardOf } from '../blackbox.js';
 import { fault, kindOf } from '../trouble.js';
 
-const NAMES = { nvidia: 'NVIDIA', amd: 'AMD', intel: 'Intel, встроенная', apple: 'Apple', qualcomm: 'Qualcomm Adreno', arm: 'ARM Mali' };
+const NAMES = { nvidia: 'NVIDIA', amd: 'AMD', intel: I18N.t('Intel, встроенная'), apple: 'Apple', qualcomm: 'Qualcomm Adreno', arm: 'ARM Mali' };
 const WEAK = /intel|qualcomm|arm|img|imagination|samsung|google|mesa|microsoft/; // встроенные, телефонные и программные
 
 export function gpuKind(info, agent) { // weak: сетка крупнее, без сглаживания; windowsBuiltIn: можно подсказать, как включить мощную
   const vendor = (info && info.vendor || '').toLowerCase(), arc = vendor === 'intel' && /hp/.test(info.architecture || ''), weak = !arc && WEAK.test(vendor);
-  return { name: arc ? 'Intel Arc' : NAMES[vendor] || info && info.vendor || 'неизвестна', weak, windowsBuiltIn: weak && vendor === 'intel' && /Windows/.test(agent) };
+  return { name: arc ? 'Intel Arc' : NAMES[vendor] || info && info.vendor || I18N.t('неизвестна'), weak, windowsBuiltIn: weak && vendor === 'intel' && /Windows/.test(agent) };
 }
 
 const ask = power => navigator.gpu.requestAdapter({ powerPreference: power }), CORE = 'core-features-and-limits', olds = new WeakSet(); let opened = ''; // какую видеокарту дали в прошлый раз

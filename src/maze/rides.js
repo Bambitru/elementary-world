@@ -1,5 +1,6 @@
 // Ход аттракционов: пружины бросают шар точно на место, плиты разгоняют, потоки несут, валун и лава догоняют.
 // Состояние лежит в r (toss, push, hunt) и меняется только целиком: перемотка хранит старые копии
+import '../lang.js';
 import { M } from '../materials.js';
 import { T } from '../stages/blocks.js';
 import { clamp, jitter } from '../math.js';
@@ -47,7 +48,7 @@ export function createRides({ S, matter, bodies, bus, dig }) {
       const o = rock(p); if (!o) { r.hunt = { ...h, on: false, over: true }; return; } const q = o.rb.translation(), v = o.rb.linvel(); if (q.x > c.end) { r.hunt = { ...h, on: false, over: true }; return; }
       const gap = t.x - q.x, want = clamp(pace * .86 + (gap - c.gap) * 1.15, 1.6, 9.2) * Math.min(1, .25 + h.t * 1.6); o.rb.setLinvel({ x: v.x + clamp(want - v.x, -9 * dt, 9 * dt), y: v.y, z: (c.z - q.z) * 3 }, true); o.rb.setAngvel({ x: 0, y: 0, z: -v.x / RADIUS }, true); r.hunt = { ...h, t: h.t + dt, s: q.x };
       const x = Math.floor(q.x + 1), y = Math.floor(q.y), list = []; for (const a of [-1, 0, 1]) { const z = Math.floor(c.z) + a; if (dig.at(x, y, z) === c.smash) list.push([x, y, z, 0]); } if (list.length) { dig.edit(list); spray(70, x + .5, y + .5, c.z, M.sand, 20, [v.x * .7, 3, 0]); bus.emit('crack', { x: x + .5, y: y + .5, z: c.z, power: 60, kind: 'dig', what: c.smash }); } // порог крошится
-      if (Math.hypot(t.x - q.x, t.y - q.y, t.z - q.z) < RADIUS * 2 + .06) fail('Валун догнал шар'); return;
+      if (Math.hypot(t.x - q.x, t.y - q.y, t.z - q.z) < RADIUS * 2 + .06) fail(I18N.t('Валун догнал шар')); return;
     }
     const n = c.rows.length, front = c.rows[0].x + h.s, gap = t.x - front, speed = clamp(pace * .62 + (gap - c.gap) * .6, .8, 8) * Math.min(1, .3 + h.t * .7), s = Math.min(n, h.s + speed * dt), list = []; for (let i = Math.floor(h.s); i < Math.floor(s); i++) { const q = c.rows[i]; for (let z = q.z0; z <= q.z1; z++) if (dig.at(q.x, q.y, z)) list.push([q.x, q.y, z, T.MAGMA]); spray(5, q.x + .5, q.y + 1.3, q.z0 + Math.random() * (q.z1 - q.z0 + 1), M.lava, 1240, [0, 3.4, 0]); spray(3, q.x + .5, q.y + 1.5, (q.z0 + q.z1) / 2, M.smoke, 900, [0, 2, 0]); }
     if (list.length) dig.edit(list); r.hunt = { ...h, t: h.t + dt, s, on: s < n, over: s >= n };

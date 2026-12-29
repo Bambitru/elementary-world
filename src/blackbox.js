@@ -1,5 +1,6 @@
 // Чёрный ящик: на чём запущена игра и что она делала. Если она не открылась или сломалась, отсюда берётся текст: игрок его копирует и присылает.
 // В нём только ошибка, браузер и видеокарта. Ни имени, ни пути к файлу, ни сохранений
+import './lang.js';
 import { RELEASE } from './release.js';
 
 const LINES = 40, MOST = 5200; // сколько строк журнала помнить; длиннее этого текст не бывает: он должен пройти в мессенджер
@@ -20,7 +21,7 @@ export const systemOf = (platform, version) => { const n = parseInt(version, 10)
 async function computer(nav = navigator, win = window) {
   const d = nav.userAgentData, h = d && d.getHighEntropyValues ? await soon(d.getHighEntropyValues(['platformVersion', 'architecture', 'bitness', 'model', 'fullVersionList']), 800, {}) || {} : {}, list = (h.fullVersionList || d && d.brands || []).filter(b => !/not.?a.?brand/i.test(b.brand.replace(/[^a-z]/gi, ' '))).map(b => `${b.brand} ${b.version}`);
   return [`Браузер: ${list.join(', ') || '?'}`, `Полностью: ${clean(nav.userAgent, 260)}`, `Система: ${systemOf(h.platform || d && d.platform || nav.platform || '?', h.platformVersion || '')}${h.architecture ? `, ${h.architecture} ${h.bitness || ''}` : ''}${h.model ? ', ' + h.model : ''}`,
-    `Процессор: ядер ${nav.hardwareConcurrency || '?'}, память ${nav.deviceMemory ? (nav.deviceMemory >= 8 ? 'от ' : '') + nav.deviceMemory + ' ГБ' : '?'}`, `Экран: ${win.screen.width}×${win.screen.height}, масштаб ${+(win.devicePixelRatio || 1).toFixed(2)}, окно ${win.innerWidth}×${win.innerHeight}, касаний ${nav.maxTouchPoints || 0}`, `Язык: ${nav.language}. Открыта ${win.location.protocol === 'file:' ? 'из файла' : 'по ссылке'}${win.top !== win ? ', внутри другой страницы' : ''}`];
+    `Процессор: ядер ${nav.hardwareConcurrency || '?'}, память ${nav.deviceMemory ? (nav.deviceMemory >= 8 ? 'от ' : '') + nav.deviceMemory + ' ГБ' : '?'}`, `Экран: ${win.screen.width}×${win.screen.height}, масштаб ${+(win.devicePixelRatio || 1).toFixed(2)}, окно ${win.innerWidth}×${win.innerHeight}, касаний ${nav.maxTouchPoints || 0}`, `Язык: ${nav.language}, в игре ${I18N.lang}. Открыта ${win.location.protocol === 'file:' ? 'из файла' : 'по ссылке'}${win.top !== win ? ', внутри другой страницы' : ''}`];
 }
 
 export function createBox({ now = () => performance.now(), date = () => new Date(), look = webglOf, about = computer } = {}) {

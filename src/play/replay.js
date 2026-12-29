@@ -1,6 +1,7 @@
 // Показ записи, своей или чужой, этого этапа или другого: этап начинается заново, инструменты повторяют записанные нажатия, а шар, предметы и ворота едут по записанным местам.
 // Вода и песок при этом льются по-настоящему. Досмотрев до конца, показ стоит, пока его не закроют. По действиям можно ходить вперёд и назад: перед каждым из них остаётся закладка.
 // Мир игрока до показа лежит в своей закладке и возвращается, чем бы показ ни кончился
+import '../lang.js';
 import { squeeze, stepsOf, tapeOf } from './recorder.js';
 import { stageById } from '../stages.js';
 
@@ -16,7 +17,7 @@ export function createReplay({ game, screen, input, camera, tools, bodies }) {
     input.lock(true); lead(); screen.hint('', 0); screen.replay({ points: rec.points, list, total: rec.n, whose, stage: whose === 'guest' || game.stage !== home ? game.stage.n : 0 });
   };
   function clear() { if (run.shelf) run.shelf.drop(); run = null; me.rec = null; bodies.lead = null; game.mech.lead = game.twin.lead = null; tools.aim = null; me.slow = false; input.release(); input.lock(false); screen.replay(null); }
-  me.stop = () => { if (!run) return; const { kept, cam, tool, after, seen } = run; clear(); game.endShow(kept); Object.assign(camera.goal, cam); tools.choose(tool, true); if (after) after(seen); else screen.hint('Всё стоит так, как было до показа', 6000); };
+  me.stop = () => { if (!run) return; const { kept, cam, tool, after, seen } = run; clear(); game.endShow(kept); Object.assign(camera.goal, cam); tools.choose(tool, true); if (after) after(seen); else screen.hint(I18N.t('Всё стоит так, как было до показа'), 6000); };
   me.check = () => { if (run && (game.stage !== run.stage || !game.showing)) clear(); }; // ушли на другой этап: возвращать нечего
   me.at = () => run ? { n: run.now, i: run.list.findLastIndex((s, k) => s.from <= run.now && run.list.every((q, j) => j >= k || q.from <= run.now)), busy: !me.over && run.list.some(s => s.from <= run.now && s.to + 6 >= run.now), over: me.over, seeking: me.seeking } : null; // какое действие идёт сейчас
 
