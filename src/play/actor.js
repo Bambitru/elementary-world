@@ -17,8 +17,8 @@ export function createActor({ game, tools, input, camera, bodies, bus }) {
   P.ball = () => { const t = bodies.ball.rb.translation(); return { x: t.x, y: t.y, z: t.z }; };
   function* glide(to, k = GLIDE) { const from = spot || to; if (spot && Math.hypot(...to.map((v, a) => v - spot[a])) < .05) { yield; return; } /* уже на месте */ for (let i = 1; i <= k; i++) { spot = to.map((v, a) => from[a] + (v - from[a]) * ease(i / k)); yield; } spot = to; } // курсор едет, а не прыгает: за ним можно уследить
 
-  P.use = function* (id, points, n) { // держать нажатым и вести по точкам, у каждой n шагов
-    if (tools.id !== id) tools.choose(id, true); yield* glide(points[0]); press(false); for (const p of points) { const k = Math.min(6, n >> 1); if (p !== points[0]) yield* glide(p, k); spot = p; yield* P.wait(p === points[0] ? n : n - k); } let_(); yield;
+  P.use = function* (id, points, n, high = false) { // держать нажатым и вести по точкам, у каждой n шагов. high: лить на то, что под курсором, с его высоты
+    if (tools.id !== id) tools.choose(id, true); yield* glide(points[0]); if (high) { yield; yield; } press(high); for (const p of points) { const k = Math.min(6, n >> 1); if (p !== points[0]) yield* glide(p, k); spot = p; yield* P.wait(p === points[0] ? n : n - k); } let_(); yield;
   };
   P.blow = function* (from, to, test, most) { // ветер: нажать там, откуда дуть, повести и держать, пока не сработает
     if (tools.id !== 'wind') tools.choose('wind', true); yield* glide(from); press(true); yield; yield* glide(to); for (let i = 0; i < most && !test(); i++) yield; let_(); yield;
