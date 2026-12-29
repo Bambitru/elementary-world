@@ -18,7 +18,7 @@ export function createReplay({ game, screen, input, camera, tools, bodies }) {
     input.lock(true); lead(); screen.hint('', 0); screen.replay({ points: rec.points, list, total: rec.n, whose, stage: whose === 'guest' || game.stage !== home ? game.stage.n : 0 });
   };
   function clear() { if (run.shelf) run.shelf.drop(); run = null; me.rec = null; bodies.lead = null; game.mech.lead = game.twin.lead = null; tools.aim = null; me.slow = false; input.release(); input.lock(false); screen.replay(null); }
-  me.stop = () => { if (!run) return; const { kept, cam, tool, after, seen } = run; clear(); game.endShow(kept); Object.assign(camera.goal, cam); tools.choose(tool, true); if (after) after(seen); else screen.hint(I18N.t('Всё стоит так, как было до показа'), 6000); };
+  me.stop = () => { me.check(); /* с тех пор могли уйти на другой этап */ if (!run) return; const { kept, cam, tool, after, seen } = run; clear(); game.endShow(kept); Object.assign(camera.goal, cam); if (game.tools.includes(tool)) tools.choose(tool, true); if (after) after(seen); else screen.hint(I18N.t('Всё стоит так, как было до показа'), 6000); };
   me.check = () => { if (run && (game.stage !== run.stage || !game.showing)) clear(); }; // ушли на другой этап: возвращать нечего
   me.at = () => run ? { n: run.now, i: run.list.findLastIndex((s, k) => s.from <= run.now && run.list.every((q, j) => j >= k || q.from <= run.now)), busy: !me.over && run.list.some(s => s.from <= run.now && s.to + 6 >= run.now), over: me.over, seeking: me.seeking } : null; // какое действие идёт сейчас
 

@@ -135,3 +135,6 @@ test('на Луне шар долго подпрыгивает: пробел, н
   const w = start(29), b = w.bodies.ball.rb; w.step(20); const jump = early => { b.setTranslation({ x: W.parts[29].org[0] + 3, y: W.parts[29].floor + .77, z: W.parts[29].org[2] + 8.5 }, true); b.setLinvel({ x: 0, y: 2.4, z: 0 }, true); w.step(Math.round((1.2 - early) * 60)); w.q.leap(true); w.step(2); w.q.leap(false); let top = 0; for (let i = 0; i < 40; i++) { w.step(1); top = Math.max(top, b.linvel().y); } return top; }; // подскок длится 1,2 с
   assert.ok(jump(.3) > 5, 'нажали за треть секунды до касания'); assert.ok(jump(.65) < 2.5, 'нажали слишком рано: прыжка быть не должно');
 });
+test('«Открыть всё» в лабиринте не меняет сумку и не уводит из него', () => {
+  for (const save of [emptySave(), { ...emptySave(), best: { pit: 900, rubble: 900 } }]) { const w = walker({ RAPIER, makeConfig, createBus, createBodies, createCamera, createGame, DT }); w.game.save = save; w.game.load('maze'); const was = [...w.game.tools]; for (const on of [true, false]) { w.game.openAll(on); assert.equal(w.game.stage.id, 'maze'); assert.deepEqual(w.game.tools, was, String(on)); } }
+});

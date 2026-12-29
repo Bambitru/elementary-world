@@ -23,3 +23,6 @@ test('в FUN-режиме подсказка говорит только о ег
   const first = (fun, ways = {}) => { const r = rig('pit', { fun, save: { all: true, ways: { pit: ['water'] }, fun: { on: fun, best: {}, ways } } }); r.tips.ask(); return r.screen.said(); };
   assert.match(first(true), /лаву/); assert.match(first(true, { pit: ['lava'] }), /камень/); assert.match(first(true, { pit: ['lava', 'stone'] }), /лаву/, 'нашёл всё: снова первый'); assert.match(first(false, { pit: ['lava'] }), /песок/);
 });
+test('на том же этапе сменили режим: подсказка начинает сначала и говорит о новых материалах', () => {
+  const r = rig('pit', { fun: false, save: { all: true, ways: {}, fun: { best: {}, ways: {} } } }); r.tips.ask(); r.tips.ask(); assert.ok(r.tips.spots().length); r.game.fun = true; assert.equal(r.tips.spots().length, 0, 'стрелки прежнего режима остались'); r.tips.ask(); assert.match(r.screen.said(), /лаву/); assert.equal(r.tips.level, 1);
+});

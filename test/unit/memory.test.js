@@ -48,5 +48,5 @@ test('некуда записать: игра знает об этом и не �
 import { openVault } from '../../src/memory.js';
 test('ящик для больших записей: хранит как есть, а закрытая или молчащая база игру не останавливает', async () => {
   const base = box(), v = openVault({ base }), r = { v: 1, cubes: new Uint8Array([1, 2, 3]) }; await v.set('страна', r); assert.deepEqual((await openVault({ base }).get('страна')).cubes, r.cubes); assert.equal(await v.get('нет'), null);
-  assert.equal(await openVault({ base: box({}, { dead: true }) }).get('страна'), null); assert.equal(await openVault({ base: box({}, { silent: true }), wait: 20 }).get('страна'), null); await assert.rejects(openVault({ base: box({}, { dead: true }) }).set('страна', r));
+  assert.equal(await openVault({ base: box({}, { dead: true }) }).get('страна'), undefined, 'не ответила: это не «записи нет»'); assert.equal(await openVault({ base: box({}, { silent: true }), wait: 20 }).get('страна'), undefined); await assert.rejects(openVault({ base: box({}, { dead: true }) }).set('страна', r));
 });

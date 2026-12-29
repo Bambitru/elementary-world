@@ -43,7 +43,7 @@ export function createTravel({ cfg, matter, bodies, camera, screen, bus }) {
       me.yards.delete(p.id); const own = bodies.list.filter(o => o && o.yard === p.id); me.stash = { ...me.stash, [p.id]: bodies.pick(own) }; for (const o of own) bodies.remove(o); } }
   }
   function lay(p) { // первый раз выкладываем игрушки места, а потом возвращаем их такими, какими оставили
-    me.yards.add(p.id); if (me.been.has(p.id)) { const { [p.id]: own = [], ...rest } = me.stash; me.stash = rest; bodies.lay(own); return; } me.been = new Set(me.been).add(p.id); for (const b of p.toys.bodies || []) { const o = bodies.make(...b); if (o) o.yard = p.id; } for (const [box, m, T] of p.toys.fills || []) matter.fill(box, M[m], T); for (const [box, m, T] of p.toys.big || []) matter.fill(box, M[m], T, true); }
+    const { [p.id]: own = [], ...rest } = me.stash; if (own.length > bodies.list.filter(o => !o).length) return; /* предметов и так полно: игрушки подождут, а не пропадут */ me.yards.add(p.id); if (me.been.has(p.id)) { me.stash = rest; bodies.lay(own); return; } me.been = new Set(me.been).add(p.id); for (const b of p.toys.bodies || []) { const o = bodies.make(...b); if (o) o.yard = p.id; } for (const [box, m, T] of p.toys.fills || []) matter.fill(box, M[m], T); for (const [box, m, T] of p.toys.big || []) matter.fill(box, M[m], T, true); }
   function name() { const t = camera.target, p = placeAt(t.tx, t.tz); if (p === me.place || camera.travelling) return; me.place = p; if (p) screen.place(p); }
 
   // ---------- гейзеры, трубы, ворота ----------

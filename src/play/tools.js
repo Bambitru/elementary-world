@@ -19,7 +19,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
   me.bends = (id = me.id) => !!FORCE[id]; /* меняется ли у инструмента сила */ me.over = () => !!matter.pick || !!bodies.ray(camera.eye, camera.ray(input.x, input.y)); // есть ли под курсором остров
   me.setForce = k => { input.mode = k; }; // сила, которую включили касанием инструмента
   me.choose = (id, quiet) => { if (id !== me.id) me.setForce(1); me.id = id; gust = iron = null; drop(); screen.picked(id); if (!quiet) screen.hint(screen.toolPrice(id, game.priceOf(id), me.how ? me.how() : '', !!game.stage.pour && !!POUR[id])); };
-  me.twice = false; me.reset = () => { me.twice = false; tapped = -1e9; hold = null; kick = null; cursor = null; sweep = null; gust = iron = null; pourY = game.stage.pour ? game.stage.pour.y : 4; bodies.held = null; };
+  me.twice = false; me.reset = () => { me.twice = false; tapped = -1e9; hold = null; kick = null; cursor = null; sweep = null; gust = iron = null; pourY = game.stage.pour ? game.stage.pour.y : 4; field.spot = null; /* место струи было на прежнем этапе: до первого шага его рисовать негде */ bodies.held = null; };
   input.onWheel = dy => { if (!hold) return false; hold.h = Math.max(LOW, Math.min(5, hold.h - dy * .003)); return true; };
 
   function upright(o) { // костяшку держим стоймя, лицом вдоль ближайшей стороны света

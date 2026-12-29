@@ -10,8 +10,9 @@ export const shelf = (name = 'elementary-world') => { // IndexedDB как ящи
 };
 
 // Большие записи, например страна с постройками: только в базе, localStorage для них мал
+// get: null, если записи нет, и undefined, если база не ответила: тогда она, может быть, цела, и забывать о ней нельзя
 export function openVault({ base = shelf(), wait = 2500 } = {}) {
-  return { set: (k, v) => base.write(k, () => v), async get(k) { let timer; const all = await Promise.race([base.read([k]), new Promise(ok => { timer = setTimeout(ok, wait, null); })]).catch(() => null); clearTimeout(timer); return all && all[k] || null; } };
+  return { set: (k, v) => base.write(k, () => v), async get(k, most = wait) { let timer; const all = await Promise.race([base.read([k]), new Promise(ok => { timer = setTimeout(ok, most, null); })]).catch(() => null); clearTimeout(timer); return all ? all[k] || null : undefined; } };
 }
 
 // keys: { ключ: как сложить две записи, новую и старую }, null: побеждает новая

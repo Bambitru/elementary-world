@@ -184,7 +184,7 @@ export function createMatter(gpu, cfg) {
     write(buf.par, new Float32Array(RANGE()), SLOT_TAPE * PAR); write(buf.par, new Uint32Array([slot, 0]), SLOT_TAPE * PAR + 20); const en = dev.createCommandEncoder(), p = me.cold ? null : en.beginComputePass(); if (p) { runner(p)(to.take, SLOT_TAPE, 'cubes'); p.end(); } // пока веществ не было, копировать нечего, только счёт
     en.copyBufferToBuffer(buf.cnt, 0, to.many, slot * 16, 16); dev.queue.submit([en.finish()]);
   }
-  me.snap = slot => copy(REEL, slot); me.restore = (a, b, orgA, orgB) => back(REEL, a, b, orgA, orgB);
+  const had = []; /* какие вещества были в каждом снимке: комнату могли очистить уже после него */ me.snap = slot => { had[slot] = [me.kinds, me.salty, me.grains]; copy(REEL, slot); }; me.restore = (a, b, orgA, orgB) => { const [kinds = 0, salty = false, grains = false] = had[a] || []; me.kinds |= kinds; me.salty ||= salty; me.grains ||= grains; back(REEL, a, b, orgA, orgB); };
   // Закладка: все кубики, и те, что ещё ждут появления. Мест два: 0 для «Вернуть» и показа, 1 для памяти страны
   const put_ = (to, slot) => { copy(to, slot); return { slot, n: Math.min(to.cap, seen.n + born), org: [...org], salty: me.salty, grains: me.grains, kinds: me.kinds, wait: reqF.slice(0, reqN * 8), line: backlog.map(a => [...a]) }; };
   me.keep = slot => put_(SHELF, slot);
