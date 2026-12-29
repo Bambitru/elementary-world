@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openGPU, secondGPU } from '../../src/engine/gpu.js';
+import { needOf } from '../../src/player.js'; import { stageById } from '../../src/stages.js';
 import { launch } from '../../src/launch.js';
 import { cardOf, clean, createBox, systemOf } from '../../src/blackbox.js';
 import { WORDS, fault, hiddenOf, kindOf, noneOf } from '../../src/trouble.js';
@@ -100,3 +101,5 @@ test('видеокарту не дали, а WebGL на ней работает:
   for (const soft of ['', 'нет', 'ошибка: x', 'ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))', 'ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11)', 'llvmpipe (LLVM 15)']) assert.match(hiddenOf(chrome, soft)[2][0], /аппаратное ускорение/, soft);
   assert.match(hiddenOf({ userAgent: 'Mozilla/5.0 (Linux; Android 15) Chrome/136.0.0.0 Mobile' }, 'Adreno (TM) 740')[2][0], /Откройте игру в Chrome/, 'на телефоне советы прежние');
 });
+test('программа понадобилась раньше, чем собралась: собираем на месте, готовая потом её не подменяет', async () => { const a = card(), g = await openGPU(), now = { here: true }; let asked = 0; a.dev.createComputePipeline = () => { asked++; return now; }; const p = g.attempt(() => program(g, 'раз')), h = program(g, 'раз'); assert.equal(h.p, now); await p; await later(10); assert.equal(h.p, now); assert.equal(asked, 1); });
+test('этап говорит, что ему нужно до первого кадра', () => { const need = id => needOf(stageById(id)); assert.equal(need('pit'), ''); assert.equal(need('lava'), 'core'); for (const id of ['chain', 'pump', 'geyser', 'sandbox', 'maze']) assert.equal(need(id), 'all', id); });

@@ -15,11 +15,12 @@ export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, 
   const dress = p => { if (me.light && p.setLight) p.setLight(me.light, offscreen); }; me.setLight = name => { me.light = name; for (const p of Object.values(made)) dress(p); }; // время суток
   const hiring = {}; // художник собирается один раз, даже если на кнопку нажали дважды
   const hire = name => hiring[name] ||= gpu.attempt(() => (name === 'rich' ? createRich : createSimple)(gpu, cfg, matter, { fmt, smooth, effects, faces })).then(p => { if (map) p.setGround(map, stage); dress(p); if (w) p.resize(w, h); made[name] = p; });
+  const plain = () => { if (!made.simple) hire('simple').catch(e => { console.warn('простая картинка не подошла:', e.message); gpu.error = ''; }); return made.simple; }; // простую собираем, только когда она понадобилась: показать тепло или нарисовать в крошечном окне
   me.setGround = (m, s) => { map = m; stage = s; me.light = ''; effects.clear(); faces.set(m, lightOf(s).sun); for (const p of Object.values(made)) p.setGround(map, stage); };
   me.dug = list => { for (const [x, , z] of list) faces.touch(x, z); faces.refresh(); for (const p of Object.values(made)) if (p.dug) p.dug(list); }; // блоки земли изменились
   let paned = false; me.tumble = (x, z) => { paned = faces.tumble(x, z); }; // кусок лабиринта отвалился: зовут, пока блоки ещё на месте
   me.bare = (x, z) => { const list = []; for (let a = x; a < x + 16; a++) for (let c = z; c < z + 16; c++) list.push([a, 0, c]); for (const p of Object.values(made)) { if (p.dug) p.dug(list); if (paned && p.glass) p.glass(); } paned = false; }; // блоков уже нет: трава и стёкла уходят вместе с ними
-  me.choose = async on => { if (on) try { await hire('rich'); } catch (e) { me.refused = e.message; gpu.error = ''; return; } me.rich = on; tune.reset({ best: top(), low: LOW, goal: GOAL[mode()] }); }; // не подошла видеокарте: остаёмся с простой
+  me.choose = async on => { try { await hire(on ? 'rich' : 'simple'); } catch (e) { if (on) me.refused = e.message; else if (!made.rich) throw e; gpu.error = ''; return; } me.rich = on; tune.reset({ best: top(), low: LOW, goal: GOAL[mode()] }); }; // не подошла видеокарте: остаёмся с простой
   me.resize = () => {
     const k = Math.min(Math.max(.5, ratio() * (offscreen ? 1 : tune.sharp)), Math.sqrt(MOST[mode()] / Math.max(1, canvas.clientWidth * canvas.clientHeight))), a = Math.max(2, Math.round(canvas.clientWidth * k)), c = Math.max(2, Math.round(canvas.clientHeight * k)); if (a === w && c === h) return; w = a; h = c; canvas.width = w; canvas.height = h; if (off) off.destroy();
     off = offscreen ? dev.createTexture({ size: [w, h], format: fmt, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC }) : null; for (const p of Object.values(made)) p.resize(w, h);
@@ -31,11 +32,11 @@ export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, 
     faces.step(view.seconds || 0); if (me.rich) effects.step(view.seconds || 0); else effects.clear();
     matter.write(matter.buf.body, view.bodies.data); const en = dev.createCommandEncoder(); matter.light(en, { nb: view.bodies.nb, blend: view.blend, eye: view.eye.map(v => v * cfg.S), dir: view.dir }); let grab = null;
     if (!lite) {
-      const out = offscreen ? off : ctx.getCurrentTexture(), p = me.rich && !view.heat && made.rich.minimum() ? made.rich : made.simple; p.paint(en, out.createView(), view, matter.stamp(null, 3) || {});
+      const out = offscreen ? off : ctx.getCurrentTexture(), able = me.rich && made.rich.minimum(), p = able && !view.heat ? made.rich : plain() || (able ? made.rich : null); /* пока простая собирается, рисует красивая */ if (p) p.paint(en, out.createView(), view, matter.stamp(null, 3) || {});
       if (shot) { const row = Math.ceil(w * 4 / 256) * 256; grab = { b: gpu.buffer(row * h, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST), row, w, h }; en.copyTextureToBuffer({ texture: out }, { buffer: grab.b, bytesPerRow: row }, [w, h]); }
     }
     const back = matter.readback(en); dev.queue.submit([en.finish()]); if (back) matter.collect(back);
     if (grab) grab.b.mapAsync(1).then(() => shot({ data: new Uint8Array(grab.b.getMappedRange()).slice(), bpr: grab.row, W: grab.w, H: grab.h, fmt }));
   };
-  await hire('simple'); await me.choose(rich && !gpu.old); return me;
+  await me.choose(rich && !gpu.old); if (!me.rich) await hire('simple'); return me;
 }

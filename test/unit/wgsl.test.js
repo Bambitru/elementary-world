@@ -13,7 +13,7 @@ const bits = names => new Proxy({}, { get: (o, k) => 1 << Math.max(0, names.inde
 for (const k of ['GPUBufferUsage', 'GPUTextureUsage', 'GPUShaderStage', 'GPUMapMode', 'GPUColorWrite']) globalThis[k] ||= bits(USE);
 const any = () => new Proxy(function () { }, { get: (o, k) => k === 'then' ? undefined : k === Symbol.toPrimitive ? () => 0 : k === 'length' ? 0 : any(), set: () => true, apply: () => any() }); // видеокарта понарошку: на всё согласна
 async function programs(S) {
-  const all = new Map(), gpu = { dev: any(), timing: true, weak: false, buffer: () => any(), attempt: async f => f(), module: (code, label) => { all.set(code, label); return {}; }, pipeline: () => ({ p: any() }) }, cfg = makeConfig(S), matter = createMatter(gpu, cfg);
+  const all = new Map(), gpu = { dev: any(), timing: true, weak: false, buffer: () => any(), attempt: async f => f(), module: (code, label) => { all.set(code, label); return {}; }, pipeline: () => ({ p: any() }) }, cfg = makeConfig(S), matter = createMatter(gpu, cfg); matter.wake('all');
   for (const paint of [createRich, createSimple]) for (const smooth of [true, false]) await paint(gpu, cfg, matter, { fmt: 'bgra8unorm', smooth, effects: createEffects(createBus()), faces: createFaces(gpu.dev, gpu.buffer) }); return all;
 }
 

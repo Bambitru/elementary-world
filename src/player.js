@@ -13,14 +13,14 @@ import { createTouch } from './ui/touch.js';
 import { createTapes } from './ui/tapes.js';
 import { copyText } from './ui/copy.js';
 import { createInput } from './play/input.js';
-import { createGame } from './play/game.js';
+import { createGame, firstOf } from './play/game.js';
 import { createTools } from './play/tools.js';
 import { createActor } from './play/actor.js';
 import { createTips } from './play/tips.js';
 import { createReplay } from './play/replay.js';
 import { createTempo } from './play/tempo.js';
-import { MAZE, SANDBOX } from './stages.js';
-import { funOn, isOpen, readSave, sealed } from './score.js';
+import { MAZE, SANDBOX, stageById } from './stages.js';
+import { emptySave, funOn, isOpen, readSave, sealed } from './score.js';
 import { readKeep } from './play/keepsake.js';
 import { expose } from './testkit.js';
 import { createEars } from './sound/ears.js';
@@ -31,12 +31,16 @@ import { jitter } from './math.js';
 import { RELEASE } from './release.js';
 
 // n: какой по счёту игрок; seat: его место на странице; room: общее для всех, что знает main.js
+export function needOf(stage) { // что нужно этапу с первого шага: '' ничего, 'core' вещества, 'all' и соль, ток, насосы, переезд окна
+  if (!stage || stage.world || stage.power || stage.gear) return 'all'; return !stage.fills.length ? '' : stage.fills.some(f => /salt|brine/.test(f[1])) ? 'all' : 'core';
+}
 export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
   const { query, TEST, LIVE, FLIGHT, hardware, remember, store } = room, hw = hardware(), S = hw.coarse || n ? 3 : +query.get('s') || (gpu.weak ? 3 : 4), cfg = makeConfig(S === 4 ? 4 : 3), canvas = screen.el('view'), bus = createBus(), camera = createCamera(), SAVE = room.saves[n];
   gpu.progress = screen.loading; const smooth = query.has('smooth') ? query.get('smooth') === '1' : undefined, rich = query.has('rich') ? query.get('rich') !== '0' : hw.rich !== false;
-  const matter = await gpu.attempt(() => createMatter(gpu, cfg)), draw = await createDraw(gpu, cfg, matter, canvas, { offscreen: !LIVE, smooth, rich, bus });
+  const save = LIVE ? readSave(store.get(SAVE)) : undefined, start = save || emptySave(), usual = firstOf(start, funOn(start)), opening = n ? usual : query.get('stage') || hw.stage || usual, awake = !LIVE || gpu.gentle ? 'all' : needOf(stageById(opening)); // с какого этапа начнём и какие программы ему нужны сразу
+  const matter = await gpu.attempt(() => { const m = createMatter(gpu, cfg); if (awake) m.wake('core'); if (awake === 'all') m.wake('rest'); return m; }); matter.cold = !awake; const draw = await createDraw(gpu, cfg, matter, canvas, { offscreen: !LIVE, smooth, rich, bus });
   const bodies = createBodies({ RAPIER: rapier, cfg, spit: matter.add, bus }); bodies.origin = matter.origin; const input = createInput(canvas, camera);
-  const game = createGame({ cfg, matter, bodies, draw, camera, screen, bus, save: LIVE ? readSave(store.get(SAVE)) : undefined, onSave: s => { if (LIVE) store.set(SAVE, sealed(s)); }, defer: LIVE ? build => { screen.wait(game.building || I18N.t('Строю страну…')); requestAnimationFrame(() => setTimeout(() => { build(); requestAnimationFrame(() => setTimeout(screen.ready, 60)); }, 40)); } : null, soon: LIVE ? fn => setTimeout(fn, 400) : null });
+  const game = createGame({ cfg, matter, bodies, draw, camera, screen, bus, save, onSave: s => { if (LIVE) store.set(SAVE, sealed(s)); }, defer: LIVE ? build => { screen.wait(game.building || I18N.t('Строю страну…')); requestAnimationFrame(() => setTimeout(() => { build(); requestAnimationFrame(() => setTimeout(screen.ready, 60)); }, 40)); } : null, soon: LIVE ? fn => setTimeout(fn, 400) : null });
   const COUNTRY = SAVE + '-country'; if (LIVE) { game.country = readKeep(await room.vault.get(COUNTRY)); game.onKeep = r => room.vault.set(COUNTRY, r); game.onTape = (id, t) => room.vault.set(`${SAVE}-tape-${id}`, t); game.fetchTape = id => room.vault.get(`${SAVE}-tape-${id}`); game.haunted(); game.onGuest = (k, line) => room.vault.set(`${SAVE}-guest-${k}`, line); game.fetchGuest = k => room.vault.get(`${SAVE}-guest-${k}`); game.onTake = (k, t) => room.vault.set(`${SAVE}-take-${k}`, t); game.fetchTake = k => room.vault.get(`${SAVE}-take-${k}`); } // страна помнит постройку, этапы помнят лучшее прохождение, свои попытки и чужие записи лежат рядом
   const map = createMap(seat, { onGo: p => game.travel.go(p), onPoint: (x, z) => game.travel.go({ x, z, yaw: camera.goal.yaw, pitch: Math.max(.45, camera.goal.pitch), dist: Math.max(24, Math.min(70, camera.goal.dist)) }) });
   const tools = createTools({ cfg, matter, bodies, camera, input, game, screen, bus }), pace = createPace(), rewind = createRewind({ matter, bodies, snap: cfg.snap, meta: { get: game.meta, set: game.setMeta } });
@@ -99,22 +103,27 @@ export async function createPlayer({ n, seat, screen, gpu, rapier, room }) {
     if (!back) sizzle(); ears.hear({ seconds, eye: e, right: camera.r, slow: Math.max(tempo.part, shown() && slowly() ? 1 : 0), thin: bodies.pull < 8, ball, matter: back ? null : matter.sounds, tool: back ? null : tools.using(), gear: back ? null : game.gear.noise(), gate: back ? null : game.mech.gate(), rumble: back ? null : q.noise(), hum: back ? null : matter.sounds.hum, wind, rewind: back });
   }
 
+  // ---------- остров уже на экране: спокойно собираем то, без чего он открылся ----------
+  let woken = null, sleepy = false, done, failed; me.woke = new Promise((yes, no) => { done = yes; failed = no; }); me.woke.catch(() => { });
+  const wake = () => woken ||= (async () => { gpu.progress = null; if (matter.cold) { await gpu.attempt(() => matter.wake('core')); matter.cold = false; begun = 0; } await gpu.attempt(() => matter.wake('rest')); done(); })().catch(failed);
+  const waits = () => { const w = matter.waits(); if (w && !sleepy) screen.hint(I18N.t('Минутку'), 3000); sleepy = w; return w; }; // вещество уже просят, а программы ещё не готовы: мир ждёт
+
   let last = 0, acc = 0, fpsAt = 0, frames = 0, begun = 0, drawn = false, late = 0, rush = 4; // rush: сколько шагов за кадр, когда показ спешит к выбранному действию
   function loop(now, asleep) { // один кадр браузера. asleep: вкладка скрыта или игра перезапускается
     draw.beat(now); begun ||= now; if (asleep || now - last > 1000) { listen(0, true); last = fpsAt = now; frames = 0; return; } if (matter.busy()) { late++; return; } // видеокарта не успевает: не копим очередь
     const seconds = Math.min(.1, (now - last) / 1000 || 0); last = now; frames++;
     fly(0); if (undo(seconds) || holdBack && !shown() && !screen.isWon() && !view.hold && goBack(seconds)) acc = 0; else {
-      if (rewind.active) stopBack(); if (replay.seeking) { rush = late > 1 ? Math.max(2, rush * .6) : Math.min(24, rush + 1); acc = 0; for (let k = 0; k < rush && replay.seeking; k++) step(now); } else if (view.pause || view.hold) { acc = 0; input.used(); } else { acc += shown() && slowly() ? seconds * .25 : seconds; let k = 0; while (acc >= DT - .0008 && k < 2) { step(now); /* робот и запись считают шаги, поэтому «медленно» там просто реже шагает */ acc -= DT; k++; } if (k === 2) acc = Math.min(acc, DT); }
+      if (rewind.active) stopBack(); if (replay.seeking) { rush = late > 1 ? Math.max(2, rush * .6) : Math.min(24, rush + 1); acc = 0; for (let k = 0; k < rush && replay.seeking; k++) step(now); } else if (view.pause || view.hold || waits()) { acc = 0; input.used(); } else { acc += shown() && slowly() ? seconds * .25 : seconds; let k = 0; while (acc >= DT - .0008 && k < 2) { step(now); /* робот и запись считают шаги, поэтому «медленно» там просто реже шагает */ acc -= DT; k++; } if (k === 2) acc = Math.min(acc, DT); }
       mix = view.pause || view.hold ? 1 : Math.min(1, Math.max(0, acc / DT)); if (!game.quest.on) fly(seconds);
     }
-    late = 0; frame(now, seconds); listen(seconds, replay.seeking); if (!drawn) { drawn = true; gpu.dev.queue.onSubmittedWorkDone().then(screen.ready); } // заставка уходит, когда остров уже виден
+    late = 0; frame(now, seconds); listen(seconds, replay.seeking); if (!drawn) { drawn = true; gpu.dev.queue.onSubmittedWorkDone().then(() => { screen.ready(); wake(); }); } // заставка уходит, когда остров уже виден
     tips.check(); replay.check(); if (replay.on) { replay.track(); screen.replayAt(replay.at()); } screen.ghost(shown() && !replay.over && !replay.seeking ? input : null, input.down, replay.on ? { force: input.force, touch: input.touch } : null); badge(); screen.lull(slowly() || shown() && replay.slow); screen.tick(now); screen.spin(now); if (!view.pause && !view.hold) game.tickUndo(seconds); game.tickCountry(seconds); if (map.shown) { const b = bodies.ball.rb.translation(); map.tick(camera, b); } if (now - fpsAt > 500) { const fps = frames * 1000 / (now - fpsAt); fpsAt = now; frames = 0; every(now, fps); }
   }
   let tipped = false, tired = 0;
   let pace_ = 0; me.facts = () => [`точность ${S}, красивая графика ${draw.rich ? 'да' : draw.refused ? 'не подошла: ' + draw.refused.slice(0, 120) : 'нет'}, предел кубиков ${Math.round(matter.budget)}, картинка ${draw.size.join('×')}, буферы ${Math.round(gpu.taken / 1048576)} МБ`, `этап ${game.stage ? game.stage.id : 'не выбран'}, идёт ${Math.round(matter.frame / 60)} с, кубиков ${Math.round(matter.alive())}, предметов ${bodies.list.filter(Boolean).length}, кадров в секунду ${Math.round(pace_)}${matter.time.known ? `, физика ${matter.time.sim.toFixed(1)} мс, картинка ${matter.time.draw.toFixed(1)} мс` : ''}`, gpu.error && `ошибка видеокарты: ${gpu.error}`]; // для данных об ошибке
   function every(now, fps) { // дважды в секунду
-    pace_ = fps; hands(); screen.fps(fps); draw.tune(fps); screen.canRewind(rewind.length > 1 || rewind.active || fresh()); const t = matter.time;
-    if (!view.pause && !slowly() && !rewind.active && now - begun > 6000) { const p = pace.tick({ fps, alive: matter.alive(), budget: matter.budget, ms: t.known && t.sim + Math.min(t.draw, 4) }); if (p.budget !== matter.budget) { matter.budget = p.budget; remember({ budget: Math.round(p.budget) }); } if (p.coarse && S > 3) room.lighten(); if (p.roomy && hardware().coarse) remember({ coarse: undefined }); }
+    pace_ = fps; hands(); screen.fps(fps); if (!matter.cold) draw.tune(fps); screen.canRewind(rewind.length > 1 || rewind.active || fresh()); const t = matter.time;
+    if (!view.pause && !slowly() && !rewind.active && !matter.cold && now - begun > 6000) { const p = pace.tick({ fps, alive: matter.alive(), budget: matter.budget, ms: t.known && t.sim + Math.min(t.draw, 4) }); if (p.budget !== matter.budget) { matter.budget = p.budget; remember({ budget: Math.round(p.budget) }); } if (p.coarse && S > 3) room.lighten(); if (p.roomy && hardware().coarse) remember({ coarse: undefined }); }
     const n = v => Math.round(v).toLocaleString(I18N.tag); screen.info(gpu.error && !draw.refused ? I18N.t('Ошибка: ') + gpu.error.slice(0, 120) : I18N.t('Кубиков: {0} из {1}\nПредметов: {2}\n{3}Видеокарта: {4}\nВыпуск {5}', n(matter.alive()), n(matter.budget), bodies.list.filter(Boolean).length, t.known ? I18N.t('Физика {0} мс, картинка {1} мс\n', t.sim.toFixed(1), t.draw.toFixed(1)) : '', gpu.name, I18N.release(RELEASE)));
     tired = draw.strained() && fps < 28 && !view.pause ? tired + 1 : 0; if (tired === 16) screen.hint(I18N.t('Красивая графика тяжела для этой видеокарты. Выключить её можно в меню «Ещё»'), 10000);
     if (!tipped && gpu.windowsBuiltIn && fps < 45 && now - begun > 12000) { tipped = true; screen.hint(I18N.t('Игра идёт на встроенной видеокарте. Как включить мощную, написано в меню «Ещё»'), 9000); }
