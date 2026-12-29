@@ -15,6 +15,10 @@ test('взмах и бросок в шар его не двигают, а дол
   for (const lead of [.7, 1.1, 1.6]) for (const wait of [6, 12, 18, 24, 30, 40]) if (fling(lead, wait, true) > .3) hits.push([lead, wait]); assert.ok(hits.length >= 3, 'проверка пустая: броски и без запрета не достают до шара, попаданий ' + hits.length); for (const [lead, wait] of hits) assert.ok(fling(lead, wait) < .05, `бросок ${lead}, ${wait}: шар улетел на ${fling(lead, wait).toFixed(2)}`);
   const w = yard({ bodies: [['crate', 5, 4.5, 8]] }), o = w.thing('crate'); w.take(o); w.run(10); w.drop(); w.run(120); const p = w.pos(o); w.bodies.ball.rb.setLinvel({ x: -9, y: 0, z: 0 }, true); w.run(80); assert.ok(Math.abs(w.pos(o)[0] - p[0]) > .1, 'шар, который катится сам, полежавший ящик больше не сдвигает');
 });
+test('брошенный предмет прислонился к шару: выпрямляем его, и шар остаётся на месте', () => {
+  const bad = []; for (const kind of ['stone', 'crate', 'iron']) for (const lead of [.5, .65, .8, 1.1]) for (const wait of [14, 18, 23, 28]) for (const side of [0, .25]) { const w = yard({ bodies: [[kind, 4, 4.5, 8 + side]] }), at = w.ball(), o = w.thing(kind); w.take(o); w.run(12); w.run(wait, () => { const p = w.pos(o); w.aim([p[0] + lead, 4, 8 + side]); }); w.drop(); w.run(260); const l = off(w, at); if (l > .05) bad.push(`${kind} ${lead.toFixed(2)} ${wait} ${side}: ${l.toFixed(2)}`); }
+  assert.equal(bad.length, 0, bad.length + ' бросков сдвинули шар: ' + bad.slice(0, 5).join('; '));
+});
 test('через другой предмет рука шар тоже не толкает', () => {
   const chain = (kind, free) => { const w = yard({ bodies: [[kind, 3, 4.5, 8], [kind, 5.2, 4.5, 8]], free }), at = w.ball(), o = w.thing(kind); w.take(o); w.run(10); shove(w, o, [1, 0], 260); const held = off(w, at); w.drop(); w.run(80); return Math.max(held, off(w, at)); };
   for (const kind of ['stone', 'crate']) { assert.ok(chain(kind, true) > .5, kind + ': проверка пустая, цепочка и без запрета не достаёт до шара'); assert.ok(chain(kind) < .06, `${kind}: шар сдвинут на ${chain(kind).toFixed(2)}`); }

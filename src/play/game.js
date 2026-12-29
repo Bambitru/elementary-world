@@ -117,6 +117,9 @@ export function createGame({ cfg, matter, bodies, draw, camera, screen, bus, sav
     g.result = r; const about = { stage: g.stage, spent: spentAll(g.spent), kicks: g.kicks, tape: g.taped() }; g.rewon = () => screen.won(r, about); if (!g.racing) g.rewon(); // в гонке итог показывает она
   }
   // ---------- запись лучшего прохождения ----------
+  g.haunted = async () => { // проходы без толчков, которые были до появления фантомных звёзд, помнят лучшие записи
+    if (g.save.ghosts || !g.fetchTape) return; const found = []; for (const id of Object.keys(g.save.tapes || {})) { let t = null; try { t = await g.fetchTape(id); } catch { /* не прочлась, и ладно */ } if (t && t.points > 0 && t.kicks === 0) found.push(id); } if (found.length) { put({ ...g.save, ghosts: [...new Set([...(g.save.ghosts || []), ...found])] }); g.menu(); }
+  };
   g.taped = (id = g.stage.id) => (g.save.tapes || {})[id] || 0; // сколько очков у записи этапа, 0: записи нет
   function keepTape(t) { tapes.set(t.id, t); g.save = { ...g.save, tapes: { ...g.save.tapes, [t.id]: t.points } }; if (g.onTape) Promise.resolve(g.onTape(t.id, t)).catch(e => console.warn('запись не сохранилась', e)); }
   g.tape = async id => { // запись этапа: из памяти или с диска. null: пропала, тогда о ней больше не напоминаем

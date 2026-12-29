@@ -31,7 +31,7 @@ export const FUN_TOTAL = STAGES.reduce((a, s) => a + extras(s).length, 0);
 export const funOpen = save => !!save.all || beaten(save), funOn = save => !!(save.fun && save.fun.on) && funOpen(save);
 export const toolsOf = (s, save) => s.fun && funOn(save) ? [...s.tools, ...extras(s)] : s.tools;
 export const funFound = save => save.fun ? STAGES.reduce((a, s) => a + (save.fun.ways[s.id] || []).length, 0) : 0;
-export const ghostsOpen = beaten; // фантомная звезда за проход без толчков видна тем, кто прошёл всю игру. Где она бывает: stage.ghost
+export const ghostsOpen = beaten; // фантомную звезду за проход без толчков дают всегда, а где искать остальные, мерцанием видит тот, кто прошёл всю игру. Где они бывают: stage.ghost
 
 // ---------- печать на сохранении ----------
 // Рекорды лежат в браузере открыто, их легко поправить руками. Печать это замечает. Прогресс при этом не трогаем: ошибиться тут нельзя, поэтому только знак «Читер?» и штрафной наряд, пока игрок не победит честно

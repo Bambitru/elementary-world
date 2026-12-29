@@ -34,6 +34,10 @@ test('сохранённая попытка не меняется, когда и
 });
 test('сохранённых не больше сорока, и лишнюю игра не выбрасывает молча', () => { const w = play(); for (let i = 0; i < KEPT; i++) { pour(w, 3); w.game.restart(); assert.equal(w.game.saveTake(list(w)[0].k), true); } pour(w, 3); w.game.restart(); assert.equal(w.game.saveTake(list(w)[0].k), false); assert.equal(list(w).filter(t => t.keep).length, KEPT); });
 test('на живом экране запись режется чуть позже, чтобы «Заново» не дёргало', () => { let later = null; const w = play('pit', undefined, { soon: fn => { later = fn; } }); pour(w); w.game.restart(); assert.equal(list(w).length, 0); assert.ok(later); later(); assert.equal(list(w).length, 1); pour(w); w.game.restart(); w.game.settle(); assert.equal(list(w).length, 2, 'окно открыли раньше: ждать не нужно'); later(); assert.equal(list(w).length, 2); });
+test('фантомная звезда за старый проход без толчков: помнит лучшая запись, даже если из недавних он уже выпал', async () => {
+  const w = play('pit', { ...emptySave(), tapes: { well: 632, rubble: 700, ice: 640 } }), tape = { well: { id: 'well', points: 632, kicks: 0 }, rubble: { id: 'rubble', points: 700, kicks: 2 } }; w.game.fetchTape = async id => { if (id === 'ice') throw new Error('база занята'); return tape[id] || null; }; await w.game.haunted(); assert.deepEqual(w.game.save.ghosts, ['well']); assert.deepEqual(w.saved.at(-1).ghosts, ['well'], 'записано на диск');
+  const n = w.saved.length; await w.game.haunted(); assert.equal(w.saved.length, n, 'второй раз искать незачем');
+});
 test('в песочнице и лабиринте попыток нет', () => { for (const id of ['sandbox', 'maze']) { const w = walker({ RAPIER, makeConfig, createBus, createBodies, createCamera, createGame, DT }); w.game.load(id); w.game.touched = true; assert.equal(w.game.take(), null); w.game.load('pit'); assert.equal(w.game.takes().length, 0); } });
 test('пропала с диска: из списка тоже', async () => { const w = play('pit', { ...emptySave(), all: true, takes: [{ k: 'zz', id: 'pit', n: 100, kicks: 0, points: 0, at: 5, lost: 0 }] }); assert.equal(await w.game.takeOf('zz'), null); assert.equal(list(w).length, 0); });
 
