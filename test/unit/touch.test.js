@@ -14,6 +14,6 @@ test('на планшете подсказки не говорят про мыш
 test('вдвоём за одной клавиатурой каждому говорят про его клавиши', () => {
   const page = readFileSync(new URL('../../src/page.html', import.meta.url), 'utf8'), help = ['how', 'howFly', 'howRoll', 'mapHelp'].map(id => new RegExp(`id="${id}"[^>]*>(.*?)</p>`, 's').exec(page)[1]), all = [SANDBOX.hint, ...help, 'Пробел: прыжок, держать: лететь<br>Shift: держать, чтобы разогнаться', ...Object.values(THINGS).map(t => t.about), ...labyrinth().parts.map(p => p.hint)].filter(Boolean);
   for (const t of all) { const b = words(t, false, 1); assert.doesNotMatch(b, /WASD|[Пп]робел|(?<!равый |равым )Shift|[а-я,:] [ПС](?:равый|трелки)|\bR:|\bZ:|E и Q|Q и E|\bM:|\bB:/, b); const a = words(t, false, 0); assert.doesNotMatch(a, /стрелк/i, a); assert.equal(words(t, false), t, 'один играет всеми клавишами'); }
-  assert.match(words('Пробел: шар прыгает', false, 1), /^Enter: шар/); assert.match(words('держите Shift', false, 1), /держите правый Shift/);
+  assert.match(words('Пробел: шар прыгает', false, 1), /^Enter: шар/); assert.match(words('держите Shift', false, 1), /держите правый Shift/); for (const t of [...help, 'Держите F или Shift, и время']) assert.doesNotMatch(words(t, false, 1), /\bF\b/, 'F у первого игрока');
 });
 test('второму есть чем разгоняться, кроме правого Shift: его Windows не даёт долго держать', () => assert.deepEqual(keysOf('Quote', true), { who: 1, code: 'ShiftLeft' }));

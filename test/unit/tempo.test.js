@@ -18,6 +18,11 @@ test('палец: держат кнопку, время медленное; от
 test('палец: короткое касание оставляет время медленным, следующее возвращает', () => {
   const w = make(); w.tempo.finger(true, 0); w.tempo.finger(false, TAP - 60); assert.equal(w.on, true); w.tempo.finger(true, 5000); assert.equal(w.on, true, 'пока палец на кнопке, ничего не дёргается'); w.tempo.finger(false, 5080); assert.equal(w.on, false); w.tempo.finger(true, 6000); w.tempo.finger(false, 6050); assert.equal(w.on, true); w.tempo.finger(true, 7000); w.tempo.finger(false, 9000); assert.equal(w.on, false, 'долгое нажатие тоже возвращает');
 });
+test('F: держат, время медленное; отпустили, снова обычное. Коротко нажали: надолго, до следующего нажатия', () => {
+  const w = make(), { tempo } = w; tempo.press(true, 0); assert.equal(tempo.hand, true); tempo.press(true, 200); tempo.press(false, TAP + 100); assert.equal(tempo.hand, false); assert.equal(w.on, false, 'автоповтор не сдвигает начало нажатия');
+  tempo.press(true, 1000); tempo.press(false, 1080); assert.equal(w.on, true); tempo.press(true, 2000); assert.equal(w.on, true); tempo.press(false, 2080); assert.equal(w.on, false);
+  tempo.press(true, 3000); tempo.bare(); assert.equal(tempo.hand, true, 'мышь без Shift не отпускает F'); tempo.letGo(); assert.equal(tempo.hand, false); tempo.press(false, 3050); assert.equal(w.on, false, 'опоздавшее отпускание ничего не включает');
+});
 test('окно свернули с пальцем на кнопке: опоздавшее отпускание ничего не включает', () => { const w = make(); w.tempo.finger(true, 0); w.tempo.letGo(); assert.equal(w.tempo.touch, false); w.tempo.finger(false, 50); assert.equal(w.on, false); });
 
 test('Shift с левой кнопкой льёт и толкает: в медленном времени играют как обычно. Поворачивают средняя и правая', () => {
