@@ -304,3 +304,13 @@ html:not([data-ready]) #load>*{visibility:hidden}
 @container(max-width:480px){:is(#won .go:has(#tapeWon:not([hidden])) .btn):is(:lang(de),:lang(fr),:lang(eo)){font-size:8.6px;padding:0 5px}}
 @container(max-width:1320px){#howRoll:is(:lang(de),:lang(eo)){font-size:12.5px}}
 @container(max-width:1180px){#howRoll:is(:lang(de),:lang(eo)){font-size:11.5px}}
+
+/* ход этапа: полоса под очками с отметками двух и трёх звёзд, номер этапа, цена нажатия */
+#gauge{position:absolute;left:3px;right:3px;top:100%;height:9px;background:#0b1522e6;box-shadow:0 0 0 3px var(--edge)}#gauge>i{display:block;height:100%;background:#ffd54a;transition:width .25s}#gauge.s2>i{background:#ff9d3c}#gauge.s1>i{background:#ff5a4a}#gauge u{position:absolute;top:0;height:100%;left:60%;border-left:3px solid var(--edge);padding-left:3px;font:400 9px/9px system-ui,sans-serif;text-decoration:none;color:#5b3d00;white-space:nowrap}#gauge u:nth-of-type(1){left:40%}#gauge.s2 u:nth-of-type(2),#gauge.s1 u{color:#8ba3b8}
+#score:has(#gauge){margin-bottom:9px}
+#task{position:fixed;left:14px;top:86px;display:flex;align-items:center;gap:9px;max-width:230px;padding:0 12px;height:34px}#task[hidden]{display:none}#task b{font:400 13px/1 var(--pix);color:var(--hi)}.showing #task,.duo #task,.racing #task{display:none}
+@container(max-width:760px){#task{left:10px;top:66px}#task span{display:none}}@container(max-width:430px){#task{left:9px;top:9px;height:44px}}@container(max-height:480px){#task{left:9px;top:62px;height:30px}#task span{display:block}}
+#cost{position:fixed;z-index:2;font:400 15px/1 var(--pix);color:#ffb35c;text-shadow:0 2px 0 #0b1522,0 0 6px #0b1522;pointer-events:none;white-space:nowrap}#cost[hidden]{display:none}.touch #cost{font-size:18px}
+#hint.on.see{opacity:.14}
+/* широкий экран: задание этапа наверху, под очками. Внизу оно закрывало место работы на шести этапах из тридцати, наверху ни на одном */
+@container(min-width:1276px) and (min-height:600px){#game:not(.duo,.showing,.taping,.maze):has(#score:not([hidden])) #hint{position:fixed;left:50%;top:86px;transform:translateX(-50%);max-width:640px}#game:not(.duo,.maze):has(#score:not([hidden])):has(#hint.on) :is(#lulled,#rewind){top:164px}}

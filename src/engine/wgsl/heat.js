@@ -82,7 +82,7 @@ export const HBODY = c => common(c) + `
     let bp=B[b].p; if(bp.w<=0.0){continue;} let d=x-bp.xyz; if(any(abs(d)>vec3f(bp.w))){continue;}
     let fe=feelB(u32(max(-B[b].e.w,0.0)+0.5)); var ins=false; if(B[b].e.w>0.5){ ins=length(d)<B[b].e.x+0.3; } else { ins=occ(b,qrot(qinv(B[b].q),d)*fe); }
     if(!ins){continue;} met=true;
-    let q=(T-B[b].w.w)*0.06; T-=q; let r=b*16u;
+    let q=(T-B[b].w.w)*0.06; if(b>0u||T<800.0){ T-=q; } let r=b*16u; // шар (предмет 0) раскалённое не студит: иначе каждый сгоревший шар клал бы в лаву каменный мост для следующего
     atomicAdd(&react[r+7u],i32(clamp(q*w,-1e3,1e3)*select(100.0,1200.0,fe<0.99&&q>5.0))); // чуткой бочке хватает и слабого огня
     let a=min(abs(q*w)*20.0,4000.0);
     atomicAdd(&react[r+8u],i32(d.x*a)); atomicAdd(&react[r+9u],i32(d.y*a)); atomicAdd(&react[r+10u],i32(d.z*a)); atomicAdd(&react[r+11u],i32(a));

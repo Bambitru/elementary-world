@@ -95,7 +95,7 @@ export function createMatter(gpu, cfg) {
     if (m === M.sand && crowdNow() + GRAINS < limit() * PACK) grind(x, y, z, m, vx, vy, vz, temp); else put(x, y, z, m, vx, vy, vz, temp);
   }
   // Песок мельче остального: на месте кубика десять песчинок того же общего объёма. Тесно: он рождается целыми кубиками
-  const limit = () => me.budget * (me.grit ? CROWD : 1), crowdNow = () => me.alive() + born + me.pending(), part = v => (v - Math.floor(v) - .5) * .5;
+  const limit = () => me.grit ? Math.min(me.budget * CROWD, cfg.snap.cap * .9) /* с запасом: чуть больше кубиков, чем входит в снимок, и перемотка пропадает */ : me.budget, crowdNow = () => me.alive() + born + me.pending(), part = v => (v - Math.floor(v) - .5) * .5;
   function grind(x, y, z, m, vx, vy, vz, temp) { me.grains = true; const o = Math.random(), jet = me.grit ? me.grit.jet * 2 * S : 0; for (let i = 1; i <= GRAINS; i++) put(x + part(o + i * .8191725), y + part(o + i * .6710436), z + part(o + i * .5497005), m + GRAIN, vx + (Math.random() - .5) * jet, vy + (Math.random() - .5) * jet, vz + (Math.random() - .5) * jet, temp); } // ровная россыпь: точки не слипаются и не оставляют дыр
   function put(x, y, z, m, vx, vy, vz, temp) {
     me.kinds |= 1 << (m & 15); if (m % PACKED >= GRAIN) me.grains = true; if ((m & 15) >= M.salt) me.salty = true; // соль и всё солёное стоят в таблице последними

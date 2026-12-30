@@ -44,7 +44,7 @@ export const FOURTH = [
   {
     id: 'pump', n: 24, name: I18N.t('Насос'), theme: 0, light: 'noon', power: true, tools: ['magnet', 'salt'], price: { magnet: 80, salt: 260 }, gives: [],
     hint: I18N.t('Насосу нужен ток, а в проводе разрыв с чистой водой. Подтяните к нему железо магнитом или посолите воду'),
-    ball: [5, 4.76, 9], back: [5, 4.76, 9], pad: [10.7, 13, 7, 11], top: 6, trap: null, cam: { yaw: -.30, pitch: .64, dist: 22, tx: 7.6, ty: 4.6, tz: 8.6 }, kick: { max: 7.4, up: .12 }, pour: { y: 4, top: 5.8, r: .3, x: [5.5, 5.5], z: [13.5, 13.5] }, help: () => '',
+    ball: [5, 4.76, 9], back: [5, 4.76, 9], pad: [10.7, 13, 7, 11], top: 6, trap: null, rise: 6, cam: { yaw: -.30, pitch: .64, dist: 22, tx: 7.6, ty: 4.6, tz: 8.6 }, kick: { max: 7.4, up: .12 }, pour: { y: 4, top: 5.8, r: .3, x: [5.5, 5.5], z: [13.5, 13.5] }, help: () => '',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.set(1, 14, 2, 2, 12, 14, T.DIRT); g.set(1, 14, 3, 3, 12, 14, T.GRASS); g.set(1, 7, 1, 4, 1, 5, T.STONE); g.set(2, 5, 3, 4, 3, 4, 0); // пруд, из которого берёт насос: воды в нём как раз на колодец
       g.set(2, 5, 4, 4, 5, 5, T.GLASS); g.set(1, 6, 4, 7, 7, 10, T.GLASS); g.set(1, 1, 4, 7, 7, 10, T.STONE); g.set(2, 2, 4, 7, 8, 9, 0); g.set(4, 5, 4, 7, 8, 9, 0); g.set(3, 3, 4, 4, 8, 9, 0); g.set(6, 6, 6, 7, 8, 9, 0); // слева труба, куда льёт насос, внизу проход, справа колодец с шаром: вода приходит к шару снизу
@@ -96,14 +96,14 @@ export const FOURTH = [
   {
     id: 'lake', n: 28, name: I18N.t('Озеро'), theme: 0, light: 'lagoon', tools: ['wind', 'cold'], price: { wind: 60, cold: 32 }, gives: [],
     hint: I18N.t('Здесь шар толкается слабо, а вода его держит. Гоните его ветром, как парусник, или заморозьте озеро'),
-    ball: [3.8, 4.76, 8.5], back: [3.8, 4.76, 8.5], pad: PAD, trap: null, cam: { ...VIEW, tz: 7.4 }, kick: { max: 4.4, up: .06 }, help: () => '',
+    ball: [3.8, 4.76, 8.5], back: [3.8, 4.76, 8.5], pad: PAD, trap: null, cam: { ...VIEW, tz: 7.4 }, kick: { max: 4.4, up: .06, wet: .35, fun: 6 }, help: () => '',
     ground(g) { g.base(T.GRASS, T.DIRT); g.walls(6, 10, T.STONE); g.set(5, 9, 3, 3, 7, 9, 0); g.set(5, 9, 2, 2, 7, 9, T.SANDSTONE); g.set(11, 12, 3, 3, 7, 9, T.PAD); g.tree(3, 3, 2, T.LEAF); g.tree(11, 3, 1, T.LEAF); g.tree(6, 4, 1, T.LEAF); },
     bodies: [], fills: [[[5, 3, 7, 10, 3.94, 10], 'water', 14]]
   },
   {
     id: 'drain', n: 29, name: I18N.t('Осушение'), theme: 2, light: 'frost', power: true, tools: ['hand', 'fire'], price: { hand: 150, fire: 110 }, gives: [],
     hint: I18N.t('Шар всплыл под стенкой, а проход внизу. Включите насос, дайте ему ток, или растопите ледяную пробку: вода уйдёт'),
-    ball: [4, 6, 9], back: [4, 4.9, 9], pad: [10.7, 13, 8, 10], trap: null, cam: { yaw: -.30, pitch: .66, dist: 21, tx: 7.6, ty: 4.4, tz: 8 }, kick: KICK, help: () => '',
+    ball: [4, 6, 9] /* возвращаем тоже наверх: со дна он успевал в проход под стенкой раньше, чем всплывёт */, pad: [10.7, 13, 8, 10], trap: null, cam: { yaw: -.30, pitch: .66, dist: 21, tx: 7.6, ty: 4.4, tz: 8 }, kick: KICK, help: () => '',
     ground(g) {
       g.base(T.SNOW, T.DIRT); g.set(1, 14, 2, 2, 12, 14, T.DIRT); g.set(1, 14, 3, 3, 12, 14, T.SNOW); g.set(2, 13, 4, 6, 7, 7, T.FROST); g.set(2, 2, 4, 6, 7, 10, T.FROST); g.set(3, 13, 4, 6, 10, 10, T.GLASS); g.set(13, 13, 4, 6, 7, 10, T.FROST); g.set(6, 6, 6, 7, 7, 10, T.FROST); g.set(11, 12, 3, 3, 8, 9, T.PAD); // затопленная дорожка, посередине стенка с проходом внизу
       g.set(8, 10, 4, 4, 10, 10, 0); g.set(8, 10, 1, 3, 10, 11, 0); g.set(3, 4, 4, 5, 5, 6, P.SILVER); g.set(1, 2, 5, 5, 5, 5, PIPE); // пробка, под ней сток вниз, и насос
@@ -115,7 +115,7 @@ export const FOURTH = [
   {
     id: 'factory', n: 30, name: I18N.t('Завод'), theme: 0, light: 'dusk', power: true, tools: ['magnet', 'hand'], price: { magnet: 45, hand: 75 }, gives: [],
     hint: I18N.t('Насос поднимет шар, но наверху дует вентилятор. Одно железо держит его ток, а насосу железа как раз не хватает'),
-    ball: [5, 4.76, 9], back: [5, 4.76, 9], pad: [10.7, 13, 8, 10], top: 6, trap: null, cam: { yaw: -.30, pitch: .66, dist: 23.5, tx: 7.6, ty: 4.4, tz: 8.7 }, kick: { max: 7.4, up: .12 }, help: () => '',
+    ball: [5, 4.76, 9], back: [5, 4.76, 9], pad: [10.7, 13, 8, 10], top: 6, trap: null, rise: 6, cam: { yaw: -.30, pitch: .66, dist: 23.5, tx: 7.6, ty: 4.4, tz: 8.7 }, kick: { max: 7.4, up: .12 }, help: () => '',
     ground(g) {
       g.base(P.CONCRETE, P.DARK); g.set(1, 14, 2, 2, 12, 14, P.DARK); g.set(1, 14, 3, 3, 12, 14, P.CONCRETE); g.set(1, 7, 1, 4, 1, 5, P.DARK); g.set(2, 5, 3, 4, 3, 4, 0);
       g.set(2, 5, 4, 4, 5, 5, T.GLASS); g.set(1, 6, 4, 7, 7, 10, T.GLASS); g.set(1, 1, 4, 7, 7, 10, P.SILVER); g.set(2, 2, 4, 7, 8, 9, 0); g.set(4, 5, 4, 7, 8, 9, 0); g.set(3, 3, 4, 4, 8, 9, 0); g.set(6, 6, 6, 7, 8, 9, 0);

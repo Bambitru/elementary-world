@@ -4,7 +4,7 @@ import { CAM, KICK, T, row } from './blocks.js';
 
 export const FIRST = [
   {
-    id: 'pit', grit: true, n: 1, name: I18N.t('Яма'), theme: 0, tools: ['water', 'sand'], price: { water: 15, sand: 25 }, gives: ['water', 'sand'],
+    id: 'pit', grit: true, n: 1, name: I18N.t('Яма'), theme: 0, tools: ['water', 'sand'], price: { water: 15, sand: 21 }, gives: ['water', 'sand'],
     hint: I18N.t('Докатите шар до жёлтой площадки: потяните его и отпустите'),
     ball: [4.2, 4.76, 8], pad: [10.7, 13, 6, 10], trap: [7, 10, 6, 10], cam: CAM, kick: KICK, pour: { y: 4, x: [4, 12], z: [6.95, 9.05] },
     help: s => s.poured.sand > s.poured.water ? I18N.t('Тяните шар: из песка он выпрыгивает. Или нажмите «Вернуть шар»') : s.wet ? I18N.t('Шар плывёт. Подлейте воды до края и тяните его к жёлтой площадке') : I18N.t('Шар в яме. Залейте её водой, и он всплывёт'),

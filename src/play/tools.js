@@ -2,24 +2,26 @@
 import '../lang.js';
 import { G } from '../config.js';
 import { M } from '../materials.js';
+import { T } from '../stages/blocks.js';
 import { TOOL } from '../engine/matter.js';
 import { dot, jitter, mixPose } from '../math.js';
 import { FORCE } from './force.js';
 import { FIELD_BYTES, fieldMesh, fieldOf } from '../view/field.js';
 import { chosen, restingPlaces } from './drag.js';
+import { spentAll } from '../score.js';
 
 // что льётся: вещество, температура, радиус струи и скорость в блоках
 const POUR = { water: [M.water, 20, .8, 3.4], sand: [M.sand, 20, .8, 3.4], lava: [M.lava, 1250, .8, 3.4], oil: [M.oil, 20, .5, 3], powder: [M.powder, 20, .3, 2.4], salt: [M.salt, 20, .3, 2.4], steam: [M.steam, 135, .5, 2.4] }, PLACE = { stone: 'stone', crate: 'crate', ice: 'ice', iron: 'iron', domino: 'domino', barrel: 'barrel' };
 const RING = { hand: [1, 1, 1, .8], hammer: [1, 1, 1, .9], fire: [1, .55, .1, .95], cold: [.55, .9, 1, .95], water: [.4, .75, 1, .9], sand: [1, .88, .55, .9], lava: [1, .5, .15, .9], oil: [1, .75, .2, .9], powder: [.55, .55, .62, .9], salt: [.96, .97, 1, .95], steam: [.95, .97, 1, .9], spark: [.55, .95, 1, .95], magnet: [1, .36, .30, .95], wind: [.86, .96, 1, .95] }, PALE = [.85, .85, .9, .9];
 const GLOW = { water: [.10, .56, 1], sand: [1, .70, .10], lava: [1, .32, .05], oil: [1, .58, .08], powder: [.50, .46, .86], salt: [.40, .82, 1], steam: [.45, .80, 1] }; // цвет силового поля: гуще кольца, чтобы было видно и на белых облаках
-const PULL = 3.4, MIN_PULL = .45, TWICE = 420, LOW = .15 /* на такой высоте над землёй едет ноша в руке */; // на сколько блоков тянут для полного толчка и меньше чего толчок не считается; два касания не дальше этого, мс, это одно двойное
+const HOLD = 350, MOVED = .3; /* шар в яме, а в руке то, что льют: подержали на месте столько миллисекунд, и это уже не толчок, а струя; меньше чего рука не сдвинулась, в блоках */ const PULL = 3.4, MIN_PULL = .45, TWICE = 420, LOW = .15 /* на такой высоте над землёй едет ноша в руке */; // на сколько блоков тянут для полного толчка и меньше чего толчок не считается; два касания не дальше этого, мс, это одно двойное
 
 export function createTools({ cfg, matter, bodies, camera, input, game, screen, bus }) {
-  const { S, NY } = cfg, me = { id: '', aim: null /* показ записи: { eye, dir, kick } откуда и куда смотрел игрок, взялся ли за шар */, act: { tool: 0, power: 0, radius: S, dir: [0, 0, 0] } }; let share = 1 /* во сколько раз это нажатие сильнее и дороже обычного */, took = false, hold = null, kick = null, cursor = null, sweep = null, gust = null, iron = null, lastHit = -1e9, hitWith = 0 /* с какой силой ударили в прошлый раз */, lastZap = -1e9, tapped = -1e9 /* когда шара коснулись и отпустили */, pourY = 4, drip = 0, owed = 0;
+  const { S, NY } = cfg, me = { id: '', aim: null /* показ записи: { eye, dir, kick } откуда и куда смотрел игрок, взялся ли за шар */, act: { tool: 0, power: 0, radius: S, dir: [0, 0, 0] } }; let share = 1 /* во сколько раз это нажатие сильнее и дороже обычного */, took = false, hold = null, kick = null, cursor = null, sweep = null, gust = null, iron = null, lastHit = -1e9, hitWith = 0 /* с какой силой ударили в прошлый раз */, lastZap = -1e9, tapped = -1e9 /* когда шара коснулись и отпустили */, pourY = 4, drip = 0, owed = 0, ghost = null /* куда встанет предмет: { at, floor, bad } */, grabs = false /* нажатие сейчас возьмёт шар, а не инструмент */, bought = null /* во что обошлось это нажатие */;
   me.bends = (id = me.id) => !!FORCE[id]; /* меняется ли у инструмента сила */ me.over = () => !!matter.pick || !!bodies.ray(camera.eye, camera.ray(input.x, input.y)); // есть ли под курсором остров
   me.setForce = k => { input.mode = k; }; // сила, которую включили касанием инструмента
   me.choose = (id, quiet) => { if (id !== me.id) me.setForce(1); me.id = id; if (!POUR[id]) field.spot = null; /* струи у этого инструмента нет, а шага мира до кадра может и не быть */ gust = iron = null; drop(); screen.picked(id); if (!quiet) screen.hint(screen.toolPrice(id, game.priceOf(id), me.how ? me.how() : '', !!game.stage.pour && !!POUR[id])); };
-  me.twice = false; me.reset = () => { me.twice = false; tapped = -1e9; hold = null; kick = null; cursor = null; sweep = null; gust = iron = null; pourY = game.stage.pour ? game.stage.pour.y : 4; field.spot = null; /* место струи было на прежнем этапе: до первого шага его рисовать негде */ bodies.held = null; };
+  me.twice = false; me.reset = () => { bought = null; ghost = null; grabs = false; me.twice = false; tapped = -1e9; hold = null; kick = null; cursor = null; sweep = null; gust = iron = null; pourY = game.stage.pour ? game.stage.pour.y : 4; field.spot = null; /* место струи было на прежнем этапе: до первого шага его рисовать негде */ bodies.held = null; };
   input.onWheel = dy => { if (!hold) return false; hold.h = Math.max(LOW, Math.min(5, hold.h - dy * .003)); return true; };
 
   function upright(o) { // костяшку держим стоймя, лицом вдоль ближайшей стороны света
@@ -67,14 +69,16 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
   }
   function push([dx, dz], pull) { // толчок: куда и насколько оттянули, от 0 до 1
     const ball = bodies.ball, b = ball.rb.translation(); if (!game.free && !me.aim && !propped(ball, b)) { screen.hint(I18N.t('В воздухе шар не толкнуть: ему не от чего оттолкнуться'), 2500); return; } /* иначе ямы перелетали бы частыми толчками. В показе решает запись */
-    const { max, up } = game.stage.kick, w = ball.rb.linvel(), help = !ball.rest && (ball.wet > 1.2 || matter.touch.grain > 6) && stuck(b, dx, dz), deep = help && ball.wet > 1.2, grain = help && matter.touch.grain > 6; // rest: шар только что вернули
-    const v = max * (.3 + .7 * pull) * (grain ? 1.15 : deep ? 1.1 : 1), lift = Math.max(up, grain ? (deep ? .75 : .38) : deep ? .5 : 0); game.from = [b.x, b.z, v]; if (ball.rest) { ball.tied = false; ball.lid = lift * v; } // из песка и воды застрявший шар подпрыгивает
+    if (!game.free && !me.aim && (matter.touch.burn > 2 || game.burn > 0)) { screen.hint(I18N.t('В лаве шар не толкнуть: она слишком мягкая'), 2500); return; } // иначе лаву перепрыгивали бы двумя толчками, не успев сгореть
+    const { up, wet = 1 } = game.stage.kick, max = game.fun && game.stage.kick.fun || game.stage.kick.max, w = ball.rb.linvel(), help = !ball.rest && (ball.wet > 1.2 || matter.touch.grain > 6) && stuck(b, dx, dz), deep = help && ball.wet > 1.2, grain = help && matter.touch.grain > 6; // rest: шар только что вернули
+    const v = max * (.3 + .7 * pull) * (grain ? 1.15 : deep ? 1.1 : 1) * (wet < 1 && ball.wet > 1.2 && b.y < 4.6 && !bodies.probe([b.x, b.y, b.z], [0, -1, 0], 1, true) ? wet : 1) /* wet: в озере на плаву (на льду шар стоит выше) толкаться не от чего, иначе его переплывают одними частыми толчками */, lift = Math.max(up, grain ? (deep ? .75 : .38) : deep ? .5 : 0); game.from = [b.x, b.z, v]; if (ball.rest) { ball.tied = false; ball.lid = lift * v; } // из песка и воды застрявший шар подпрыгивает
     const vx = w.x * .3 + dx * v, vz = w.z * .3 + dz * v, k = Math.min(1, v / (Math.hypot(vx, vz) || 1)); /* частые толчки разгоняют не быстрее одного полного */ ball.rb.setLinvel({ x: vx * k, y: Math.min(w.y, 0) * .3 + lift * v, z: vz * k }, true);
     game.kicks++; game.stir(); game.stuck = 0; bus.emit('kick', { ...b, power: v, pull }); game.travel.kicked(); if (!game.free) screen.pop('-10%', camera.project(b));
   }
+  const sunk = () => { const T = game.stage.trap, b = bodies.ball.rb.translation(); return !!T && b.x > T[0] - .2 && b.x < T[1] + .2 && b.z > T[2] - .2 && b.z < T[3] + .2 && b.y < (game.stage.trapTop ?? 4.6); }; // шар в яме
   function toFinish() { const b = bodies.ball.rb.translation(), [x0, x1, z0, z1] = game.stage.pad, x = (x0 + x1) / 2 - b.x, z = (z0 + z1) / 2 - b.z, l = Math.hypot(x, z) || 1; push([x / l, z / l], 1); if (me.aim && !input.touch) screen.pop('C', camera.project({ x: b.x, y: b.y + 1.1, z: b.z }), 'cap'); } // прямо к середине площадки. В показе над шаром видна клавиша
   function aimKick(o, d, at, now) { // нажали на шар: тянем стрелку, отпускаем
-    const ball = bodies.ball, b = ball.rb.translation(), k = (b.y - o[1]) / (d[1] || -1e-3), q = at(k > 0 && k < 60 ? k : 60), x = q.x - b.x, z = q.z - b.z, l = Math.hypot(x, z); kick.dir = [x / (l || 1), z / (l || 1)]; kick.pull = Math.min(l, 4);
+    const ball = bodies.ball, b = ball.rb.translation(), k = (b.y - o[1]) / (d[1] || -1e-3), q = at(k > 0 && k < 60 ? k : 60), x = q.x - b.x, z = q.z - b.z, l = Math.hypot(x, z); kick.dir = [x / (l || 1), z / (l || 1)]; kick.pull = Math.min(l, 4); kick.p0 ||= [q.x, q.z]; kick.far = Math.max(kick.far || 0, Math.hypot(q.x - kick.p0[0], q.z - kick.p0[1])); /* нажали с краю шара и не повели: это не толчок */ if (kick.far < MOVED) kick.pull = 0;
     if (input.up) {
       if (kick.pull > MIN_PULL) {
         push(kick.dir, Math.min(1, kick.pull / PULL));
@@ -88,15 +92,18 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     if (!bill || bill.id !== id) bill = { id, used: 0, top: 0, paid: 0 }; bill.used += dt * share; bill.top = Math.max(bill.top, share); const due = Math.max(bill.used, LEAST * bill.top) - bill.paid; bill.paid += due; if (due > 0) game.pay(id, due); else game.stir();
   }
 
+  me.seat = () => ghost; /* контур для проверок */ me.bill = () => bought && { sum: spentAll(game.spent) - bought.was, on: input.down }; // сколько стоит нынешнее нажатие, пока держат и чуть после
   me.step = (now, dt) => {
+    if (input.start) bought = { was: spentAll(game.spent) }; 
     if (input.start || !input.down) bill = null; if (!input.down) took = false; /* отпустили: следующее нажатие начинается заново, даже если его ведёт робот */
     share = me.bends() && input.force || 1; const act = me.act; act.tool = TOOL.NONE; act.power = 0; act.radius = S; act.dir = [0, 0, 0];
     const o = me.aim ? me.aim.eye : camera.eye, d = me.aim ? me.aim.dir : camera.ray(input.x, input.y), at = t => ({ x: o[0] + d[0] * t, y: o[1] + d[1] * t, z: o[2] + d[2] * t }), /* в лабиринте камера стоит за шаром, и курсор сквозь него видит то, что за ним */ hit = bodies.ray(o, d, game.quest.on ? bodies.ball : null, game.quest.on ? game.quest.faded : null), ht = hit ? hit.t : 1e9;
     const pick = matter.pick, pt = pick ? dot(pick.map((v, i) => v / S - o[i]), d) : 1e9, near = Math.min(ht, pt), body = hit && hit.body && ht < pt + .45 ? hit.body : null; cursor = near < 1e8 ? at(near) : null;
     field.spot = game.stage.pour && POUR[me.id] && input.over ? target(o, d, at, game.stage.pour.y) : null; if (hold && gone(hold.o)) drop(); if (hold) carry(o, d, at, dt, now); if (game.stage.pad && game.won) { drop(); kick = null; game.aiming = false; input.used(); return; } // шар на площадке: лишнего не тратим
     if (input.finish && game.stage.pad && !game.quest.on) { if (kick) { kick = null; input.down = input.up = false; } toFinish(); } // клавиша C
-    if (input.start && !game.quest.on) { const b = bodies.ball.rb.translation(), r = [b.x - o[0], b.y - o[1], b.z - o[2]], t = dot(r, d), miss = Math.hypot(r[0] - d[0] * t, r[1] - d[1] * t, r[2] - d[2] * t); kick = (me.aim ? me.aim.kick : !input.right && miss < (input.touch ? 1.15 : .85) && t < near + 1.6) ? { dir: [0, 0], pull: 0 } : null; }
-    game.aiming = !!kick; if (kick) { aimKick(o, d, at, now); input.used(); return; }
+    grabs = false; if (!input.down && !input.touch && input.over && !me.aim && !game.quest.on && !hold) { const b = bodies.ball.rb.translation(), r = [b.x - o[0], b.y - o[1], b.z - o[2]], t = dot(r, d); grabs = Math.hypot(r[0] - d[0] * t, r[1] - d[1] * t, r[2] - d[2] * t) < .85 && t < near + 1.6; }
+    if (input.start && !game.quest.on) { const b = bodies.ball.rb.translation(), r = [b.x - o[0], b.y - o[1], b.z - o[2]], t = dot(r, d), miss = Math.hypot(r[0] - d[0] * t, r[1] - d[1] * t, r[2] - d[2] * t); kick = (me.aim ? me.aim.kick : !input.right && miss < (input.touch ? 1.15 : .85) && t < near + 1.6) ? { dir: [0, 0], pull: 0, since: now, far: 0 } : null; }
+    if (kick && !me.aim && input.down && kick.far < MOVED && now - kick.since > HOLD && POUR[me.id] && sunk()) { kick = null; input.start = true; } /* из ямы шар толчком не вынуть, значит хотели налить */ game.aiming = !!kick; if (kick) { aimKick(o, d, at, now); input.used(); return; }
 
     const id = me.id, hp = hit ? at(ht) : null; me.far = false; if (game.quest.on) { if (!game.quest.may(id, cursor, dt * share, input.down)) { me.far = true; input.used(); return; } if (input.down && hit && hit.block && ht < pt + .3) game.quest.scorch(id, hit, dt * share); } if (input.down && cursor && (POUR[id] || id === 'fire' || id === 'cold' || id === 'spark' || id === 'hammer' || id === 'hand' && !hold)) game.travel.act(cursor); // окно физики едет к месту работы
     if (id === 'hand') {
@@ -121,9 +128,18 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     }
     if (id === 'wind') blow(o, d, at, hit, dt); if (id === 'magnet') tug(o, d, at, dt);
     if (POUR[id]) pour(id, o, d, at, hp, dt);
-    if (PLACE[id] && input.start && hp) { const n = hit.normal; game.travel.act(hp); game.stir(); const made = bodies.make(PLACE[id], hp.x + n.x * .55, hp.y + n.y * .55 + .05, hp.z + n.z * .55); if (!made) screen.hint(I18N.t('Больше 48 предметов не помещается'), 2500); else { bodies.byHand(made); /* внахлёст с шаром: отъедет блок, а не шар */ game.pay(id, 1); if (game.quest.on) game.quest.placed(made); } }
+    ghost = null; if (PLACE[id] && hp && input.over && !input.touch && !me.aim && !grabs) { const at = seatOf(o, d, hit, hp), b = bodies.ball.rb.translation(), q = bodies.ray(at, [0, -1, 0]); ghost = { at, floor: q ? at[1] - q.t : -9, bad: Math.hypot(at[0] - b.x, at[1] - b.y, at[2] - b.z) < 1.15 || !q || [-.4, .4].some(i => [-.4, .4].some(j => [-.4, .4].some(k => game.land.at(Math.floor(at[0] + i), Math.floor(at[1] + j), Math.floor(at[2] + k))))) }; } // куда встанет предмет
+    if (PLACE[id] && input.start && hp) { game.travel.act(hp); game.stir(); const made = bodies.make(PLACE[id], ...seatOf(o, d, hit, hp)); if (!made) screen.hint(I18N.t('Больше 48 предметов не помещается'), 2500); else { bodies.byHand(made); /* внахлёст с шаром: отъедет блок, а не шар */ game.pay(id, 1); if (game.quest.on) game.quest.placed(made); } }
     input.used();
   };
+  // Куда поставить блок. Стекло для курсора прозрачно, поэтому из стеклянной шахты луч ушёл бы наружу: в шахте он останавливается у дальней стенки. А если блок залез бы в стену, стекло или пол, сдвигаем его на ближайшее свободное место
+  const shutIn = (x, y, z) => [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, c]) => [1, 2, 3, 4].some(k => game.land.at(x + a * k, y, z + c * k)));
+  function seatOf(o, d, hit, hp) {
+    let p = [hp.x + hit.normal.x * .55, hp.y + hit.normal.y * .55 + .05, hp.z + hit.normal.z * .55], was = null; const cell = q => q.map(Math.floor), at = q => game.land.at(...cell(q)); if (hit.body || game.stage.pad == null) return p;
+    for (let t = 0; t < hit.t; t += .05) { const q = o.map((v, i) => v + d[i] * t), k = at(q); if (k === T.GLASS && was && shutIn(...cell(was))) { p = was; break; } was = k ? null : q; }
+    const fits = q => { for (const a of [-.42, .42]) for (const b of [-.42, .42]) for (const c of [-.42, .42]) if (at([q[0] + a, q[1] + b, q[2] + c])) return false; return true; }; if (fits(p)) return p;
+    const ways = v => [v, Math.floor(v) + .5, Math.floor(v) - .5, Math.floor(v) + 1.5]; let best = null, least = 1.2; for (const x of ways(p[0])) for (const y of [...ways(p[1]), Math.floor(p[1]) + .55]) for (const z of ways(p[2])) { const q = [x, y, z], l = Math.hypot(x - p[0], (y - p[1]) * 1.2, z - p[2]); if (l < least && fits(q)) { least = l; best = q; } } return best || p;
+  }
   const round = r => { const out = []; for (let a = -r; a <= r; a += .5) for (let c = -r; c <= r; c += .5) if (a * a + c * c <= r * r) out.push([a, c]); return out; }; // точки струи поперёк
   const plane = (o, d, at, y) => { const k = (y - o[1]) / (d[1] || -1e-3); return at(k > 0 && k < 90 ? k : 90); }; // куда смотрит курсор на высоте y
   function blow(o, d, at, hit, dt) { // нажали: отсюда дует; повели: туда
@@ -156,18 +172,20 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     if (id in game.poured) game.poured[id] += n; game.pay(id, n / (8 * S ** 3));
   }
 
-  // Значки в мире: отвес под ношей, стрелка толчка, подсказка первого толчка, кольцо курсора. Размеры в блоках: половина стороны кубика
+  const EDGES = [0, 1, 2].flatMap(k => [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([p, q]) => [-1, 1].map(s => { const v = [p, q]; v.splice(k, 0, s); return v; }))); // двенадцать рёбер кубика
   me.marks = now => {
     const out = [], put = (x, y, z, k, c) => out.push([x, y, z, k, c]);
     if (me.act.tool === TOOL.SPARK && cursor) { const a = [cursor.x + jitter(1.6), cursor.y + 3.8, cursor.z + jitter(1.6)]; let p = a; for (let i = 1; i <= 7; i++) { const k = i / 7, q = [a[0] + (cursor.x - a[0]) * k + jitter(.7 * (1 - k)), a[1] + (cursor.y - a[1]) * k, a[2] + (cursor.z - a[2]) * k + jitter(.7 * (1 - k))]; for (let j = 0; j < 5; j++) put(...p.map((v, n) => v + (q[n] - v) * j / 5), .05, [.72, .96, 1, .95]); p = q; } } // молния из руки
-    if (field.spot && field.shine > .3 && !kick) { // откуда польётся: кольцо наверху поля и отвес до земли. Курсор может быть и снаружи
+    if (field.spot && field.shine > .3 && !kick && !grabs) { // откуда польётся: кольцо наверху поля и отвес до земли. Курсор может быть и снаружи
       const P = game.stage.pour, { x, z } = field.spot, r = P.r || POUR[me.id][2], y = P.top || P.y + 2.5, q = bodies.ray([x, y, z], [0, -1, 0]), l = Math.min(q ? q.t : 9, 9), n = r > .6 ? 14 : 8, c = [...RING[me.id].slice(0, 3), .95 * field.shine]; for (let i = 0; i < n; i++) { const a = (i / n + now / 9000) * Math.PI * 2; put(x + Math.cos(a) * r, y, z + Math.sin(a) * r, .045, c); } for (let s = .3; s < l; s += .3) put(x, y - s, z, .03, [...c.slice(0, 3), .8 * field.shine]);
     }
+    if (ghost && !hold && !kick && !input.down) { const c = ghost.bad ? [1, .26, .18, 1] : [.42, 1, .5, 1]; for (const [a, b] of EDGES) for (let i = 0; i < 9; i++) put(...ghost.at.map((v, k) => v + (a[k] + (b[k] - a[k]) * i / 8) * .5), .034, c); for (let y = ghost.at[1] - .7; y > ghost.floor; y -= .3) put(ghost.at[0], y, ghost.at[2], .026, c); }
     if (hold && hold.at && !gone(hold.o)) { const t = hold.o.rb.translation(), q = bodies.ray([t.x, t.y, t.z], [0, -1, 0], hold.o), l = q ? q.t : 6; for (let y = .7; y < l; y += .3) put(t.x, t.y - y, t.z, .026, [1, 1, 1, .8]); if (q) for (const [a, c] of [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]) put(t.x + a, t.y - l + .02, t.z + c, .045, [1, 1, 1, .95]); }
     else if (kick && kick.pull > .3) { // чем сильнее тянут, тем длиннее, толще и краснее
       const t = bodies.ball.s1 ? bodies.ball.s1.t : bodies.ball.rb.translation(), c = Math.min(1, kick.pull / PULL), [dx, dz] = kick.dir, n = Math.max(3, Math.round(kick.pull * 2.6)), col = [1, .86 - .62 * c, .12, .97], end = .85 + kick.pull;
       for (let i = 0; i < n; i++) { const s = .85 + i / n * (kick.pull - .25); put(t.x + dx * s, t.y + .1, t.z + dz * s, .038 + .034 * c * (i + 1) / n, col); } const w = .062 + .03 * c; put(t.x + dx * end, t.y + .1, t.z + dz * end, w, col); for (const k of [1, 2]) for (const e of [1, -1]) put(t.x + dx * (end - .17 * k) - dz * e * .17 * k, t.y + .1, t.z + dz * (end - .17 * k) + dx * e * .17 * k, w, col);
     }
+    else if (grabs) { const t = bodies.ball.s1 ? bodies.ball.s1.t : bodies.ball.rb.translation(), a0 = now / 1600; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + a0; put(t.x + Math.cos(a) * 1.02, t.y + .1, t.z + Math.sin(a) * 1.02, .05, [1, .84, .18, .95]); } }
     else if (game.stage.n === 1 && !game.kicks && !game.save.best[game.stage.id]) { const t = bodies.ball.rb.translation(), f = now / 900 % 1; for (let i = 0; i < 6; i++) { const s = (i + f) / 6; put(t.x + 1 + s * 2.4, t.y, t.z, .034 + .034 * s, [1, .84, .18, Math.sin(s * Math.PI) * .95]); } }
     else if (gust && gust.dir) { const [x, y, z] = gust.p, [a, , c] = gust.dir; for (let i = 0; i < 6; i++) put(x + a * i * .24, y + .12, z + c * i * .24, .045, RING.wind); for (const k of [1, 2]) for (const e of [1, -1]) put(x + a * (1.3 - .15 * k) - c * e * .15 * k, y + .12, z + c * (1.3 - .15 * k) + a * e * .15 * k, .045, RING.wind); }
     else if (cursor && input.over && !kick) { const c = me.far ? [1, .25, .2, .55] : field.spot && field.spot.out > .5 ? [...RING[me.id].slice(0, 3), .35] : RING[me.id] || PALE, { r, u, f } = camera, force = me.bends() ? input.down ? share : input.mode : 1, ring = force < 1 ? .19 : force > 1 ? .42 : .28; /* по кольцу видно силу */ for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, p = [cursor.x, cursor.y, cursor.z].map((v, k) => v + (r[k] * Math.cos(a) + u[k] * Math.sin(a)) * ring - f[k] * .15); put(...p, .036, c); } }
