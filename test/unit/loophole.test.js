@@ -8,7 +8,7 @@ const put = (w, kind, p) => { w.tools.choose(kind, true); w.aim(p); w.run(2); w.
 const click = (w, id, p, n) => { w.tools.choose(id, true); w.aim(p); w.run(2); w.input.down = w.input.start = true; w.run(n); w.input.down = false; w.input.up = true; w.run(1); };
 
 test('блок, поставленный внахлёст с шаром, его не выталкивает', () => {
-  const go = (kind, dx, dz, free) => { const w = yard({ tools: ['stone', 'iron', 'ice', 'barrel'], free }), at = w.ball(); put(w, kind, [8 + dx, 4, 8 + dz]); assert.ok(w.thing(kind), 'блок не встал'); w.run(240); return off(w, at); };
+  const go = (kind, dx, dz, free) => { const w = yard({ tools: ['stone', 'iron', 'ice', 'barrel'], free }), at = w.ball(); put(w, kind, [8 + dx, 4, 8 + dz]); assert.ok(w.thing(kind), 'блок не встал'); w.run(kind === 'barrel' ? 110 : 240); /* через две секунды бочка взорвётся, и шар толкнёт уже взрыв */ return off(w, at); };
   assert.ok(go('stone', -1, 0, true) > .5, 'проверка пустая: и без запрета шар стоит');
   for (const kind of ['stone', 'iron', 'ice', 'barrel']) for (const [dx, dz] of [[-1, 0], [-.9, .2], [0, -1], [.8, .6], [-1.2, 0]]) assert.ok(go(kind, dx, dz) < .06, `${kind} ${dx}, ${dz}: шар уехал на ${go(kind, dx, dz).toFixed(2)}`);
 });

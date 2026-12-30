@@ -129,7 +129,7 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     if (id === 'wind') blow(o, d, at, hit, dt); if (id === 'magnet') tug(o, d, at, dt);
     if (POUR[id]) pour(id, o, d, at, hp, dt);
     ghost = null; if (PLACE[id] && hp && input.over && !input.touch && !me.aim && !grabs) { const at = seatOf(o, d, hit, hp), b = bodies.ball.rb.translation(), q = bodies.ray(at, [0, -1, 0]); ghost = { at, floor: q ? at[1] - q.t : -9, bad: Math.hypot(at[0] - b.x, at[1] - b.y, at[2] - b.z) < 1.15 || !q || [-.4, .4].some(i => [-.4, .4].some(j => [-.4, .4].some(k => game.land.at(Math.floor(at[0] + i), Math.floor(at[1] + j), Math.floor(at[2] + k))))) }; } // куда встанет предмет
-    if (PLACE[id] && input.start && hp) { game.travel.act(hp); game.stir(); const made = bodies.make(PLACE[id], ...seatOf(o, d, hit, hp)); if (!made) screen.hint(I18N.t('Больше 48 предметов не помещается'), 2500); else { bodies.byHand(made); /* внахлёст с шаром: отъедет блок, а не шар */ game.pay(id, 1); if (game.quest.on) game.quest.placed(made); } }
+    if (PLACE[id] && input.start && hp) { game.travel.act(hp); game.stir(); const made = bodies.make(PLACE[id], ...seatOf(o, d, hit, hp)); if (!made) screen.hint(I18N.t('Больше 48 предметов не помещается'), 2500); else { bodies.light(made); bodies.byHand(made); /* внахлёст с шаром: отъедет блок, а не шар */ game.pay(id, 1); if (game.quest.on) game.quest.placed(made); } }
     input.used();
   };
   // Куда поставить блок. Стекло для курсора прозрачно, поэтому из стеклянной шахты луч ушёл бы наружу: в шахте он останавливается у дальней стенки. А если блок залез бы в стену, стекло или пол, сдвигаем его на ближайшее свободное место

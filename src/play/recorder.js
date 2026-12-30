@@ -1,6 +1,7 @@
 // Запись прохождения: что нажимал игрок, куда смотрел и где в это время были шар, предметы и ворота. Ни экрана, ни видеокарты здесь нет.
 // Время считаем шагами мира. Места хранятся ключами: между двумя ключами предмет ехал почти по прямой
 const EPS = .012, TURN = .012, WAIT = 40, STILL = 1e-4; // насколько прямая между ключами может отойти от настоящего пути, в блоках и в долях поворота; сколько точек ждут проверки
+import { KINDS } from '../objects.js';
 export const LIMIT = 72000, RAW = 108000; // двадцать минут дела: длиннее не храним. Полчаса вместе с раздумьями: дольше не пишем
 const EMPTY = 3600; // минуту с самого начала ничего не нажимали: пишем заново, терять нечего
 const GAP = 72, SWEEP = 18, MOMENT = 14; // одинаковые нажатия не реже этого в ленте вместе; рука, которая гребёт, нажата не меньше; короче этого сила между двумя кнопками не в счёт
@@ -101,7 +102,7 @@ export function stepsOf(r) {
 function needed(r, acts, back) {
   const N = r.n, need = new Uint8Array(N), mark = (a, b) => { a = Math.max(0, a); b = Math.min(N, b); if (b > a) need.fill(1, a, b); }, first = Math.min(N, ...acts.map(q => q.kick ? q.kick[0] : q.a), ...back); if (first >= N) return null;
   const begin = first > LEAD ? first - LEAD : 0, span = (t, n) => apart(placeOf(t, Math.max(t.from, n - HALF)), placeOf(t, Math.min(t.to, n + HALF)));
-  for (const t of r.things) { if (t.from > begin) mark(t.from, t.from + TAIL); if (t.to < N - 1) mark(t.to - TAIL, t.to + TAIL); for (let n = Math.max(begin, t.from); n <= t.to; n += 5) { const d = span(t, n); if (d[0] > .08 || d[1] > .18) mark(n - 5, n + TAIL); } } // едет, падает, крутится. Качка на воде не в счёт
+  for (const t of r.things) { const fuse = KINDS[t.kind]?.fuse; if (fuse && t.from > begin && t.to - t.from < fuse.laid * 60 + 5) mark(t.from, t.to); /* горел фитиль: это не раздумья, иначе в показе он не догорит */ if (t.from > begin) mark(t.from, t.from + TAIL); if (t.to < N - 1) mark(t.to - TAIL, t.to + TAIL); for (let n = Math.max(begin, t.from); n <= t.to; n += 5) { const d = span(t, n); if (d[0] > .08 || d[1] > .18) mark(n - 5, n + TAIL); } } // едет, падает, крутится. Качка на воде не в счёт
   const mechs = r.mechs.map(m => rows(m, 7)).filter(m => m.n); for (const m of mechs) { for (let n = begin; n < N; n += 5) { const a = stateOf(m, n - HALF), b = stateOf(m, n + HALF); if (Math.abs(a[0] - b[0]) > .06 || Math.abs(a[1] - b[1]) > .06) mark(n - 5, n + TAIL); } for (let i = 1; i < m.n; i++) if (m.at(i, 3) !== m.at(i - 1, 3)) mark(m.at(i, 0) - 5, m.at(i, 0) + TAIL); }
   if (r.flows && r.flows.length) { const f = rows(r.flows, 2), usual = f.at(Math.max(0, f.find(begin)), 1); let top = 0; for (let i = 0; i < f.n; i++) top = Math.max(top, f.at(i, 1)); for (let i = 0; i < f.n; i++) if (f.at(i, 1) > Math.max(usual * 1.5 + .15, top * .08)) mark(f.at(i, 0), (i + 1 < f.n ? f.at(i + 1, 0) : N) + TAIL); } // льётся больше, чем лилось до первого действия, и это не последние капли
   for (const q of acts) { if (q.kick) { mark(q.kick[0] - LEAD, q.kick[0] + TAIL); continue; } mark(q.a - LEAD, q.a + AFTER); mark(q.b - (q.grab ? LEAD / 2 : 1), q.b + TAIL); if (q.sweep) mark(q.a, q.b + AFTER); }

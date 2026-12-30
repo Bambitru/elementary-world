@@ -61,6 +61,19 @@ test('бочка взрывается от молота и от сильного
   const { b, heard } = world(), a = b.make('barrel', 6, 4.5, 12), c = b.make('barrel', 7.4, 4.5, 12); b.strike({ x: 6, y: 5, z: 12 }, .62, .6); run(b, 120); assert.equal(heard.filter(e => e.type === 'blast').length, 2); assert.ok(b.list[a.slot] !== a && b.list[c.slot] !== c);
   const w = world(); const o = w.b.make('barrel', 6, 10, 12); o.rb.setLinvel({ x: 0, y: -6, z: 0 }, true); run(w.b, 90); assert.equal(w.heard.filter(e => e.type === 'blast').length, 1, 'не взорвалась от падения');
 });
+test('поставленная бочка взрывается через две секунды: фитиль укорачивается, во вторую секунду одно мерцание', () => {
+  for (const S of [3, 4]) {
+    const { b, heard } = world(S), o = b.make('barrel', 6, 4.5, 4), n = 2 * S, seen = [], glow = []; b.light(o); let i = 0, a = null;
+    for (; i < 200 && !heard.some(e => e.type === 'blast'); i++) { b.flush((slot, d) => { if (slot === o.slot && b.list[slot] === o) a = d; }); let w = 0, red = 0; for (let k = 0; k < a.length; k += 2) if (a[k]) { if ((a[k] >> 8 & 255) >= n) w++; else red += a[k + 1] >> 8 & 255; } seen.push(w); glow.push(red); b.step(1 / 60); }
+    assert.ok(Math.abs(i - 120) <= 1, `S ${S}: взрыв через ${i} шагов`); assert.equal(seen[0], 8); assert.ok(seen[60] <= 4, 'за первую секунду фитиль не укоротился'); assert.equal(seen.at(-1), 1); assert.ok(seen.every((v, k) => !k || v <= seen[k - 1]), 'фитиль вырос');
+    const up = glow.map(v => v > glow[0]), starts = up.flatMap((v, k) => v && !up[k - 1] ? [k] : []); assert.equal(starts.length, 1, 'мерцаний: ' + starts.length); assert.ok(starts[0] > 60, 'мерцает в первую секунду'); assert.equal(up.at(-1), false);
+  }
+});
+test('горящую бочку удар взрывает сразу, а снимок и память страны помнят фитиль', () => {
+  const { b, heard } = world(), o = b.make('barrel', 6, 4.5, 4); b.light(o); run(b, 30); const s = b.save(), kept = b.pick([b.list[o.slot]]); b.strike({ x: 6, y: 5, z: 4 }, .62, .6); run(b, 12); assert.equal(heard.filter(e => e.type === 'blast').length, 1, 'молот не взорвал');
+  b.load(s); run(b, 80); assert.equal(heard.filter(e => e.type === 'blast').length, 1, 'после перемотки взорвалась раньше'); run(b, 15); assert.equal(heard.filter(e => e.type === 'blast').length, 2, 'после перемотки не взорвалась');
+  b.lay(kept); run(b, 80); assert.equal(heard.filter(e => e.type === 'blast').length, 2); run(b, 15); assert.equal(heard.filter(e => e.type === 'blast').length, 3, 'из памяти страны вышла без фитиля');
+});
 test('бочка лежит спокойно и сама не взрывается', () => { const { b, heard } = world(); b.make('barrel', 6, 4.5, 4); run(b, 200); assert.ok(!heard.some(e => e.type === 'blast')); });
 
 test('снимок помнит ворота и приколотый лёд', () => {
