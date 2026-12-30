@@ -23,6 +23,10 @@ test('ничего не сделал: хранить нечего. И второ
 test('ушёл на другой этап, победил, смотрел запись: всё в недавних, новые сверху', async () => {
   const w = play(); pour(w); w.game.load('rubble'); kick(w); w.game.load('pit'); pour(w); win(w); assert.deepEqual(names(w), [['pit', w.game.result.points, 0], ['rubble', 0, 1], ['pit', 0, 0]]); assert.equal(w.game.taped('pit'), w.game.result.points, 'лучшая хранится отдельно'); steps(w, 30); w.game.restart(); assert.equal(list(w).length, 3, 'победа второй раз не записывается'); pour(w); const m = w.game.startShow(); assert.equal(list(w).length, 4); w.game.endShow(m); kick(w); w.game.take(); assert.equal(list(w).length, 4, 'после показа та же попытка идёт дальше'); assert.equal(list(w)[0].kicks, 1);
 });
+test('победа хуже рекорда: окно итога знает и лучшую запись, и только что сыгранную попытку', async () => {
+  const seen = [], w = play('pit', undefined, { screen: new Proxy({}, { get: (_, k) => k === 'won' ? (r, about) => seen.push(about) : () => { } }) }); pour(w); win(w); w.game.restart(); pour(w, 200); win(w); const [a, b] = seen, now = w.game.result.points; assert.ok(now < a.tape, 'вторая победа должна быть хуже');
+  assert.equal(b.tape, a.tape, 'лучшая прежняя'); assert.notEqual(b.take, a.take); assert.equal(b.take, list(w)[0].k); assert.equal((await w.game.takeOf(b.take)).points, now);
+});
 test('«Вернуть» после «Заново»: попытка продолжается и остаётся одной', () => { const w = play(); pour(w); w.game.restart(); assert.equal(list(w).length, 1); const k = list(w)[0].k; assert.ok(w.game.undoRestart()); kick(w); w.game.restart(); assert.deepEqual(list(w).map(t => [t.k, t.kicks]), [[k, 1]]); });
 test('отмотал сделанное назад: старое продолжение остаётся отдельной попыткой', () => {
   const w = play(); pour(w); const at = w.game.meta(); kick(w); w.game.take(); w.game.setMeta(at); w.game.branch(); kick(w); kick(w); w.game.restart(); assert.deepEqual(names(w), [['pit', 0, 2], ['pit', 0, 1]]); assert.notEqual(list(w)[0].k, list(w)[1].k);

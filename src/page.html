@@ -20,8 +20,8 @@
 <div id="score" class="box" hidden><div><b id="points">1000</b><small>очков</small></div><div><small>Толчки</small><b id="kicks">0</b></div><div id="ways"></div></div>
 <div id="menu">
   <button class="btn icon" id="back" type="button" aria-label="Перемотать назад: держать"><canvas aria-hidden="true"></canvas></button>
-  <button class="btn" id="return" type="button">Вернуть шар</button>
-  <button class="btn" id="again" type="button">Заново</button>
+  <button class="btn" id="return" type="button"><canvas aria-hidden="true"></canvas><span id="returnText">Вернуть шар</span></button>
+  <button class="btn" id="again" type="button"><canvas aria-hidden="true"></canvas><span>Заново</span></button>
   <button class="btn icon" id="tip" type="button" aria-label="Подсказка"><canvas aria-hidden="true"></canvas></button>
   <button class="btn" id="places" type="button" aria-expanded="false" aria-controls="map" hidden>Места</button>
   <button class="btn" id="more" type="button" aria-expanded="false" aria-controls="panel">Ещё</button>
@@ -81,7 +81,7 @@
   <div id="sum"></div>
   <p id="gift" hidden></p>
   <p id="wonText"></p>
-  <div class="go"><button class="btn main" id="next" type="button">Дальше</button><button class="btn" id="better" type="button">Улучшить</button><button class="btn" id="tapeWon" type="button" hidden><canvas aria-hidden="true"></canvas><span></span></button></div>
+  <div class="go"><button class="btn main" id="next" type="button">Дальше</button><button class="btn" id="better" type="button">Улучшить</button><button class="btn" id="tapeThis" type="button" hidden><canvas aria-hidden="true"></canvas><span>Запись</span></button><button class="btn" id="tapeWon" type="button" hidden><canvas aria-hidden="true"></canvas><span></span></button></div>
 </div>
 <div id="race" aria-label="Гонка" hidden><i id="raceOther"></i><i id="raceMe"></i><b id="raceText"></b></div>
 <div id="raceCount" role="status" hidden></div>

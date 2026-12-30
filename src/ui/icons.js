@@ -17,6 +17,7 @@ const ART = {
   domino: ['............', '...wwwwww...', '...wkwwkw...', '...wwwwww...', '...wkwwkw...', '...wwwwww...', '...gggggg...', '...wwwwww...', '...wwkkww...', '...wwkkww...', '...wwwwww...', '............'],
   barrel: ['......y.....', '.....yo.....', '...rrkkrr...', '..rRrrRrrR..', '..DDDDDDDD..', '..rRrrRrrR..', '..yyyyyyyy..', '..rRrrRrrR..', '..DDDDDDDD..', '..rRrrRrrR..', '...rrRrrR...', '............'],
   star: ['.....yy.....', '.....yy.....', '....yyyy....', 'yyyyyyyyyyyy', '.yyyyyyyyyy.', '..yyyyyyyy..', '..yyyyyyyy..', '..yyyyyyyy..', '.yyyy..yyyy.', '.yyy....yyy.', '.yy......yy.', '............'],
+  home: ['....rrrr....', '...rwwrrr...', '...rwrrrr...', '...rrrrrr...', '....rrrr....', '............', '.....ww.....', '.....ww.....', '..wwwwwwww..', '...wwwwww...', '....wwww....', '.....ww.....'],
   back: ['............', '............', '.....w....w.', '....ww...ww.', '...www..www.', '..wwww.wwww.', '..wwww.wwww.', '...www..www.', '....ww...ww.', '.....w....w.', '............', '............']
 };
 const MOUSE = (l, r) => ['............', '...kkkkkk...', '..k' + l + l + 'kk' + r + r + 'k..', '.k' + l + l + l + 'kk' + r + r + r + 'k.', '.k' + l + l + l + 'kk' + r + r + r + 'k.', '.k' + l + l + l + 'kk' + r + r + r + 'k.', '.kkkkkkkkkk.', '.kwwwwwwwwk.', '.kwwwwwwwwk.', '.kwwwwwwwwk.', '..kwwwwwwk..', '...kkkkkk...'].map(r => r.slice(0, 12)); // мышь: какая кнопка горит

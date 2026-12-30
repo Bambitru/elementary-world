@@ -1,6 +1,7 @@
 // Список кубиков: появление, число, показ на экране и склейка лишних
 import { common, liveFn } from './common.js';
 import { PACKED } from '../../config.js';
+import { SPECKS } from '../grit.js';
 import { LIVE, propsWGSL, turnAtWGSL } from '../../materials.js';
 
 // Сначала занимаем освободившиеся места, потом конец списка
@@ -33,6 +34,7 @@ export const COMMIT = c => common(c) + `
   cnt[1]=fr-used; cnt[0]=min(MAXP,cnt[0]+U.nspawn-used);
   args[0]=(cnt[0]+63u)/64u; args[1]=1u; args[2]=1u;
   args[4]=18u; args[5]=cnt[0]; args[6]=0u; args[7]=0u; args[8]=0u;
+  args[16]=${SPECKS * 6}u; args[17]=cnt[0]; args[18]=0u; args[19]=0u; // песчинки, см. grit.js
   args[9]=30u; args[10]=cnt[0]; args[11]=18u; args[12]=0u; args[13]=0u;
 }`;
 

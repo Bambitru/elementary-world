@@ -4,7 +4,7 @@ import { propsWGSL, looksWGSL } from '../../../materials.js';
 import { TILES } from '../tiles.js';
 import { bodyLooksWGSL } from '../../../objects.js';
 import { faceWGSL } from '../../faces.js';
-import { starWGSL } from '../../wgsl.js';
+import { MOTTLE, SPECK, starWGSL } from '../../wgsl.js';
 import { REACH } from '../meadow.js';
 import { P as INK } from '../../../world/paint.js';
 
@@ -72,17 +72,17 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) c:vec
   let mist=select(0.0,0.16+0.30*smoothstep(-4.0,-22.0,i.w.y/S),far); return vec4f(mix(o.rgb,V.hor.rgb*0.55+V.deep.rgb*0.6,mist),o.a*(1.0-mist)); // дальние островки тонут в дымке
 }`);
 
-export const CUBE = (c, shade) => base(c) + at(shade) + corner + propsWGSL() + looksWGSL() + (shade ? '' : skyFn + lightFn(c)) + `
+export const CUBE = (c, shade) => base(c) + at(shade) + corner + propsWGSL() + looksWGSL() + MOTTLE + (shade ? '' : skyFn + lightFn(c)) + `
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:vec2f, @location(2) @interpolate(flat) n:vec3f, @location(3) @interpolate(flat) c:vec4f, @location(4) @interpolate(flat) k:vec4f }
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->VO{
-  var o:VO; let P=dsp[ii*2u+1u]; let m=matOf(P.w); if(u32(P.w+0.5)>=DEAD||dropOf(m)>0.5||gasOf(m)>0.5){ o.p=vec4f(0.0,0.0,2.0,1.0); return o; }
+  var o:VO; let P=dsp[ii*2u+1u]; let m=matOf(P.w); let fine=${shade ? 'false' : 'm==SAND&&V.fine.x>0.5'}; if(u32(P.w+0.5)>=DEAD||dropOf(m)>0.5||gasOf(m)>0.5||(fine&&numOf(P.w)<0.15)){ o.p=vec4f(0.0,0.0,2.0,1.0); return o; }
   let ctr=mix(dsp[ii*2u].xyz,P.xyz,V.f.w); let hv=hash(ii); let l=looseOf(m); let a=(hv-0.5)*l; let b=(hash(ii*7u+3u)-0.5)*l*0.7; let ca=cos(a); let sa=sin(a); let cb=cos(b); let sb=sin(b); // крошка лежит чуть вразнобой
   let R=mat3x3f(vec3f(ca,0.0,-sa),vec3f(sa*sb,cb,ca*sb),vec3f(sa*cb,-sb,ca*cb)); var n:vec3f; var q:vec3f; var uv:vec2f; corner(vi,toEye(ctr)*R,&n,&q,&uv);
-  let h=(0.262+0.05*min(l,0.6)*hash(ii*3u+1u))*pow(numOf(P.w),0.3333); o.w=ctr+R*(q*h); o.p=proj(o.w); o.n=R*n; o.uv=uv; o.c=vec4f(lin3(tint(m,hv)),glossOf(m)); o.k=vec4f(vel[ii].w,flowOf(m),hv,glowOf(m)); return o;
+  let h=(0.262+0.05*min(l,0.6)*hash(ii*3u+1u))*pow(numOf(P.w),0.3333)*select(1.0,0.8,fine); o.w=ctr+R*(q*h); o.p=proj(o.w); o.n=R*n; o.uv=uv; o.c=vec4f(lin3(tint(m,hv)),select(glossOf(m),-1.0,fine)); o.k=vec4f(vel[ii].w,flowOf(m),hv,glowOf(m)); return o;
 }` + (shade ? '' : `
 @fragment fn fs(i:VO)->@location(0) vec4f{
   let L=volAt(i.w+i.n*0.8); let A=volAt(i.w+i.n*1.6); let e=max(abs(i.uv.x),abs(i.uv.y)); let T=i.k.x; let q=i.w/S+V.org.xyz; let t=V.eye.w;
-  let alb=i.c.rgb*(1.0+0.10*smoothstep(0.55,0.95,e)); var o=light(alb,i.n,i.w,shadowAt(i.w,i.n),L,(1.0-0.42*A.a)*(1.0-0.10*smoothstep(0.7,1.0,e)),i.c.a,0.0);
+  let grit=i.c.a<0.0; let alb=i.c.rgb*select(1.0+0.10*smoothstep(0.55,0.95,e),mottle(i.w),grit); var o=light(alb,select(i.n,normalize(i.n*0.35+vec3f(0.0,0.75,0.0)),grit),i.w,shadowAt(i.w,i.n),L,(1.0-0.42*A.a)*select(1.0-0.10*smoothstep(0.7,1.0,e),1.0,grit),select(i.c.a,0.12,grit),0.0);
   if(i.k.y>0.5){ // лава: светлые реки между тёмными льдинами корки, всё медленно плывёт
     let s=q.xz+q.y*0.6; let d=noise4(s*0.045+t*vec2f(0.0030,-0.0022)).rg-0.5; let a=noise4(s*0.052+d*0.14+t*vec2f(0.0042,0.0028)); let b=noise4(s*0.145-t*vec2f(0.0060,0.0035)); let hot=clamp((T-860.0)/360.0,0.0,1.0);
     let river=1.0-smoothstep(0.02,0.46,a.b+(b.r-0.45)*0.50); let f=clamp(river*0.92+0.10+0.10*b.r,0.0,1.0)*hot; var glow=mix(vec3f(0.34,0.016,0.001),vec3f(2.15,0.25,0.012),smoothstep(0.06,0.52,f)); glow=mix(glow,vec3f(3.7,1.02,0.07),smoothstep(0.55,1.0,f))*(0.35+0.65*hot);
@@ -90,6 +90,15 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:ve
   } else if(T>470.0){ let g=incand(T)*i.k.w*(0.8+0.4*i.k.z); o=vec4f(o.rgb+g,o.a*(1.0-clamp((T-470.0)/500.0,0.0,1.0))); }
   return o;
 }`);
+
+// Мелкий песок. Тень от него отбрасывают прежние кубики: так дешевле, а на глаз то же
+export const GRITTY = c => base(c) + propsWGSL() + looksWGSL() + SPECK + skyFn + lightFn(c) + `
+struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f, @location(2) @interpolate(flat) c:vec3f }
+@vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->VO{
+  var o:VO; let P=dsp[ii*2u+1u]; let q=speck(vi,ii,P,mix(dsp[ii*2u].xyz,P.xyz,V.f.w),length(vel[ii].xyz)/S,V.r.xyz,V.u.xyz,-V.f.xyz); if(!q.ok){ o.p=vec4f(0.0,0.0,2.0,1.0); return o; }
+  o.w=q.w; o.p=V.vp*vec4f(q.w,1.0); o.n=q.n; o.c=lin3(q.c); return o;
+}
+@fragment fn fs(i:VO)->@location(0) vec4f{ let L=volAt(i.w+i.n*0.8); let A=volAt(i.w+i.n*1.6); return light(i.c,i.n,i.w,shadowAt(i.w,i.n),L,1.0-0.42*A.a,0.12,0.15); }`;
 
 export const BODY = (c, shade) => base(c) + at(shade) + corner + (shade ? '' : skyFn + lightFn(c) + bodyLooksWGSL()) + `
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) uv:vec2f, @location(2) @interpolate(flat) n:vec3f, @location(3) @interpolate(flat) c:vec4f, @location(4) @interpolate(flat) k:vec4f, @location(5) l:vec3f }

@@ -74,7 +74,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   }
   function piece(o, seen, id) { // кусок становится отдельным предметом
     const n = o.dim, t = o.rb.translation(), vox = new Uint8Array(n ** 3); for (let k = 0; k < vox.length; k++) if (seen[k] === id) { vox[k] = 1; o.vox[k] = 0; }
-    const c = make(o.kind, t.x, t.y, t.z, { vox, rot: o.rb.rotation() }); c.T.set(o.T); c.hot = o.hot; c.avgT = o.avgT; c.byHand = o.byHand; c.rb.setLinvel(o.rb.linvel(), true); c.rb.setAngvel(o.rb.angvel(), true);
+    const c = make(o.kind, t.x, t.y, t.z, { vox, rot: o.rb.rotation() }); c.T.set(o.T); c.hot = o.hot; c.avgT = o.avgT; c.byHand = o.byHand; c.hand = o.hand; c.rb.setLinvel(o.rb.linvel(), true); c.rb.setAngvel(o.rb.angvel(), true);
   }
   const least = (o, dust) => o.dim ** 3 * (dust ? .42 : o.K.scrap || .06), crumble = (o, seen, id, drop) => each(o.dim, (x, y, z, k) => { if (seen[k] === id) { o.vox[k] = 0; drop(k, x, y, z); } }); // после молота мелкие остатки рассыпаются
   function chip(o, test, how = {}) {
@@ -105,9 +105,10 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function collapse(o, how) { // стенка держится вся или рушится вся
     const t = o.rb.translation(); if (how !== 'fall') bus.emit('crack', { x: t.x, y: t.y, z: t.z, power: 70, kind: 'hit', what: o.kind }); for (const c of [...me.list]) { if (!c || c.together !== how || me.list[c.slot] !== c) continue; const q = c.rb.translation(); if (Math.hypot(q.x - t.x, q.y - t.y, q.z - t.z) > 1.5) continue; if (how === 'fall') { free(c); continue; } const n = c.dim; chip(c, (x, y, z) => hash3(x * n | 0, y * n | 0, z * n | 0) < .8, { push: [0, .5, 0], dust: Math.max(.86, c.K.dust || 0) }); }
   }
+  const byHand = o => { o.byHand = 12; o.hand = true; }; // предмет двигает рука: шар ему не сдвинуть, см. ниже
   function strike(p, R, dust, force = 1) { // молот бьёт по площади: крошит всё хрупкое рядом с местом удара
     let got = 0, what; for (const o of [...me.list]) {
-      if (!o || me.list[o.slot] !== o || o.fixed || o.isBall) continue; const l = local(o, p); if (Math.max(...l.map(Math.abs)) > .5 + R) continue; what ||= o.kind;
+      if (!o || me.list[o.slot] !== o || o.fixed || o.isBall) continue; const l = local(o, p); if (Math.max(...l.map(Math.abs)) > .5 + R) continue; what ||= o.kind; byHand(o);
       if (o.K.blast) { if (!o.fuse) o.fuse = .12; got++; continue; } if (o.K.breaks > 1e8) { got += knock(o, l, p, force); continue; } const q = o.rb.translation(), n = norm3([q.x - p.x, 0, q.z - p.z]); got += chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < R + Math.random() * .14, { push: [n[0] * 2.4, 1.6, n[2] * 2.4], dust: Math.max(dust, o.K.dust || 0) });
     }
     if (got) bus.emit('crack', { ...p, power: got, kind: 'hammer', what }); return got;
@@ -123,7 +124,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function blast(p, R, power) { // взрыв: хрупкое рядом крошит, остальное раскидывает, бочки поджигает
     const near = o => { const t = o.rb.translation(), d = [t.x - p.x, t.y - p.y, t.z - p.z]; return { k: 1 - Math.hypot(...d) / (R + .9), n: norm3([d[0], Math.max(d[1], 0) + .35, d[2]]) }; };
     for (const o of [...me.list]) { if (!o || me.list[o.slot] !== o || o.fixed || o.isBall) continue; const { k, n } = near(o); if (k <= 0) continue; if (o.K.blast) { if (!o.fuse) o.fuse = .08 + Math.random() * .14; continue; } if (o.K.breaks > 1e8) continue; const c = local(o, p); chip(o, (x, y, z) => Math.hypot(x - c[0], y - c[1], z - c[2]) < R * (.94 + jitter(.2)), { push: n.map(v => v * power * .6 * k), dust: Math.max(.9, o.K.dust || 0) }); }
-    for (const o of me.list) { if (!o || o.fixed || o.pinned) continue; const { k, n } = near(o); if (k <= 0) continue; const v = o.mass * power * k * (o.isBall ? .4 : 1); o.rest = 0; o.tied = false; o.rb.applyImpulse({ x: n[0] * v, y: n[1] * v, z: n[2] * v }, true); }
+    for (const o of me.list) { if (!o || o.fixed || o.pinned) continue; const { k, n } = near(o); if (k <= 0) continue; const v = o.mass * power * k * (o.isBall ? .4 : 1); o.rest = 0; o.tied = false; o.byHand = 0; o.hand = false; /* дальше его несёт взрыв, а не рука */ o.rb.applyImpulse({ x: n[0] * v, y: n[1] * v, z: n[2] * v }, true); }
     for (let i = 0; i < 90; i++) { const a = norm3([jitter(1), jitter(1) + .25, jitter(1)]), r = Math.random() * .6, v = 3 + Math.random() * 6; spit((p.x + a[0] * r) * S, (p.y + a[1] * r) * S, (p.z + a[2] * r) * S, M.smoke, a[0] * v * S, a[1] * v * S, a[2] * v * S, 1250); }
     bus.emit('blast', { x: p.x, y: p.y, z: p.z, R, power });
   }
@@ -191,19 +192,21 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function seat(o, { x, y, z }, far = 1.1) { // far: на сколько ниже искать землю, чтобы встать точно на неё
     const rb = o.rb, busy = h => world.intersectionWithShape({ x, y: h, z }, { x: 0, y: 0, z: 0, w: 1 }, form ||= new RAPIER.Ball(.73), undefined, undefined, undefined, rb, c => byCollider.has(c.handle)); let h = y; while (h < y + 2.6 && busy(h)) h += .05; // место заняли предметом: встанет на него
     if (h === y) { const g = probe([x, y, z], [0, -1, 0], far); if (g) h = y + .752 - g.t; } rb.setTranslation({ x, y: h, z }, true); rb.setLinvel(ZERO, true); rb.setAngvel(ZERO, true); rb.setLinearDamping(.05); o.s1 = null;
-    o.age = 0; o.used = []; o.now = o.mean = null; o.wet = 0; me.newborn.push(o.slot); /* силы с прежнего места сюда не приносим */ o.rest = HOLD; o.tied = true; o.lid = RISE; o.dig = o.air = 0;
+    o.age = 0; o.used = []; o.now = o.mean = null; o.wet = 0; me.newborn.push(o.slot); /* силы с прежнего места сюда не приносим */ o.rest = HOLD; o.tied = true; o.lid = RISE; o.dig = o.air = 0; o.perch = me.guard && h > y + .1 ? [x, y, z] : null; /* место занято: стоит на предмете, пока не толкнут, иначе скатился бы к площадке сам */
   }
+  function calm(o) { o.rest = HOLD; o.tied = true; o.lid = RISE; o.dig = o.air = 0; o.perch = null; } // этап начинается, а шар уже в воде
   function hush(o, wet) { // rest: сколько шагов ещё беречь его покой; tied: держим на месте, пока не толкнут; lid: быстрее вверх нельзя, даже если вещество выталкивает. wet: на него сейчас давит вещество
-    if (me.held === o) { o.rest = 0; o.tied = false; return; } const v = o.rb.linvel(), up = o.tied && o.dig < 240 && o.wet > (o.dig ? .4 : 3) && me.buried(), over = !up && o.tied && o.air > 0, y = up ? o.lid : over ? me.pull * tick : Math.max(-SINK, Math.min(v.y, o.tied && !wet ? 0 : o.lid)); if (up) { o.dig++; o.air = 20; } else if (over && --o.air === 0) o.dig = 999; if (up || over) o.rest = Math.max(o.rest, 10); /* засыпан: сам песок не вытолкнет. Поднимаем, ждём, пока он сойдётся внизу, и опускаем на него */ if (o.tied) { o.rb.setLinvel({ x: 0, y, z: 0 }, true); o.rb.setAngvel(ZERO, true); } else if (y < v.y) o.rb.setLinvel({ x: v.x, y, z: v.z }, true);
-    if (--o.rest > 0) return; if (o.tied && (v.y < -.6 || wet && v.y > o.lid * .6)) o.rest = 1; else { o.rest = 0; o.tied = false; }
+    if (me.held === o) { o.rest = 0; o.tied = false; return; } const v = o.rb.linvel(), up = o.tied && o.dig < 240 && o.wet > (o.dig ? .4 : 3) && me.buried(), over = !up && o.tied && o.air > 0, y = up ? o.lid : over ? me.pull * tick : Math.max(-SINK, Math.min(v.y, o.tied && !wet ? 0 : o.lid)); if (up) { o.dig++; o.air = 20; } else if (over && --o.air === 0) o.dig = 999; if (up || over) o.rest = Math.max(o.rest, 10); /* засыпан: сам песок не вытолкнет. Поднимаем, ждём, пока он сойдётся внизу, и опускаем на него */ if (o.tied) { if (o.perch) o.rb.setTranslation({ x: o.perch[0], y: o.rb.translation().y, z: o.perch[2] }, true); o.rb.setLinvel({ x: 0, y, z: 0 }, true); o.rb.setAngvel(ZERO, true); } else if (y < v.y) o.rb.setLinvel({ x: v.x, y, z: v.z }, true);
+    if (--o.rest > 0) return; if (o.tied && (v.y < -.6 || wet && v.y > o.lid * .6 || !wet && o.perch != null && o.rb.translation().y > o.perch[1] + .1)) o.rest = 1; else { o.rest = 0; o.tied = false; }
   }
 
   // ---------- рука шар не толкает ----------
   // Предмет в руке, только что брошенный, железо под магнитом и всё, что они сдвинули, шару хода не дают: ни прямо, ни через другие предметы. Иначе этапы проходили бы без толчков.
-  // Стоит шар: пока они его касаются, он неподвижен, как столб. Катится: они могут его только притормозить. byHand: сколько ещё шагов предмет считается движением руки
+  // Стоит шар: пока они его касаются, он неподвижен, как столб. Катится: они могут его только притормозить. byHand: сколько ещё шагов предмет считается движением руки.
+  // hand: последней его двигала рука. Улёгся, а потом сам свалился или съехал: это всё ещё её движение. Вода, ветер, взрыв и механизмы отметку снимают
   const LATE = 12, SLOW = .6, BRAKE = .97, LINGER = 8, pace = v => Math.hypot(v.x, v.y, v.z); me.guard = false; // guard: этап с очками, рука честная
   function touching(o) { // кого предмет сейчас касается и насколько в него вошёл: Map предмет → просвет, меньше нуля, если вошёл
-    const out = new Map(); for (let i = 0; i < o.rb.numColliders(); i++) { const c = o.rb.collider(i), close = []; world.contactPairsWith(c, d => { close.push(d); }); for (const d of close) { const b = byCollider.get(d.handle); if (!b || b === o) continue; let gap = 9; world.contactPair(c, d, m => { for (let k = 0; k < m.numContacts(); k++) if (m.contactDist(k) < .03 || m.contactImpulse(k) > 0) gap = Math.min(gap, m.contactDist(k)); }); if (gap < 9) out.set(b, Math.min(gap, out.get(b) ?? 9)); } } return out;
+    const out = new Map(); for (let i = 0; i < o.rb.numColliders(); i++) { const c = o.rb.collider(i), close = []; world.contactPairsWith(c, d => { if (d) close.push(d); /* перед шагом в списке бывают уже убранные */ }); for (const d of close) { const b = byCollider.get(d.handle); if (!b || b === o) continue; let gap = 9; world.contactPair(c, d, m => { for (let k = 0; k < m.numContacts(); k++) if (m.contactDist(k) < .03 || m.contactImpulse(k) > 0) gap = Math.min(gap, m.contactDist(k)); }); if (gap < 9) out.set(b, Math.min(gap, out.get(b) ?? 9)); } } return out;
   }
   function even(o) { // кубик наклонён чуть-чуть, потому что оперся о шар: кладём ровно. Больше десяти градусов это уже не «чуть-чуть»
     const q = o.rb.rotation(), up = qmul(qconj(q), [0, 1, 0]), k = up.reduce((b, v, i) => Math.abs(v) > Math.abs(up[b]) ? i : b, 0), e = [0, 0, 0]; e[k] = Math.sign(up[k]); const [x, y, z] = qmul(q, e), w = 1 + y, tilt = Math.acos(Math.min(1, y)); if (o.round || tilt < .002) return true; if (tilt > .18) return false;
@@ -213,17 +216,19 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     const c = b.rb.translation(), l = local(o, c); return o.round ? 9 : Math.hypot(...l.map(v => Math.max(0, Math.abs(v) - .5))) - .75;
   }
   function part(o, b) { // предмет улёгся, рука его больше не двигает. Если он касается шара, выпрямляем, отодвигаем на волосок и ждём ещё: иначе он выдавит шар, и тот покатится сам. Шар в воде не держим
-    if (touching(b).get(o) === undefined) { o.leans = 0; return; } if (!o.round && !(b.wet > 0)) { if (!even(o)) { o.byHand = LATE; return; } const g = gapTo(o, b); if (g < .01) { const t = o.rb.translation(), q = b.rb.translation(), l = Math.hypot(t.x - q.x, t.z - q.z) || 1, k = Math.min(.05, (.014 - g) * 1.5) / l; o.rb.setTranslation({ x: t.x + (t.x - q.x) * k, y: t.y, z: t.z + (t.z - q.z) * k }, true); o.rb.setLinvel(ZERO, true); o.rb.setAngvel(ZERO, true); if ((o.leans = (o.leans || 0) + 1) <= 6) { o.byHand = LATE; return; } } o.leans = 0; return; }
-    const gap = touching(b).get(o); if (gap > .004 || (o.leans = (o.leans || 0) + 1) > 6) { o.leans = 0; return; } const t = o.rb.translation(), q = b.rb.translation(), l = Math.hypot(t.x - q.x, t.z - q.z) || 1, k = (.006 - gap) / l; o.rb.setTranslation({ x: t.x + (t.x - q.x) * k, y: t.y, z: t.z + (t.z - q.z) * k }, true); o.rb.setLinvel(ZERO, true); o.rb.setAngvel(ZERO, true); o.byHand = LATE;
+    if (touching(b).get(o) === undefined) { o.leans = 0; return; } if (!o.round && !(b.wet > 0)) { if (!even(o)) { o.byHand = LATE; return; } const g = gapTo(o, b); if (g < .01) { const t = o.rb.translation(), q = b.rb.translation(), l = Math.hypot(t.x - q.x, t.z - q.z) || 1, k = Math.min(.05, (.014 - g) * 1.5) / l; o.rb.setTranslation({ x: t.x + (t.x - q.x) * k, y: t.y, z: t.z + (t.z - q.z) * k }, true); o.rb.setLinvel(ZERO, true); o.rb.setAngvel(ZERO, true); if ((o.leans = (o.leans || 0) + 1) <= 6 || g < -.02 /* ещё внутри шара: отпустишь, и шар выстрелит */) { o.byHand = LATE; return; } } o.leans = 0; return; }
+    const gap = touching(b).get(o); if (gap > .004 || (o.leans = (o.leans || 0) + 1) > (gap < -.02 ? 40 : 6)) { o.leans = 0; return; } const t = o.rb.translation(), q = b.rb.translation(), l = Math.hypot(t.x - q.x, t.z - q.z) || 1, k = (.006 - gap) / l; o.rb.setTranslation({ x: t.x + (t.x - q.x) * k, y: t.y, z: t.z + (t.z - q.z) * k }, true); o.rb.setLinvel(ZERO, true); o.rb.setAngvel(ZERO, true); o.byHand = LATE;
   }
+  const goes = o => { const a = o.rb.translation(), b = o.rb.nextTranslation(); return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > 1e-4; }, carried = b => [...touching(b).keys()].some(o => o.fixed && goes(o)); // шар везёт поршень или ворота
   function brace() { // перед шагом: держать ли шар на месте
-    const b = me.ball; if (!b) return; const on = me.guard && !me.lead && b.felt > 0 && b.calm >= LATE && pace(b.rb.linvel()) < SLOW; if (!!b.still !== on) { b.still = on; b.rb.lockTranslations(on, true); b.rb.lockRotations(on, true); } if (on) { b.rb.setLinvel(ZERO, true); b.rb.setAngvel(ZERO, true); }
+    const b = me.ball; if (!b) return; b.rides = me.guard && (b.felt > 0 || b.tied) && carried(b); if (b.rides) { b.felt = 0; b.tied = false; } const on = me.guard && !me.lead && b.felt > 0 && b.calm >= LATE && pace(b.rb.linvel()) < SLOW; if (!!b.still !== on) { b.still = on; b.rb.lockTranslations(on, true); b.rb.lockRotations(on, true); } if (on) { b.rb.setLinvel(ZERO, true); b.rb.setAngvel(ZERO, true); }
   }
   function curb(dt) { // после шага: рука шару скорости не прибавляет
-    const b = me.ball; if (!b) return; if (!me.guard || me.lead) { b.felt = 0; return; } if (me.held && me.held !== b) me.held.byHand = LATE;
-    let any = false; for (const o of [...me.list]) if (o && o.byHand > 0 && !o.isBall) { any = true; if (o !== me.held && pace(o.rb.linvel()) < .25) { if (--o.byHand <= 0) part(o, b); continue; } o.byHand = LATE; for (const q of touching(o).keys()) if (!q.isBall && !q.fixed && !q.pinned) q.byHand = LATE; } // сдвинутое рукой двигает следующее
+    const b = me.ball; if (!b) return; if (!me.guard || me.lead) { b.felt = 0; return; } if (me.held && me.held !== b) byHand(me.held);
+    if (b.calm >= LATE) for (const o of me.list) if (o && o.hand && !(o.byHand > 0)) { if (o.wet > .01) o.hand = false; else if (!o.fixed && !o.pinned && pace(o.rb.linvel()) > .25) o.byHand = LATE; } // шар стоял, значит сдвинул не он
+    let any = false; for (const o of [...me.list]) if (o && o.byHand > 0 && !o.isBall) { any = true; if (o !== me.held && pace(o.rb.linvel()) < .25) { if (--o.byHand <= 0) part(o, b); continue; } o.byHand = LATE; for (const q of touching(o).keys()) if (!q.isBall && !q.fixed && !q.pinned) byHand(q); } // сдвинутое рукой двигает следующее
     const felt = any && [...touching(b).keys()].some(o => o.byHand > 0); if (felt && !b.felt && me.held) bus.emit('fend', b.rb.translation()); /* felt: сколько ещё шагов помним касание. Предмет соскользнул, но ещё вплотную: не отпускаем шар сразу */
-    if (felt && !b.still) { const { rb } = b, u = b.v0, q = b.p0, v = rb.linvel(), p = rb.translation(), rise = Math.max(u.y, 0);
+    if (felt && !b.still && !b.rides) { const { rb } = b, u = b.v0, q = b.p0, v = rb.linvel(), p = rb.translation(), rise = Math.max(u.y, 0);
       if (b.calm >= LATE && pace(u) < SLOW) { rb.setTranslation(q, true); rb.setLinvel(ZERO, true); rb.setAngvel(ZERO, true); }
       else { const top = Math.hypot(u.x, u.z) * BRAKE, now = Math.hypot(v.x, v.z), k = now > top ? top / now : 1, w = rb.angvel(); if (k < 1 || v.y > rise) { rb.setLinvel({ x: v.x * k, y: Math.min(v.y, rise), z: v.z * k }, true); rb.setAngvel({ x: w.x * k, y: w.y * k, z: w.z * k }, true); rb.setTranslation({ x: k < 1 ? q.x + v.x * k * dt : p.x, y: Math.min(p.y, q.y + rise * dt), z: k < 1 ? q.z + v.z * k * dt : p.z }, true); } } }
     b.felt = felt ? LINGER : Math.max(0, (b.felt || 0) - 1); b.calm = pace(b.rb.linvel()) < SLOW ? (b.calm || 0) + 1 : 0;
@@ -243,7 +248,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     for (const { h1, h2, a, b, rel } of best.values()) {
       const c1 = world.getCollider(h1), c2 = world.getCollider(h2); let p = null; if (!c1 || !c2) continue; world.contactPair(c1, c2, m => { if (!p && m.numSolverContacts() > 0) p = { ...m.solverContactPoint(0) }; }); if (!p) continue;
       bus.emit('hit', { ...p, power: rel, a: a ? a.kind : 'ground', b: b ? b.kind : 'ground' });
-      for (const o of [a, b]) if (o && me.list[o.slot] === o && rel > o.K.breaks && o.K.blast) o.fuse ||= .02; else if (o && me.list[o.slot] === o && rel > o.K.breaks) { const l = local(o, p), r = .16 + (rel - o.K.breaks) * .035, got = chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < r + Math.random() * .1, { push: [0, 1, 0] }); if (got) bus.emit('crack', { ...p, power: got, kind: 'hit', what: o.kind }); }
+      for (const o of [a, b]) if (o && me.list[o.slot] === o && rel > ((a && a.isBall || b && b.isBall) && o.K.tough || o.K.breaks) && o.K.blast) o.fuse ||= .02; else if (o && me.list[o.slot] === o && rel > o.K.breaks && !o.K.blast) { const l = local(o, p), r = .16 + (rel - o.K.breaks) * .035, got = chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < r + Math.random() * .1, { push: [0, 1, 0] }); if (got) bus.emit('crack', { ...p, power: got, kind: 'hit', what: o.kind }); }
     }
     for (const o of [...me.list]) if (o && (me.lead || o.led)) follow(o, dt);
     let lost = false; for (const o of [...me.list]) {
@@ -367,5 +372,5 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     const far = land.big ? 400 : 80, h = world.castRayAndGetNormal(new RAPIER.Ray({ x: from[0], y: from[1], z: from[2] }, { x: dir[0], y: dir[1], z: dir[2] }), far, true, undefined, undefined, undefined, except && except.rb, c => byCollider.has(c.handle)), g = hitLand(from, dir, h ? h.timeOfImpact : far, skip);
     return g || (h ? { t: h.timeOfImpact, normal: h.normal, body: byCollider.get(h.collider.handle) } : null);
   }
-  return Object.assign(me, { probe, seat, reach, slick, lose, reset, around, park, dug, dress, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, pick, lay, ray, local });
+  return Object.assign(me, { probe, seat, calm, reach, slick, byHand, at: o => { const t = o.rb.translation(); return [t.x, t.y, t.z]; }, lose, reset, around, park, dug, dress, remove: kill, blocked: (x, y, z) => [-.6, .6].some(a => [-.6, .6].some(b => [-.6, .6].some(c => land.at(Math.floor(x + a), Math.floor(y + b), Math.floor(z + c))))), make, kill, free, move, paint, blast, chip, strike, heat, push, step, pack, flush, save, load, pick, lay, ray, local });
 }

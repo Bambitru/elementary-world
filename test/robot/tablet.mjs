@@ -1,7 +1,7 @@
 // Планшет и два игрока: в окнах разных планшетов ничего не наезжает и не вылезает, кнопки не мельче пальца
 // node test/robot/tablet.mjs [--shots]
 import { open, suite, must } from './robot.mjs';
-const MOUSE = process.argv.includes('--mouse'), SIZES = MOUSE ? [[1920, 1080], [1536, 864], [1366, 768], [1280, 720]] : [[1366, 1024], [1180, 820], [1024, 768], [1280, 800], [820, 1180], [768, 1024]], shots = process.argv.includes('--shots'); process.argv = process.argv.filter(a => a !== '--shots' && a !== '--mouse'); // --mouse: двое за компьютером
+const MOUSE = process.argv.includes('--mouse'), SIZES = MOUSE ? [[1920, 1080], [1536, 864], [1366, 768], [1280, 720]] : [[1366, 1024], [1180, 820], [1024, 768], [1280, 800], [820, 1180], [768, 1024], [772, 812]], shots = process.argv.includes('--shots'); process.argv = process.argv.filter(a => a !== '--shots' && a !== '--mouse'); // --mouse: двое за компьютером
 const g = await open({ w: 1180, h: 820, touch: !MOUSE, q: '&rich=0&two' }); await g.page.waitForFunction('globalThis.KIT2 && KIT2.ready', null, { timeout: 120000 });
 if (MOUSE) await g.ev(() => { KIT.mouse = true; }); const seats = n => g.ev(async n => { if ((TABLE.players.length > 1) !== (n > 1)) await TABLE.two(n > 1); }, n);
 const check = label => g.ev(label => { // по каждой половине отдельно

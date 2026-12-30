@@ -1,4 +1,5 @@
 // Шейдеры света и рисования
+import { SPECKS } from '../engine/grit.js';
 import { common, bodyFns } from '../engine/wgsl/common.js';
 import { propsWGSL, looksWGSL } from '../materials.js';
 import { T } from '../stages.js';
@@ -67,8 +68,18 @@ export const PICK = c => common(c) + `
   }
 }`;
 
+// Куски, в которые песок собрался, покрыты таким же узором
+export const MOTTLE = `fn mottle(w:vec3f)->f32{ let q=vec3i(floor(w*13.0)); return 0.68+0.52*hash(u32(q.x+4096)*73u+u32(q.y+4096)*7919u+u32(q.z+4096)*104729u); }`;
+// Мелкий песок: на месте каждой расчётной песчинки горсть из ${SPECKS} крохотных, повёрнутых к глазу. В полёте горсть рассыпается шире
+export const SPECK = `struct Speck { w:vec3f, n:vec3f, c:vec3f, ok:bool }
+fn speck(vi:u32,ii:u32,P:vec4f,ctr:vec3f,sp:f32,X:vec3f,Y:vec3f,Z:vec3f)->Speck{
+  var o:Speck; o.ok=u32(P.w+0.5)<DEAD&&matOf(P.w)==SAND; if(!o.ok){ return o; } let s=ii*${SPECKS}u+vi/6u; let e=pow(numOf(P.w),0.3333); let a=hash(s*3u+1u); let b=hash(s*3u+2u); let c=hash(s*3u+3u);
+  let at=ctr+(vec3f(a,b,c)-0.5)*e*(0.78+min(sp*0.22,1.3)); let h=0.034*(0.75+0.6*hash(s*5u+4u))*max(1.0,e*1.1); let k=vi%6u; let uv=vec2f(select(-1.0,1.0,k==1u||k==2u||k==4u),select(-1.0,1.0,k==2u||k==4u||k==5u));
+  o.w=at+(X*uv.x+Y*uv.y)*h; o.n=normalize(vec3f(0.0,0.75,0.0)+Z*0.45+(vec3f(b,c,a)-0.5)*1.1); o.c=tint(SAND,c)*(0.80+0.34*a)*mix(vec3f(1.0),vec3f(0.86,0.74,0.62),step(0.88,b)); return o; // изредка песчинка темнее
+}`;
+
 const rcommon = c => common(c) + `
-struct Cam { vp:mat4x4f, eye:vec4f, sun:vec4f, view:vec4f, axes:mat4x4f, org:vec4f, amb:vec4f, day:vec4f, hor:vec4f, zen:vec4f, cut:vec4f } // amb, day: оттенок неба и солнца; hor, zen: небо у горизонта и вверху; hor.w: ночь, zen.w: небо своё, а не дневное
+struct Cam { vp:mat4x4f, eye:vec4f, sun:vec4f, view:vec4f, axes:mat4x4f, org:vec4f, amb:vec4f, day:vec4f, hor:vec4f, zen:vec4f, cut:vec4f, fine:vec4f } // fine.x: песок рисуем мелким; amb, day: оттенок неба и солнца; hor, zen: небо у горизонта и вверху; hor.w: ночь, zen.w: небо своё, а не дневное
 fn litOr(tex:texture_3d<f32>,sm:sampler,p:vec3f,sun:f32)->vec4f{ // за окном физики в большой стране вещества нет, там светит sun
   let D=vec3f(f32(NX),f32(NY),f32(NZ)); let a=min(p,D-p); let k=clamp((min(a.x,min(a.y,a.z))-0.6)/(1.6*S),0.0,1.0); if(C.view.y>0.5&&k<=0.0){ return vec4f(sun,0.0,0.0,0.0); }
   let v=textureSampleLevel(tex,sm,(p+0.5)/D,0.0); if(C.view.y<0.5){return v;} return mix(vec4f(sun,0.0,0.0,0.0),v,k); }
@@ -82,7 +93,7 @@ fn faceShade(n:vec3f)->f32{ return 0.70+0.30*max(n.y,0.0)+0.10*n.x-0.12*n.z-0.18
 `;
 
 // Кубики веществ
-export const PART = c => rcommon(c) + propsWGSL() + looksWGSL() + `
+export const PART = c => rcommon(c) + propsWGSL() + looksWGSL() + MOTTLE + `
 @group(0) @binding(0) var<uniform> C:Cam;
 @group(0) @binding(1) var<storage,read> dsp:array<vec4f>;
 @group(0) @binding(2) var<storage,read> vel:array<vec4f>;
@@ -91,23 +102,39 @@ export const PART = c => rcommon(c) + propsWGSL() + looksWGSL() + `
 struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @interpolate(flat) n:vec3f, @location(2) @interpolate(flat) c:vec3f, @location(3) @interpolate(flat) e:vec3f }
 @vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->VO{
   var o:VO; let P=dsp[ii*2u+1u]; let Q=dsp[ii*2u]; let m=matOf(P.w);
-  if(u32(P.w+0.5)>=DEAD||dropOf(m)>0.5){ o.p=vec4f(0.0,0.0,2.0,1.0); return o; }
+  let fine=m==SAND&&C.fine.x>0.5; if(u32(P.w+0.5)>=DEAD||dropOf(m)>0.5||(fine&&numOf(P.w)<0.15)){ o.p=vec4f(0.0,0.0,2.0,1.0); return o; }
   let V=vel[ii]; let ctr=mix(Q.xyz,P.xyz,C.view.z);
-  let h=sizeOf(m,V.w,Q.w)*pow(numOf(P.w),0.3333);
+  let h=sizeOf(m,V.w,Q.w)*pow(numOf(P.w),0.3333)*select(1.0,0.8,fine);
   let ax=vi/4u; let c=vi%4u; let to=C.eye.xyz-ctr; let sg=select(vec3f(-1.0),vec3f(1.0),to>vec3f(0.0));
   var n=vec3f(0.0); n[ax]=sg[ax]; var q=n; q[(ax+1u)%3u]=f32(c&1u)*2.0-1.0; q[(ax+2u)%3u]=f32(c>>1u)*2.0-1.0;
   let w=ctr+q*h; o.p=C.vp*vec4f(w,1.0); o.w=w; o.n=n;
   let hv=hash(ii);
-  o.c=tint(m,hv); o.e=glowOf(m)*incand(V.w)*(0.85+0.3*hv);
+  o.c=tint(m,hv)*select(1.0,-1.0,fine); o.e=glowOf(m)*incand(V.w)*(0.85+0.3*hv);
   if(C.view.w>0.5){ o.c=heat(V.w); o.e=vec3f(0.0); }
   return o;
 }
 @fragment fn fs(i:VO)->@location(0) vec4f{
   let L=lit(tex,sm,i.w+i.n*0.8); let A=lit(tex,sm,i.w+i.n*1.6);
-  let sky=L.r; let ao=1.0-0.38*A.a; let f=faceShade(i.n);
-  var c=i.c*(vec3f(0.36,0.42,0.52)*C.amb.rgb*ao+vec3f(0.86,0.80,0.70)*C.day.rgb*C.sun.y*sky*f)+i.c*vec3f(1.7,0.55,0.12)*L.g*1.1+i.e;
-  if(C.view.w>0.5){ c=i.c*(0.55+0.45*f); }
+  let sky=L.r; let ao=1.0-0.38*A.a; let f=faceShade(i.n); let tone=abs(i.c)*select(1.0,mottle(i.w),i.c.x<0.0);
+  var c=tone*(vec3f(0.36,0.42,0.52)*C.amb.rgb*ao+vec3f(0.86,0.80,0.70)*C.day.rgb*C.sun.y*sky*f)+tone*vec3f(1.7,0.55,0.12)*L.g*1.1+i.e;
+  if(C.view.w>0.5){ c=abs(i.c)*(0.55+0.45*f); }
   return vec4f(c,1.0);
+}`;
+
+// Мелкий песок простой картинки
+export const GRITTY = c => rcommon(c) + propsWGSL() + looksWGSL() + SPECK + `
+@group(0) @binding(0) var<uniform> C:Cam;
+@group(0) @binding(1) var<storage,read> dsp:array<vec4f>;
+@group(0) @binding(2) var<storage,read> vel:array<vec4f>;
+@group(0) @binding(4) var tex:texture_3d<f32>;
+@group(0) @binding(5) var sm:sampler;
+struct VO { @builtin(position) p:vec4f, @location(0) @interpolate(flat) c:vec3f, @location(1) w:vec3f, @location(2) @interpolate(flat) n:vec3f }
+@vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) ii:u32)->VO{
+  var o:VO; let P=dsp[ii*2u+1u]; let q=speck(vi,ii,P,mix(dsp[ii*2u].xyz,P.xyz,C.view.z),length(vel[ii].xyz)/S,C.axes[0].xyz,C.axes[1].xyz,-C.axes[2].xyz); if(!q.ok){ o.p=vec4f(0.0,0.0,2.0,1.0); return o; }
+  o.p=C.vp*vec4f(q.w,1.0); o.w=q.w; o.n=q.n; o.c=select(q.c,heat(vel[ii].w),C.view.w>0.5); return o;
+}
+@fragment fn fs(i:VO)->@location(0) vec4f{
+  let L=lit(tex,sm,i.w+i.n*0.8); let A=lit(tex,sm,i.w+i.n*1.6); return vec4f(i.c*(vec3f(0.36,0.42,0.52)*C.amb.rgb*(1.0-0.38*A.a)+vec3f(0.86,0.80,0.70)*C.day.rgb*C.sun.y*L.r*faceShade(i.n))+i.c*vec3f(1.7,0.55,0.12)*L.g*1.1,1.0);
 }`;
 
 // Капли: двенадцатиугольник лицом к камере, выпуклость и блик считаются в каждой точке

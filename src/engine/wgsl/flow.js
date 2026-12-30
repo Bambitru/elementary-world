@@ -29,7 +29,7 @@ var<workgroup> L:array<atomic<i32>,3645>;
     if(live(x)){ v.y-=U.g*gravOf(m)*U.dt; }
     let phi=c0.w;
     // давление: только сжатие, а у сцепленных материалов ещё и небольшое растяжение
-    let ten=cohOf(m)*c1.w*0.5;
+    let ten=select(cohOf(m)*c1.w,U.sand.y,m==SAND&&U.sand.x>0.0)*0.5;
     let pr=U.K*rho*clamp(phi-restOf(m),-ten,1.2);
     let k=U.dt*4.0*VP/clamp(phi,0.6,3.0);
     // A = m*C - dt*4*V*sigma, sigma = -p*I + s
@@ -197,7 +197,13 @@ fn drown(i:u32,m:u32,w:f32,x:vec3f)->bool{ // озеро принимает во
     if(g.w>=HEAVY){ den+=(g.w-HEAVY)*w; free+=w; thick+=w; } else if(g.w>=0.0){ den+=g.w*w; free+=w; }
   }}}
   r0*=4.0; r1*=4.0; r2*=4.0; den/=max(free,0.2);
-  let dt=U.dt; let tr=r0.x+r1.y+r2.z; let rho=rhoOf(m);
+  let dt=U.dt; let grit=m==SAND&&U.sand.x>0.0;
+  if(grit){ // свой песок: в воздухе каждая песчинка летит сама, а не вместе с соседями по узлу, и от удара разлетается
+    let own=vel[i].xyz-vec3f(0.0,U.g*dt,0.0); let thin=1.0-smoothstep(0.10,0.42,den); let hit=max(0.0,v.y-own.y)/S; let a=thin*U.sand.z; v=mix(v,own,a); r0*=1.0-a; r1*=1.0-a; r2*=1.0-a;
+    if(hit>0.6&&den<0.75){ v+=(vec3f(hash(i*3u+U.frame*31u),0.35*hash(i*5u+U.frame*37u)+0.5,hash(i*7u+U.frame*41u))-0.5)*min(hit,5.0)*S*U.grit.x; }
+    v*=1.0-min(0.5,dt*U.sand.w*thin); if(U.sand.w>1.0){ v+=(vec3f(hash(i*11u+U.frame/9u),0.5,hash(i*13u+U.frame/9u))-0.5)*dt*S*22.0*thin; } // лёгкий ещё и кружит
+  }
+  let tr=r0.x+r1.y+r2.z; let rho=rhoOf(m);
   var phi:f32; var bond=bond0;
   var s0=str[i*2u]; var s1=str[i*2u+1u]; let sink=vec3f(0.0,s0.w,0.0); // тонет или всплывает в жидкости, см. sink.js
   let G=shearOf(m)*U.K*rho; let gas=gasOf(m)>0.5; let per=thickPer(m);
@@ -205,6 +211,7 @@ fn drown(i:u32,m:u32,w:f32,x:vec3f)->bool{ // озеро принимает во
     // сыпучее и твёрдое: сжатие копим по самой частице, иначе у края кучи пропадает трение
     phi=old0.w*(1.0-dt*tr); phi=clamp(max(phi,den),0.05,2.5);
     if(den<0.25){ phi=min(phi,1.0); bond=min(bond,0.0); }
+    if(grit&&den>0.35){ phi=max(phi,0.999); } // разошлись и снова сошлись: песчинки упираются сразу. Иначе поверхность кучи без трения, и песок течёт как вода
     let dg=vec3f(r0.x,r1.y,r2.z)-tr/3.0; let do3=0.5*vec3f(r0.y+r1.x,r0.z+r2.x,r1.z+r2.y);
     let w=0.5*vec3f(r0.y-r1.x,r0.z-r2.x,r1.z-r2.y);
     // поворот накопленного напряжения вместе с веществом
@@ -215,7 +222,7 @@ fn drown(i:u32,m:u32,w:f32,x:vec3f)->bool{ // озеро принимает во
     var a=s0.xyz+dt*(2.0*G*dg+2.0*vec3f(M00,M11,M22));
     var o=s1.xyz+dt*(2.0*G*do3+vec3f(M01+M10,M02+M20,M12+M21));
     let pr=U.K*rho*max(phi-1.0,0.0);
-    var Y=cohOf(m)*bond*U.K*rho+muOf(m)*pr;
+    var Y=cohOf(m)*bond*U.K*rho+muOf(m)*pr; if(grit){ Y=U.sand.y*smoothstep(0.3,0.7,den)*U.K*rho+U.sand.x*mix(1.0,U.grit.w,smoothstep(0.25,1.2,length(v)/S))*pr; } // стронуть песок труднее, чем вести
     if(per>0.0){
       // чем холоднее лава, тем дольше она помнит форму
       let tau=0.012*exp(clamp((thickAt(m)-T)/per,0.0,6.0)); let k=exp(-dt/tau); a*=k; o*=k; Y=0.5*U.K*rho;
@@ -233,7 +240,8 @@ fn drown(i:u32,m:u32,w:f32,x:vec3f)->bool{ // озеро принимает во
   if(gas){}
   else if(G<=0.0){ if(den>0.7&&sp<1.6){ let q=1.0-sp/1.6; v*=1.0-0.07*q*q; } }
   else if(per>0.0){ if(den>0.6&&sp<0.5){ v*=0.86; } }
-  else if(den>0.55&&phi>0.97&&sp<0.9&&abs(sink.y)<0.001){ v*=0.8; r0*=0.8; r1*=0.8; r2*=0.8; } // то, что тонет, ещё не улеглось
+  else if(den>0.55&&phi>0.97&&sp<0.9&&abs(sink.y)<0.001){ let c=select(0.8,U.grit.y,grit); v*=c; r0*=c; r1*=c; r2*=c; } // то, что тонет, ещё не улеглось
+  if(grit&&den>0.35){ let c=max(0.0,1.0-U.grit.z*U.g*dt*smoothstep(1.0,1.002,phi)/max(length(v),0.0001)); v*=c; r0*=c; r1*=c; r2*=c; } // сухое трение: придавленная песчинка останавливается совсем, а не ползёт всё медленнее
   // шаг со столкновениями о блоки земли по каждой оси отдельно
   let u=v+sink; var p=x+dt*u; let r=0.22*big;
   if(solid(x)){ p=x+vec3f(0.0,0.12,0.0); v=vec3f(0.0); }

@@ -12,7 +12,7 @@ export const EXTRA = {
   dam: { fun: { water: 10, barrel: 60 }, haunt: true },
   vessels: { fun: { oil: 20, sand: 27 }, ghost: true },
   powder: { fun: { lava: 60, hammer: 60 } },
-  tower: { fun: { hammer: 25 }, free: true },
+  tower: { fun: { hammer: 25 } }, // выпуски 27–34 звезды тут не давали: песок скатывал шар сам. С мелким песком он обычно застревает на полпути
   mill: { fun: { wind: 45, oil: 32 }, haunt: true },
   cannon: { fun: { lava: 60, steam: 40 }, free: true, easy: true },
   chain: { fun: { iron: 70, spark: 60 } },

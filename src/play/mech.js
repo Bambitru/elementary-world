@@ -32,7 +32,7 @@ export function createMech({ cfg, matter, bodies, bus }) {
     for (let i = 0; i < 120; i++) { const v = (4 + Math.random() * 7) * S / l; matter.add((home[0] + jitter(1.2)) * S, (home[1] + .3 + jitter(.6)) * S, (home[2] + jitter(1.2)) * S, M.steam, to[0] * v + jitter(4) * S, to[1] * v + jitter(3) * S, to[2] * v + jitter(4) * S, 130); }
     me.on = false; me.fill = 0; me.wait = 0; bus.emit('shot', { x: home[0], y: home[1], z: home[2], power: l });
   }
-  me.step = dt => {
+  me.step = (dt, pair = null) => { // pair: второй механизм шлюза. Его ворота едут первыми: пока одни не закрылись, другие не открываются
     const m = me.spec; if (!m) return;
     if (m.wheel) roll(dt); else if (m.press) {
       const z = matter.zones[me.slot], { by, zone, need, off, tare = 0 } = m.press; let v = clamp(((z && z[by] || 0) + (by === 'weight' ? load(zone) : 0) - tare) / need, 0, 1); if (off) { if (v >= 1) me.seen = true; v = me.seen ? 1 - v : 0; } const k = by === 'steam' ? [1.4, .8] : by === 'power' ? [5, 5] : [3, 3]; /* off: срабатывает, когда ток пропал */ if (!matter.blind && !(me.on && (m.press.latch || m.gun))) me.fill += clamp(v - me.fill, -dt * k[1], dt * k[0]);
@@ -40,7 +40,7 @@ export function createMech({ cfg, matter, bodies, bus }) {
     const was = me.on; if (me.lead) { me.fill = me.lead.fill; me.turned = me.lead.turned; me.on = me.lead.on; } else if (!me.on && me.fill >= .999) me.on = true; else if (me.on && m.press && !m.press.latch && !m.gun && me.fill < .8) me.on = false;
     const at = m.press && (m.press.at || m.press.lamp) || m.wheel && m.wheel.at || home; if (me.on !== was) bus.emit(me.on ? 'press' : 'release', { x: at[0], y: at[1], z: at[2] });
     if (m.gun && me.on) { me.wait += dt; if (me.wait >= m.gun.wait) shoot(); }
-    if (m.moves) { let to = m.moves.follow && !me.on ? me.fill : me.on ? 1 : 0; if (m.moves.wait && to && me.open < .02) { const [x0, x1, z0, z1] = m.moves.wait, t = bodies.ball.rb.translation(); if (!(t.x > x0 && t.x < x1 && t.z > z0 && t.z < z1)) to = 0; } const o = me.open; me.open += clamp(to - me.open, -dt / m.moves.sec, dt / m.moves.sec); if (me.lead) me.open = me.lead.open; me.slide = Math.abs(me.open - o) / dt * m.moves.sec; }
+    if (m.moves) { let to = m.moves.follow && !me.on ? me.fill : me.on ? 1 : 0; if (m.moves.wait && to && me.open < .02) { const [x0, x1, z0, z1] = m.moves.wait, t = bodies.ball.rb.translation(); if (!(t.x > x0 && t.x < x1 && t.z > z0 && t.z < z1)) to = 0; } if (pair && to > me.open && me.open < .02 && pair.open > .02) to = 0; const o = me.open; me.open += clamp(to - me.open, -dt / m.moves.sec, dt / m.moves.sec); if (me.lead) me.open = me.lead.open; me.slide = Math.abs(me.open - o) / dt * m.moves.sec; }
     const key = me.open.toFixed(4) + me.fill.toFixed(3) + me.on; if (key === shown) return; shown = key; const k = m.moves && !m.moves.follow ? ease(me.open) : me.open;
     for (const p of me.parts.moves) { const o = body(p); if (o) bodies.move(o, p.at.map((v, a) => v + m.moves.by[a] * k)); }
     const p = me.parts.plate, o = body(p); if (o) { bodies.move(o, [p.at[0], p.at[1] + (m.press.face === 'down' ? 1 : -1) * TRAVEL * me.fill, p.at[2]]); bodies.paint(o, me.on); }
