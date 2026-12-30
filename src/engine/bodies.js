@@ -176,7 +176,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function push(react) {
     const { i: R, steps: n, behind = 0 } = react, need = react.behind === undefined ? 0 : n + behind; if (!n) return; // кадр без единого шага: сказать нечего
     for (const o of [...me.list]) {
-      if (!o || o.born === frame || o.age < need) continue; const { rb } = o, k = o.slot * 16, add = R[k + 6] / 1000 / (n * SUB); if (o.fixed) { o.force = { J: [0, 1, 2].map(a => R[k + a] / 1000 / S / n), L: [3, 4, 5].map(a => R[k + a] / 100 / S / S / n) }; continue; } if (o.pinned) { o.wet = add; warm(o, R, k); continue; }
+      if (!o || o.born === frame || o.age < need) continue; const { rb } = o, k = o.slot * 16, add = R[k + 6] / 1000 / (n * SUB); if (o.fixed) { o.force = { J: [0, 1, 2].map(a => R[k + a] / 1000 / S), L: [3, 4, 5].map(a => R[k + a] / 100 / S / S) }; /* весь толчок за n шагов, а не средний: колесо берёт его один раз за ответ, иначе при 30 кадрах в секунду мельница стоит */ continue; } if (o.pinned) { o.wet = add; warm(o, R, k); continue; }
       const m = rb.mass(), s = m / (m + add * .8), was = o.wet; o.wet = add; rb.setGravityScale(add > .01 ? s : 1, false); // вещество вокруг делает предмет тяжелее на разгон, иначе лёгкое дрожит
       if (add > .01) {
         const J = [0, 1, 2].map(a => R[k + a] / 1000 / S / n), L = [3, 4, 5].map(a => R[k + a] / 100 / S / S / n), t = rb.translation(), w = rb.worldCom(), X = cross([t.x - w.x, t.y - w.y, t.z - w.z], J), A = L.map((v, a) => v + X[a]), I = m * .3, l = Math.hypot(...J) * s, tl = Math.hypot(...A) * s, c = l > m * 9 ? m * 9 / l * s : s, tc = tl > I * 6 ? I * 6 / tl * s : s;

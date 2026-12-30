@@ -38,6 +38,11 @@ test('колесо крутит то, что падает на лопасти; �
   const mill = { wheel: { at: [8, 7, 3], r: 1.2, n: 6, turns: .5, dir: -1 }, moves: { ...GATE, follow: true } }, w = world(mill); w.run(60); assert.equal(w.m.spin, 0, 'крутится само'); assert.equal(w.m.parts.wheel.length, 6);
   for (let i = 0; i < 240 && !w.m.on; i++) { for (const p of w.m.parts.wheel) { const o = w.bodies.list[p.slot], x = o.rb.translation().x; o.force = { J: [0, x > 8.6 ? -6 : 0, 0], L: [0, 0, 0] }; } w.run(1); } assert.ok(w.m.on, 'не докрутилось: ' + w.m.fill); assert.ok(w.m.spin < 0, 'не в ту сторону'); for (const p of w.m.parts.wheel) w.bodies.list[p.slot].force = null; w.run(900); assert.ok(Math.abs(w.m.spin) < .02, 'крутится вечно ' + w.m.spin); assert.equal(w.m.open, 1);
 });
+test('струя крутит колесо одинаково, как бы редко ни отвечала видеокарта', () => { // один ответ за несколько шагов: при 30 кадрах в секунду мельница стояла, хотя вода лилась
+  const mill = { wheel: { at: [8, 7, 3], r: 1.2, n: 6, turns: .5, dir: -1 }, moves: { ...GATE, follow: true } }, S = 3;
+  const turned = every => { const w = world(mill); w.run(2); for (let n = 1; n <= 120; n++) { if (n % every === 0) { const i = new Int32Array(MAXB * 16); for (const p of w.m.parts.wheel) if (w.bodies.list[p.slot].rb.translation().x > 8.6) i[p.slot * 16 + 1] = -.5 * 1000 * S * every; w.bodies.push({ i, steps: every, last: n }); } w.run(1); } return w.m.turned; };
+  const usual = turned(1); assert.ok(usual > .5, 'не крутится и при частых ответах: ' + usual); for (const k of [2, 3, 6]) { const t = turned(k); assert.ok(Math.abs(t - usual) < usual * .15, `ответ раз в ${k} шага: повернулось на ${t.toFixed(2)}, а должно на ${usual.toFixed(2)}`); }
+});
 test('пушка стреляет, когда накопился пар, и заряжается снова', () => {
   const gun = { press: { by: 'steam', zone: [2, 6, 2, 4, 8, 4], need: .5 }, gun: { to: [7, 11, 0], wait: .3 } }, w = world(gun); w.matter.zones = [{ steam: 1, weight: 0 }]; let top = 0; for (let i = 0; i < 90; i++) { w.run(1); top = Math.max(top, w.bodies.ball.rb.translation().y); if (w.heard.includes('shot')) w.matter.zones = [{ steam: 0, weight: 0 }]; }
   assert.equal(w.heard.filter(t => t === 'shot').length, 1); assert.ok(top > 6.5, 'шар не взлетел: ' + top); assert.ok(w.matter.n > 10, 'нет клубов пара'); assert.ok(!w.m.on && w.m.fill < 1, 'не разрядилась');
