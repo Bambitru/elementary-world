@@ -32,7 +32,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   }
   function make(kind, x, y, z, { vox, rot, pinned = false, together = '', back = false, T = KINDS[kind].born ?? AIR } = {}) { // pinned: приколот к месту, пока цел; together: если тронуть один, остальные рядом треснут ('crack') или упадут ('fall'), а сцепленные льдом держатся друг за друга ('frozen'); back: упав с острова, вернётся на место; T: температура
     const slot = freeSlot(); if (slot < 0) return null; const K = KINDS[kind], isBall = kind === 'ball', round = isBall || !!K.round, dim = round ? 3 * S : VB, D = RAPIER.RigidBodyDesc; // шар: полтора блока в поперечнике
-    const d = (K.fixed ? D.kinematicPositionBased() : pinned ? D.fixed() : D.dynamic()).setTranslation(x, y, z).setCanSleep(true).setCcdEnabled(true).setLinearDamping(.05).setAngularDamping(round ? .35 : .25); if (rot) d.setRotation(rot);
+    const d = (K.fixed ? D.kinematicPositionBased() : pinned ? D.fixed() : D.dynamic()).setTranslation(x, y, z).setCanSleep(true).setCcdEnabled(true).setLinearDamping(.05).setAngularDamping(round ? .02 : .25); if (rot) d.setRotation(rot);
     const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, round, vox: vox || whole(K, dim, round), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, together, back: back && [x, y, z], on: false, fuse: 0, laid: 0 /* сколько секунд фитилю гореть, если бочку поставил игрок */, wick: '', force: null };
     o.full = many(o); o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); me.list[slot] = o; me.newborn.push(slot); if (isBall) me.ball = o; shape(o); return o;
   }
@@ -180,9 +180,9 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
       const m = rb.mass(), s = m / (m + add * .8), was = o.wet; o.wet = add; rb.setGravityScale(add > .01 ? s : 1, false); // вещество вокруг делает предмет тяжелее на разгон, иначе лёгкое дрожит
       if (add > .01) {
         const J = [0, 1, 2].map(a => R[k + a] / 1000 / S / n), L = [3, 4, 5].map(a => R[k + a] / 100 / S / S / n), t = rb.translation(), w = rb.worldCom(), X = cross([t.x - w.x, t.y - w.y, t.z - w.z], J), A = L.map((v, a) => v + X[a]), I = m * .3, l = Math.hypot(...J) * s, tl = Math.hypot(...A) * s, c = l > m * 9 ? m * 9 / l * s : s, tc = tl > I * 6 ? I * 6 / tl * s : s;
-        const f = [...J.map(v => v * c), ...A.map(v => v * tc)], old = o.mean; o.now = f; o.mean = old ? old.map((v, a) => v + (f[a] - v) * .2) : f; const v = rb.linvel(), sp = Math.hypot(v.x, v.y, v.z), calm = sp < .35; rb.setLinearDamping(calm ? 2.4 : .35); if (me.held !== o) rb.setAngularDamping(calm ? 3 : 1.2);
+        const f = [...J.map(v => v * c), ...A.map(v => v * tc)], old = o.mean; o.now = f; o.mean = old ? old.map((v, a) => v + (f[a] - v) * .2) : f; const v = rb.linvel(), sp = Math.hypot(v.x, v.y, v.z), calm = sp < .35; const swims = o.isBall && R[13] <= R[14]; /* вокруг шара больше жидкости, чем песка: тормозит его сама жидкость, см. GLIDE в flow.js */ rb.setLinearDamping(swims ? .05 : calm ? 2.4 : .35); if (me.held !== o) rb.setAngularDamping(swims ? .05 : calm ? 3 : 1.2);
         if (was < .05 && sp > 2) bus.emit('splash', { x: t.x, y: t.y, z: t.z, power: sp * m });
-      } else { o.now = o.mean = null; rb.setLinearDamping(.05); if (me.held !== o) rb.setAngularDamping(o.isBall ? .35 : .25); }
+      } else { o.now = o.mean = null; rb.setLinearDamping(.05); if (me.held !== o) rb.setAngularDamping(o.round ? .02 : .25); }
       const F = o.now || DRY, fix = [0, 0, 0, 0, 0, 0], way = [0, 0, 0]; for (let i = Math.max(0, behind - 1); i < behind - 1 + n && i < o.used.length; i++) for (let a = 0; a < 6; a++) { const d = F[a] - o.used[i][a]; fix[a] += d; if (a < 3) way[a] += d * (i + 1) * tick / m; }
       if (Math.hypot(...fix) > m * 1e-5) { rb.applyImpulse({ x: fix[0], y: fix[1], z: fix[2] }, true); rb.applyTorqueImpulse({ x: fix[3], y: fix[4], z: fix[5] }, true); const p = rb.translation(); rb.setTranslation({ x: p.x + way[0], y: p.y + way[1], z: p.z + way[2] }, true); } if (behind) o.now = null; warm(o, R, k);
     }
@@ -243,13 +243,32 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     b.felt = felt ? LINGER : Math.max(0, (b.felt || 0) - 1); b.calm = pace(b.rb.linvel()) < SLOW ? (b.calm || 0) + 1 : 0;
   }
 
+  // ---------- качение ----------
+  // Круглое под своим весом чуть проминает опору, и та тормозит его с постоянной силой: ROLL от силы, с которой шар прижат. Поэтому он не ползёт всё медленнее без конца, а встаёт,
+  // и слабый толчок, меньше ROLL от веса, лежащий шар не сдвигает. Торможение, пропорциональное скорости, так не умеет: на малой скорости его почти нет
+  // Стоит шар или едет, решаем по сглаженной силе (lean): вода толкает рывками, и каждый рывок по отдельности сдвигал бы его, хотя вместе они слабы
+  const ROLL = .025, EASE = 1.4, CREEP = .15; // EASE: катящийся шар разгонять тяжелее, чем скользящий, ещё и потому, что его надо раскрутить; медленнее CREEP шар может прилипнуть к месту
+  function roll(o) { // после шага: скорость и вращение убывают вместе, поэтому шар не проскальзывает
+    if (!o.round || o.fixed || o.pinned || o.rb.isSleeping()) return; const free = () => { o.lean = o.spot = null; }; if (o.tied || o.still || me.lead || me.held === o) return free();
+    const c = o.rb.collider(0), near = []; world.contactPairsWith(c, d => { if (d) near.push(d); }); let J = 0, n = null, on = null, alone = true; // alone: шар касается только земли
+    for (const d of near) world.contactPair(c, d, m => { let j = 0; for (let k = 0; k < m.numContacts(); k++) j += m.contactImpulse(k); if (j > 0 && byCollider.get(d.handle)) alone = false; if (j > J) { J = j; n = m.normal(); on = byCollider.get(d.handle); } }); if (!n) return free();
+    const M = EASE * o.rb.mass(), v = o.rb.linvel(), w = o.rb.angvel(), u = on ? on.rb.linvel() : ZERO, r = [v.x - u.x, v.y - u.y, v.z - u.z], up = r[0] * n.x + r[1] * n.y + r[2] * n.z, t = [r[0] - up * n.x, r[1] - up * n.y, r[2] - up * n.z]; // t: скорость вдоль опоры, сама опора тоже может ехать
+    const pace = Math.max(Math.hypot(...t), Math.hypot(w.x, w.y, w.z) * .75), most = ROLL * J / M; if (!pace) return; let off = Math.min(1, most / pace);
+    if (alone && Math.abs(n.y) > .999 && pace < CREEP) {
+      const l = o.lean ||= { x: 0, z: 0, vx: t[0], vz: t[2], most }, p = o.rb.translation(); l.x += ((t[0] - l.vx) - l.x) * .05; l.z += ((t[2] - l.vz) - l.z) * .05; l.most += (most - l.most) * .05;
+      if (Math.hypot(l.x, l.z) < l.most) { off = Math.max(off, .2); const s = o.spot; if (s && Math.hypot(s.x - p.x, s.z - p.z) < .03) { if (++s.n > 20) { off = 1; o.rb.setTranslation({ x: s.x, y: p.y, z: s.z }, false); o.rb.setRotation(s.q, false); } else if (s.n === 20) { s.x = p.x; s.z = p.z; s.q = o.rb.rotation(); } } else o.spot = { x: p.x, z: p.z, q: o.rb.rotation(), n: 0 }; } else o.spot = null;
+      l.vx = t[0] * (1 - off); l.vz = t[2] * (1 - off);
+    } else free();
+    o.rb.setLinvel({ x: v.x - t[0] * off, y: v.y - t[1] * off, z: v.z - t[2] * off }, false); o.rb.setAngvel({ x: w.x * (1 - off), y: w.y * (1 - off), z: w.z * (1 - off) }, false);
+  }
+
   // ---------- шаг ----------
   function step(dt) { // возвращает true, если шар улетел с острова
     if (land.big) { roam(); swim(dt); }
     for (const o of me.list) if (o && !o.fixed && !o.pinned) { const f = o.now || o.mean; o.now = null; o.used.unshift(f || DRY); if (o.used.length > 16) o.used.pop(); if (f) { o.rb.applyImpulse({ x: f[0], y: f[1], z: f[2] }, true); o.rb.applyTorqueImpulse({ x: f[3], y: f[4], z: f[5] }, true); } if (o.rest) hush(o, !!f); }
     if (me.lead) for (const o of me.list) if (o && o.led) place(o, o.led); // силы воды могли сдвинуть: возвращаем туда, где предмет стоит в записи
     brace(); for (const o of me.list) if (o) { o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); o.v0 = o.rb.linvel(); }
-    world.timestep = tick = dt; world.step(events); frame++; curb(dt);
+    world.timestep = tick = dt; world.step(events); frame++; for (const o of me.list) if (o) roll(o); curb(dt);
     const best = new Map(); events.drainContactForceEvents(e => {
       const h1 = e.collider1(), h2 = e.collider2(), a = byCollider.get(h1), b = byCollider.get(h2), v = a && a.v0 || ZERO, u = b && b.v0 || ZERO, D = e.maxForceDirection(), rel = Math.abs((v.x - u.x) * D.x + (v.y - u.y) * D.y + (v.z - u.z) * D.z);
       const id = (a ? a.slot : -1) * 100 + (b ? b.slot : -1), was = best.get(id); if (rel > 1.2 && (!was || rel > was.rel)) best.set(id, { h1, h2, a, b, rel }); // у обломка несколько коробок, удар один

@@ -134,3 +134,13 @@ test('предмет ведут по записи: место точное, ск
 });
 test('приколотый предмет в записи поехал: значит, его уже откололи', () => { const { b } = world(), o = b.make('ice', 6, 6, 8, { pinned: true }); let x = 6; b.lead = q => q === o ? [x, 6, 8, 0, 0, 0, 1] : null; run(b, 5); assert.ok(o.pinned, 'стоит, как стоял'); for (let i = 0; i < 20; i++) { x += .05; b.step(1 / 60); } assert.ok(!o.pinned); assert.ok(Math.abs(o.rb.translation().x - 7) < 1e-3); });
 test('чего в записи нет, то живёт само', () => { const { b } = world(), o = b.make('crate', 6, 7, 8); b.lead = () => null; run(b, 90); assert.ok(o.rb.translation().y < 5); });
+
+// ---------- качение ----------
+const flat = () => { const { b } = world(); b.reset(landOf(groundOf({ ground(g) { g.set(0, 15, 0, 3, 0, 15, 1); } }), [16, 11, 16])); return { b, ball: b.make('ball', 2, 4.75, 8) }; }; // ровный пол
+const spin = (o, v) => { o.rb.setLinvel({ x: v, y: 0, z: 0 }, true); o.rb.setAngvel({ x: 0, y: 0, z: -v / .75 }, true); }, fast = o => { const v = o.rb.linvel(); return Math.hypot(v.x, v.z); };
+test('шар катится всё медленнее и совсем останавливается', () => {
+  const { b, ball } = flat(); run(b, 20); spin(ball, 1.5); run(b, 60); assert.ok(fast(ball) > .9, `встал слишком резко: ${fast(ball)}`); run(b, 300); assert.ok(fast(ball) < .001, `всё ещё катится: ${fast(ball)}`);
+});
+test('слабый постоянный толчок лежащий шар не сдвигает, сильный сдвигает', () => {
+  for (const [a, moves] of [[.35, false], [1, true]]) { const { b, ball } = flat(); run(b, 20); const x = ball.rb.translation().x; for (let i = 0; i < 300; i++) { ball.rb.applyImpulse({ x: ball.rb.mass() * a / 60, y: 0, z: 0 }, true); b.step(1 / 60); } const far = ball.rb.translation().x - x; assert.ok(moves ? far > 1 : far < .02, `толчок ${a}: ушёл на ${far}`); }
+});

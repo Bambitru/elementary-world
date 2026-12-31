@@ -5,7 +5,7 @@
 import { M } from '../materials.js';
 import { clamp, jitter } from '../math.js';
 
-const TRAVEL = .17, STEP = .36, OFF = [.30, .33, .42, .95], WARM = [1, .74, .22, 1], DONE = [.42, 1, .52, 1], TURN = { x: 0, y: 0, z: 1, w: 0 }, ease = t => t * t * (3 - 2 * t);
+const GRAB = 1.4 /* жидкая вода соскальзывает с лопасти раньше, чем на грубой сетке успевает отдать ей весь толчок: добавляем недостающее */, TRAVEL = .17, STEP = .36, OFF = [.30, .33, .42, .95], WARM = [1, .74, .22, 1], DONE = [.42, 1, .52, 1], TURN = { x: 0, y: 0, z: 1, w: 0 }, ease = t => t * t * (3 - 2 * t);
 
 export function createMech({ cfg, matter, bodies, bus }) {
   const { S } = cfg, me = { lead: null /* показ записи: { open, fill, on, angle, turned, spin } */, spec: null, slot: 0 /* какое из отмеченных мест его: у второго механизма этапа второе */, fill: 0, on: false, open: 0, angle: 0, turned: 0, spin: 0, wait: 0, slide: 0, seen: false, parts: { plate: null, moves: [], wheel: [] } }; let dots = [], home = null, shown = '';
@@ -21,7 +21,7 @@ export function createMech({ cfg, matter, bodies, bus }) {
   const blade = i => { const { at, r, n } = me.spec.wheel, a = me.angle + i / n * Math.PI * 2; return { at: [at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r, at[2]], rot: { x: 0, y: 0, z: Math.sin(a / 2), w: Math.cos(a / 2) } }; };
   function load([x0, y0, z0, x1, y1, z1]) { let w = 0; for (const o of bodies.list) { if (!o || o.fixed || o.pinned || o === bodies.held) continue; const t = o.rb.translation(); if (t.x > x0 && t.x < x1 && t.y > y0 && t.y < y1 && t.z > z0 && t.z < z1) w += o.mass / S ** 3; } return w; } // вес предметов над плитой, в блоках воды
   function roll(dt) { // колесо: моменты сил от всего, что ударило по лопастям
-    const { at, turns, dir = 1 } = me.spec.wheel; let push = 0; for (const p of me.parts.wheel) { const o = body(p); if (!o) continue; const t = o.rb.translation(), turn = J => (t.x - at[0]) * J[1] - (t.y - at[1]) * J[0]; if (o.gust) { push += turn(o.gust); o.gust = null; } if (o.force) { push += turn(o.force.J) + o.force.L[2]; o.force = null; } }
+    const { at, turns, dir = 1 } = me.spec.wheel; let push = 0; for (const p of me.parts.wheel) { const o = body(p); if (!o) continue; const t = o.rb.translation(), turn = J => (t.x - at[0]) * J[1] - (t.y - at[1]) * J[0]; if (o.gust) { push += turn(o.gust); o.gust = null; } if (o.force) { push += (turn(o.force.J) + o.force.L[2]) * GRAB; o.force = null; } }
     me.spin = clamp(me.spin + push / (3.4 * S ** 3), -5, 5); const drag = dt * (.18 + Math.abs(me.spin) * .45); me.spin = Math.abs(me.spin) <= drag ? 0 : me.spin - Math.sign(me.spin) * drag; if (me.lead) me.spin = me.lead.spin;
     const d = me.lead ? me.lead.angle - me.angle : me.spin * dt, tooth = Math.PI * 2 / me.spec.wheel.n; if (Math.floor(me.angle / tooth) !== Math.floor((me.angle + d) / tooth)) bus.emit('creak', { x: at[0], y: at[1], z: at[2], power: .15 + Math.abs(me.spin) * .12 }); me.angle += d; me.turned = Math.max(me.turned, me.turned + (dir ? d * dir : Math.abs(d))); me.fill = Math.min(1, me.turned / (turns * Math.PI * 2)); if (!d) { for (const p of me.parts.wheel) { const o = body(p); if (o) o.spin = null; } return; }
     me.parts.wheel.forEach((p, i) => { const o = body(p), { at, rot } = blade(i); if (o) { bodies.move(o, at, rot); o.spin = { x: 0, y: 0, z: me.spin }; } });

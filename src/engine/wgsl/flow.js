@@ -25,7 +25,7 @@ var<workgroup> L:array<atomic<i32>,3645>;
     var c0=aff[i*3u]; var c1=aff[i*3u+1u]; var c2=aff[i*3u+2u];
     var s0=str[i*2u]; var s1=str[i*2u+1u]; if(!live(x)){ v=vec3f(0.0); c0=vec4f(0.0,0.0,0.0,c0.w); c1=vec4f(0.0,0.0,0.0,c1.w); c2=vec4f(0.0); } // замершая кромка
     let rho=rhoOf(m); let mass=rho*VP;
-    let vi=viscOf(m); if(vi>0.0){ let nu=S*S*vi*mix(1.0,0.143,smoothstep(0.5,3.0,length(v)/S)); s0=vec4f(2.0*nu*vec3f(c0.x,c1.y,c2.z),0.0); s1=vec4f(nu*vec3f(c0.y+c1.x,c0.z+c2.x,c1.z+c2.y),0.0); }
+    let vi=viscOf(m); if(vi>0.0){ let nu=S*S*vi; s0=vec4f(2.0*nu*vec3f(c0.x,c1.y,c2.z),0.0); s1=vec4f(nu*vec3f(c0.y+c1.x,c0.z+c2.x,c1.z+c2.y),0.0); }
     if(live(x)){ v.y-=U.g*gravOf(m)*U.dt; }
     let phi=c0.w;
     // давление: только сжатие, а у сцепленных материалов ещё и небольшое растяжение
@@ -103,6 +103,10 @@ export const GRID = c => common(c) + `
 @group(0) @binding(5) var<storage,read> pick:array<vec4f>;
 @group(0) @binding(6) var<storage,read_write> gv:array<vec4f>;
 @group(0) @binding(7) var<storage,read_write> ring:array<atomic<i32>>;
+// SKIN: какую долю скорости вдоль стенки жидкость отдаёт за подшаг, о землю и о предмет. GLIDE: шар всего в три клетки радиусом, и на такой сетке вода забирает у него ход вчетверо быстрее настоящей.
+// Поэтому вбок шару достаётся только эта доля толчка: он скользит по инерции, а течение всё равно разгоняет его до своей скорости. Вверх вода толкает в полную силу
+// LIFT: на грубой сетке вода подходит к стенкам ближе, чем должна, и предмет вытесняет меньше, чем занимает: без поправки лёд и бочка медленно тонули. Подобрано так, чтобы осадка сошлась с законом Архимеда
+const SKIN=0.002; const SKINB=0.008; const GLIDE=0.3; const LIFT=1.4;
 ` + bodyFns + roomFn + windFn + `
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) gid:vec3u,@builtin(num_workgroups) nw:vec3u){
   let ni=gid.x+gid.y*nw.x*64u; if(ni>=u32(NN)){return;}
@@ -120,17 +124,21 @@ export const GRID = c => common(c) + `
   }
   if(U.blast.w>0.0 && U.first==1u){ let d=x-U.blast.xyz; let R=f32(U.late.y); let k=1.0-smoothstep(R*0.35,R,length(d)); if(k>0.0){ v+=normalize(d+vec3f(0.0,1.0,0.0))*k*U.blast.w; } }
   var vol=f32(grid[g+4])/SM; if(U.late.z>0u){ v=wind(x,v,m/max(vol,0.00001),vol); } let s=stat[n]; var room=1.0-f32((s>>16u)&255u)/255.0;
+  // Сухое трение, доля от силы прижима, бывает у сыпучего и густого. Жидкость трения покоя не знает: она лишь слегка тянет за собой, тем сильнее, чем быстрее скользит (SKIN).
+  // С сухим трением плывущий шар вставал бы как в песке, а лужа застывала бы с уклоном
+  let mean=m/max(f32(grid[g+4])/SM,0.00001); let dry=(mean>1.25)||(mean>0.4&&mean<0.7); let rub=select(0.0,0.35,dry); let skin=select(SKIN,0.0,dry); let skinb=select(SKINB,0.0,dry);
   // большие предметы: вещество упирается в них, а они получают ответный толчок
   for(var b=0u;b<U.nb;b++){
     let bp=B[b].p; if(bp.w<=0.0){continue;}
     let ctr=bp.xyz+B[b].v.xyz*U.sub; let d=x-ctr;
     if(any(abs(d)>vec3f(bp.w))){continue;}
     bodyRoom(b,d,&room); // и для узлов снаружи у самой стенки, иначе предмет вытесняет меньше, чем занимает
+    let paddle=B[b].v.w>1e8; let hold=select(rub,0.35,paddle); let slip=select(skinb,0.0,paddle); // лопасти, ворота и поршни с бортиками: вода за них цепляется и крутит колесо
     let ty=B[b].e.w; let vb=B[b].v.xyz+cross(B[b].w.xyz,d); let old=v; let vr=v-vb;
     if(ty>0.5){
       let r=length(d); if(r>=B[b].e.x){continue;}
       if(r<B[b].e.x-1.6){ v=vb; }
-      else { let nrm=d/max(r,0.001); let vn=dot(vr,nrm); if(vn<0.0){ let vt=vr-vn*nrm; let lt=length(vt); v=vb+vt*max(0.0,1.0+0.35*vn/max(lt,0.0001)); } }
+      else { let nrm=d/max(r,0.001); let vn=dot(vr,nrm); if(vn<0.0){ let vt=vr-vn*nrm; let lt=length(vt); v=vb+vt*max(0.0,1.0-slip+hold*vn/max(lt,0.0001)); } }
     } else {
       let iq=qinv(B[b].q); let l=qrot(iq,d); if(!occ(b,l)){continue;}
       let q=bnormal(b,l);
@@ -138,10 +146,10 @@ export const GRID = c => common(c) + `
       else {
         var u=qrot(iq,vr); var push=0.0;
         for(var a=0;a<3;a++){ if(q[a]*u[a]<0.0){ push+=abs(u[a]); u[a]=0.0; } }
-        let lt=length(u); u*=max(0.0,1.0-0.35*push/max(lt,0.0001)); v=vb+qrot(B[b].q,u);
+        let lt=length(u); u*=max(0.0,1.0-slip*step(0.0001,push)-hold*push/max(lt,0.0001)); v=vb+qrot(B[b].q,u);
       }
     }
-    let J=(old-v)*m; let L=cross(d,J); let r=b*16u;
+    var J=(old-v)*m; if(!dry&&!paddle){ J.y*=LIFT; } let L=cross(d,J); let r=b*16u; if(ty>0.5&&!dry){ J.x*=GLIDE; J.z*=GLIDE; }
     atomicAdd(&react[r],i32(J.x*SQ)); atomicAdd(&react[r+1u],i32(J.y*SQ)); atomicAdd(&react[r+2u],i32(J.z*SQ));
     atomicAdd(&react[r+3u],i32(L.x*SQ*0.1)); atomicAdd(&react[r+4u],i32(L.y*SQ*0.1)); atomicAdd(&react[r+5u],i32(L.z*SQ*0.1));
     atomicAdd(&react[r+6u],i32(m*SQ)); let h=(b*RING+U.frame%RING)*8u;
@@ -153,8 +161,7 @@ export const GRID = c => common(c) + `
     if(dot(nn,nn)<0.5){ v=vec3f(0.0); }
     else {
       var push=0.0; for(var a=0;a<3;a++){ if(nn[a]*v[a]<0.0){ push+=abs(v[a]); v[a]=0.0; } }
-      let mean=m/max(f32(grid[g+4])/SM,0.00001); let dry=(mean>1.25)||(mean>0.4&&mean<0.7);
-      let lt=length(v); v*=max(0.0,1.0-select(0.02,select(0.85,0.06,(s&256u)!=0u),dry)*push/max(lt,0.0001));
+      let lt=length(v); v*=max(0.0,1.0-skin*step(0.0001,push)-select(0.0,select(0.85,0.06,(s&256u)!=0u),dry)*push/max(lt,0.0001));
     }
   }
   if(room>0.1){ vol/=room; } else { vol=-1.0; }

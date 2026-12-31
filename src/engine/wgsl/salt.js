@@ -42,7 +42,7 @@ fn melt(i:u32,m:u32,s:f32,T:f32,k:u32){ pos[i].w=pos[i].w-f32(m)+f32(BRINE); aff
   if(m==ICE){ if(wet>0.05&&c>${THAW}&&T>${COLD}.0&&dice<0.15){ melt(i,m,0.0,1.0,${turn('ice-brine')}u); } return; }
   let s=select(aff[i*3u+1u].w,1.0,m==SALT); var thaw=false; // соль топит и целую глыбу
   if(s>0.1&&T<100.0){ for(var k=0u;k<U.nb;k++){ let bp=B[k].p; if(bp.w<=0.0||B[k].e.w>0.5||thawB(u32(max(-B[k].e.w,0.0)+0.5))<0.5){continue;} let d=P.xyz-bp.xyz; if(any(abs(d)>vec3f(bp.w+1.0))||!beside(k,qrot(qinv(B[k].q),d))){continue;}
-    thaw=true; let r=k*16u; let h=s*numOf(P.w); atomicAdd(&react[r+7u],i32(h*90.0)); let a=h*40.0; atomicAdd(&react[r+8u],i32(d.x*a)); atomicAdd(&react[r+9u],i32(d.y*a)); atomicAdd(&react[r+10u],i32(d.z*a)); atomicAdd(&react[r+11u],i32(a)); } }
+    thaw=true; let r=k*16u; let h=s*numOf(P.w); atomicAdd(&react[r+7u],i32(h*220.0)); let a=h*40.0; atomicAdd(&react[r+8u],i32(d.x*a)); atomicAdd(&react[r+9u],i32(d.y*a)); atomicAdd(&react[r+10u],i32(d.z*a)); atomicAdd(&react[r+11u],i32(a)); } }
   if(m==SALT){ if(wet>0.2&&c<${FULL}&&dice<0.25){ melt(i,m,1.0,T,${turn('salt-brine')}u); } else if((thaw||ice>0.2)&&T>${COLD}.0&&dice<0.10){ melt(i,m,1.0,T,${turn('ice-brine')}u); } return; }
   let now=s+(c-s)*0.35; aff[i*3u+1u].w=now; if(m==WATER&&now>${SALTED.on}){ pos[i].w=P.w+f32(BRINE)-f32(WATER); } else if(m==BRINE&&now<${SALTED.off}){ pos[i].w=P.w+f32(WATER)-f32(BRINE); }
 }`;

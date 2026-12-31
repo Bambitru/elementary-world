@@ -20,7 +20,7 @@ async function grains(list, from) { // list: [что, в чём] по одном
 }
 async function things(list) { // предметы: тяжёлый на дне, лёгкий у поверхности и погружён настолько, насколько он легче жидкости
   const g = await open({ s: S, w: 320, h: 220, q: '&rich=0' }); try {
-    await g.ev(t => KIT.play(`(T => (${t}))(KIT.T)`), pools(list.map(([, b], i) => [box(i, 4, 6), b, WARM[list[i][0]] ? 2 : 20]))); await g.run(20); await g.ev(([list, AT]) => { globalThis.PUT = list.map(([a], i) => KIT.bodies.make(a, AT[i][0] + 1.5, 6.7, AT[i][1] + 1.5)); }, [list, AT]); await g.run(200);
+    await g.ev(t => KIT.play(`(T => (${t}))(KIT.T)`), pools(list.map(([, b], i) => [box(i, 4, 6), b, WARM[list[i][0]] ? 2 : 20]))); await g.run(20); await g.ev(([list, AT]) => { globalThis.PUT = list.map(([a], i) => KIT.bodies.make(a, AT[i][0] + 1.5, 6.7, AT[i][1] + 1.5)); }, [list, AT]); await g.run(500); /* раньше лёд и бочка тонули, но медленно: за три секунды этого не видно */
     const r = await where(g, list), bad = []; list.forEach(([a, b], i) => { const { mine, top } = r[i], heavy = rho(a) > rho(b) * 1.15, half = KINDS[a].round || a === 'ball' ? .75 : .5, deep = (top - (mine - half)) / (half * 2); if (heavy ? mine > 4.95 : mine < top - half - .15 || mine > top + half) bad.push(`${KINDS[a].name} в «${RU[b]}»: ${heavy ? 'должен утонуть' : 'должен плавать'}, а он на высоте ${(mine - 4).toFixed(2)}, погружён на ${Math.round(deep * 100)}%`); });
     must(!bad.length, bad.join('; ')); must(!g.errors.length, g.errors.join(' | ')); return list.map(([a], i) => `${KINDS[a].name} ${(r[i].mine - 4).toFixed(1)}`).join(', ');
   } finally { await g.close(); }
