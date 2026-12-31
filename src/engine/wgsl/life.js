@@ -71,6 +71,7 @@ export const SHOW = c => common(c) + liveFn + propsWGSL() + turnAtWGSL + `
   let e=P.xyz-was.xyz; let L=length(e); var now=was.xyz; let fresh=L>4.0||was.w>8000.0||was.w<-0.5;
   if(fresh){ now=P.xyz; } else { now+=e*smoothstep(0.10,0.42,L); }
   var x=0.0; if(foamOf(m)>0.5){ let sp=length(vel[i].xyz); x=clamp((sp-22.0)/70.0,0.0,0.75)*step(aff[i*3u].w,0.92); if(!fresh&&dsp[i*2u].w<0.8){ x=mix(dsp[i*2u].w,x,0.12); } if(m==BRINE){ let q=vec3i(round(P.xyz)); if((elec[nid(q.x,q.y,q.z)]&255u)>0u){ x=0.9; atomicAdd(&react[turnAt(${LIVE}u)],1); } } } // 0.9 вместо пены: вода под током
+  if(m==METAL){ let q=vec3i(round(P.xyz)); x=select(0.0,1.0,(elec[nid(q.x,q.y,q.z)]&255u)>0u); } // металл под током
   if(lifeOf(m)>0.0){ x=aff[i*3u+2u].w; }
   dsp[i*2u]=vec4f(select(was.xyz,now,fresh),x); dsp[i*2u+1u]=vec4f(now,P.w);
 }`;

@@ -5,6 +5,7 @@ import { KINDS, flashOf, paintOf, warmUp, wickOf } from '../objects.js';
 import { SKINS, paintSkin, skinIndex } from '../skins.js';
 import { M } from '../materials.js';
 import { P as INK } from '../world/paint.js';
+import { SIPS, sipAt } from './wgsl/sponge.js';
 import { boxesOf } from './boxes.js';
 import { T as LAND } from '../stages.js';
 import { cross, jitter, mixPose, norm3, qconj, qmul, hash3 } from '../math.js';
@@ -33,15 +34,30 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function make(kind, x, y, z, { vox, rot, pinned = false, together = '', back = false, T = KINDS[kind].born ?? AIR } = {}) { // pinned: приколот к месту, пока цел; together: если тронуть один, остальные рядом треснут ('crack') или упадут ('fall'), а сцепленные льдом держатся друг за друга ('frozen'); back: упав с острова, вернётся на место; T: температура
     const slot = freeSlot(); if (slot < 0) return null; const K = KINDS[kind], isBall = kind === 'ball', round = isBall || !!K.round, dim = round ? 3 * S : VB, D = RAPIER.RigidBodyDesc; // шар: полтора блока в поперечнике
     const d = (K.fixed ? D.kinematicPositionBased() : pinned ? D.fixed() : D.dynamic()).setTranslation(x, y, z).setCanSleep(true).setCcdEnabled(true).setLinearDamping(.05).setAngularDamping(round ? .02 : .25); if (rot) d.setRotation(rot);
-    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, round, vox: vox || whole(K, dim, round), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, together, back: back && [x, y, z], on: false, fuse: 0, laid: 0 /* сколько секунд фитилю гореть, если бочку поставил игрок */, wick: '', force: null };
+    const o = { rb: world.createRigidBody(d), kind, K, slot, dim, isBall, round, vox: vox || whole(K, dim, round), T: new Float32Array(dim ** 3).fill(T), avgT: T, hot: false, dirty: true, wet: 0, age: 0, now: null, mean: null, used: [], shared: false, fixed: !!K.fixed, pinned, together, back: back && [x, y, z], on: false, fuse: 0, laid: 0 /* сколько секунд фитилю гореть, если бочку поставил игрок */, wick: '', force: null };  if (K.soaks) { o.sip = [0, 0, 0]; o.damp = o.wring = 0; }
     o.full = many(o); o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); me.list[slot] = o; me.newborn.push(slot); if (isBall) me.ball = o; shape(o); return o;
   }
   function shape(o) { // форма столкновений по уцелевшим кубикам
     while (o.rb.numColliders() > 0) { const c = o.rb.collider(0); byCollider.delete(c.handle); world.removeCollider(c, true); }
     const n = o.dim, C = RAPIER.ColliderDesc, forms = o.round ? [C.ball(.75)] : boxesOf(n, n, n, (x, y, z) => o.vox[x + n * (y + n * z)]).map(b => box(b, 1 / n, -.5));
-    for (const d of forms) { d.setCollisionGroups(o.K.rho > 1 ? HEAVY : ANY).setDensity(o.K.rho * S3).setFriction(o.K.friction).setRestitution(o.K.bounce).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(60 * S3); byCollider.set(world.createCollider(d, o.rb).handle, o); }
+    for (const d of forms) { d.setCollisionGroups(o.K.rho > 1 ? HEAVY : ANY).setDensity(rhoOf(o) * S3).setFriction(o.K.friction).setRestitution(o.K.bounce).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(60 * S3); byCollider.set(world.createCollider(d, o.rb).handle, o); }
     o.mass = o.fixed || o.pinned ? 1e9 : o.rb.mass() || 1; o.dirty = true; // для видеокарты неподвижное неподъёмно
   }
+  // ---------- губка ----------
+  const DRINKS = [M.water, M.brine, M.oil], WEIGH = [1, 1.08, .8], held = o => o.sip ? o.sip[0] + o.sip[1] + o.sip[2] : 0, rhoOf = o => o.sip ? (o.K.rho + o.sip.reduce((a, v, i) => a + v * WEIGH[i], 0)) : o.K.rho; let row = []; // row: какая губка под каким номером у видеокарты
+  function soaked(o) { // выпила или отдала: другой вес и цвет
+    for (let i = 0; i < o.rb.numColliders(); i++) o.rb.collider(i).setDensity(rhoOf(o) * S3); o.rb.recomputeMassPropertiesFromColliders(); if (!o.pinned) o.mass = o.rb.mass() || 1; const d = Math.min(5, Math.ceil(held(o) / o.K.soaks * 5 - .1)); if (d !== o.damp) { o.damp = Math.max(0, d); o.dirty = true; }
+  }
+  function drink(R) { row.forEach((o, i) => { if (!o || me.list[o.slot] !== o) return; let got = 0; o.sip = o.sip.map((v, k) => { const n = R[sipAt(i * 3 + k)] / 8 / S3; got += n; return v + n; }); if (!got) return; const l = held(o); if (l > o.K.soaks) o.sip = o.sip.map(v => v * o.K.soaks / l); soaked(o); if (l > 2) /* раньше «губка напилась» врала бы: плиту она ещё не продавит */ bus.emit('change', { id: 'sponge-drink', ...o.p0 }); }); }
+  function wring(o, { x, y, z } = o.rb.translation()) { // выжать: всё выпитое выплёскивается вокруг
+    const l = held(o); if (l < .02) return 0; o.sip.forEach((v, k) => { for (let n = Math.round(v * 8 * S3); n > 0; n--) { const a = Math.random() * Math.PI * 2, r = .35 + Math.random() * .75; spit((x + Math.cos(a) * r) * S, (y + .62 + Math.random() * 1.1) * S, (z + Math.sin(a) * r) * S, DRINKS[k], Math.cos(a) * 1.6 * S, .8 * S, Math.sin(a) * 1.6 * S, AIR); } });
+    o.sip = [0, 0, 0]; o.wring = 100; soaked(o); bus.emit('splash', { x, y, z, power: 4 * l }); bus.emit('change', { id: 'sponge-wring', x, y, z }); return 1;
+  }
+  function dry(o) { // мокрая губка не горит: жар уходит на пар. Масло не вода, с ним горит ещё как
+    if (o.sip[2] > o.sip[0] + o.sip[1] || held(o) < .02) return; o.sip = [...o.sip]; /* прежний список хранит снимок перемотки */ let extra = 0; for (let k = 0; k < o.T.length; k++) if (o.vox[k] && o.T[k] > 95) { extra += o.T[k] - 95; o.T[k] = 95; } if (!extra) return;
+    const was = o.sip[0] + o.sip[1], out = Math.min(was, extra * 5e-6 * (4096 / (VB ** 3) / 8)), k = (was - out) / was, t = o.rb.translation(); o.steam = (o.steam || 0) + out * 8 * S3; for (; o.steam >= 1; o.steam--) spit((t.x + jitter(.8)) * S, (t.y + .7) * S, (t.z + jitter(.8)) * S, M.steam, 0, 2 * S, 0, 135); o.sip[0] *= k; o.sip[1] *= k; if (was - out < .02) { o.sip[0] = o.sip[1] = 0; bus.emit('change', { id: 'sponge-dry', ...o.p0 }); } soaked(o);
+  }
+  me.thirsty = () => { row = me.list.filter(o => o && o.sip).slice(0, SIPS); let n = 0; for (const o of row) { if (o.wring > 0) o.wring--; if (thirst(o)) n++; } return n; }; const thirst = o => o.wring > 0 || o.fire > 6 ? 0 : Math.max(0, o.K.soaks - .02 - held(o)); // сколько губок хотят пить
   const many = o => o.vox.reduce((a, v) => a + v, 0);
   function free(o) { if (!o.pinned) return; o.pinned = false; const how = o.together; o.together = ''; if (how === 'frozen') hang(); else if (how) collapse(o, how); o.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.mass = o.rb.mass() || 1; o.age = 0; o.used = []; o.now = o.mean = null; me.newborn.push(o.slot); } // отколоть от места
   function move(o, [x, y, z], q) { o.rb.setNextKinematicTranslation({ x, y, z }); if (q) o.rb.setNextKinematicRotation(q); }
@@ -81,7 +97,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     own(o); const drop = crumbler(o, how); let cut = 0; each(o.dim, (x, y, z, k) => { if (o.vox[k] && test(x, y, z, k)) { o.vox[k] = 0; drop(k, x, y, z); cut++; } }); if (!cut) return 0;
     if (frozen(o)) { hang(how, o); return cut; } const { seen, parts } = pieces(o), min = least(o, how.dust);
     parts.forEach((p, i) => { if (p.c < min || i && freeSlot() < 0) crumble(o, seen, p.id, drop); else if (i) piece(o, seen, p.id); });
-    if (!o.vox.some(v => v)) kill(o); else { shape(o); if (o.pinned && many(o) < o.full * .75) free(o); } return cut;
+    if (!o.vox.some(v => v)) kill(o); else { shape(o); if (o.pinned && many(o) < o.full * .75) { free(o); } } return cut;
   }
 
   // ---------- сцепленный лёд ----------
@@ -109,7 +125,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function strike(p, R, dust, force = 1) { // молот бьёт по площади: крошит всё хрупкое рядом с местом удара
     let got = 0, what; for (const o of [...me.list]) {
       if (!o || me.list[o.slot] !== o || o.fixed || o.isBall) continue; const l = local(o, p); if (Math.max(...l.map(Math.abs)) > .5 + R) continue; what ||= o.kind; byHand(o);
-      if (o.K.blast) { hurry(o, .12); got++; continue; } if (o.K.breaks > 1e8) { got += knock(o, l, p, force); continue; } const q = o.rb.translation(), n = norm3([q.x - p.x, 0, q.z - p.z]); got += chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < R + Math.random() * .14, { push: [n[0] * 2.4, 1.6, n[2] * 2.4], dust: Math.max(dust, o.K.dust || 0) });
+      if (o.K.blast) { hurry(o, .12); got++; continue; } if (o.sip && wring(o)) { got++; continue; } if (o.K.breaks > 1e8) { got += knock(o, l, p, force); continue; } const q = o.rb.translation(), n = norm3([q.x - p.x, 0, q.z - p.z]); got += chip(o, (x, y, z) => Math.hypot(x - l[0], y - l[1], z - l[2]) < R + Math.random() * .14, { push: [n[0] * 2.4, 1.6, n[2] * 2.4], dust: Math.max(dust, o.K.dust || 0) });
     }
     if (got) bus.emit('crack', { ...p, power: got, kind: 'hammer', what }); return got;
   }
@@ -152,6 +168,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     if (shock && o.K.breaks < 1e8 && Math.random() < 9 * dt) crack(o, l);
   }
   function spreadHeat(o) { // растекание внутри предмета, остывание с поверхности, плавление
+    if (o.sip) { own(o); dry(o); }
     const n = o.dim, T = o.T, N = new Float32Array(T), cold = o.K.born !== undefined, c = o.K.spread || .05, air = cold ? .00002 : .0012, fire = o.K.burns || 0; let burning = 0, sum = 0, cnt = 0, top = cold ? -99 : AIR;
     for (let k = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, k++) {
       if (!o.vox[k]) continue; let s = 0, open = 0; let lit = false; const f = (ok, m) => { if (ok && o.vox[m]) { s += T[m] - T[k]; if (fire && T[m] > fire && Math.random() < o.K.catches) lit = true; } else open++; };
@@ -175,7 +192,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   // и скорость, и путь, который предмет прошёл бы с правильной силой. То же самое видеокарта делает у себя, см. CATCHUP
   function push(react) {
     const { i: R, steps: n, behind = 0 } = react, need = react.behind === undefined ? 0 : n + behind; if (!n) return; // кадр без единого шага: сказать нечего
-    for (const o of [...me.list]) {
+    drink(R); for (const o of [...me.list]) {
       if (!o || o.born === frame || o.age < need) continue; const { rb } = o, k = o.slot * 16, add = R[k + 6] / 1000 / (n * SUB); if (o.fixed) { o.force = { J: [0, 1, 2].map(a => R[k + a] / 1000 / S), L: [3, 4, 5].map(a => R[k + a] / 100 / S / S) }; /* весь толчок за n шагов, а не средний: колесо берёт его один раз за ответ, иначе при 30 кадрах в секунду мельница стоит */ continue; } if (o.pinned) { o.wet = add; warm(o, R, k); continue; }
       const m = rb.mass(), s = m / (m + add * .8), was = o.wet; o.wet = add; rb.setGravityScale(add > .01 ? s : 1, false); // вещество вокруг делает предмет тяжелее на разгон, иначе лёгкое дрожит
       if (add > .01) {
@@ -314,6 +331,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
       if (!o) continue; nb = Math.max(nb, o.slot + 1); if (mix !== undefined && !o.s1) o.s0 = o.s1 = poseOf(o);
       const k = o.slot * 44, p = mix === undefined ? { t: o.p0, q: o.q0 } : mixPose(o.s0, o.s1, mix), v = o.v1 || ZERO, w = o.spin || o.rb.angvel(), e = o.round ? .75 * S : S / 2; if (mix === undefined) { o.age++; const I = o.mass * (o.round ? .225 : 1 / 6); for (let i = 0; i < behind && i < o.used.length; i++) for (let a = 0; a < 3; a++) { F[k + 36 + a] += o.used[i][a] / o.mass * S; F[k + 40 + a] += o.used[i][a + 3] / I; } }
       F.set([(p.t.x - me.origin[0]) * S, (p.t.y - me.origin[1]) * S, (p.t.z - me.origin[2]) * S, o.round ? e + 1 : e * 1.74 + .8, p.q.x, p.q.y, p.q.z, p.q.w, v.x * S, v.y * S, v.z * S, o.mass, w.x, w.y, w.z, o.avgT, e, e, e, o.isBall ? 1 + skinIndex(me.skin) : o.round ? 1 : -KIND_ID.indexOf(o.kind)], k); // последнее: у круглых больше нуля, 1 и номер наряда, у остальных номер вида для раскраски
+      if (o.sip) { const i = row.indexOf(o); F[k + 39] = i < 0 ? 0 : thirst(o); F[k + 43] = i + 1; }
       if (!o.round) { const n = o.dim; for (let i = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) if (o.vox[i]) { const c = x + 8 * (y + 8 * z); W[k + 20 + (c >> 5)] |= 1 << (c & 31); } }
     }
     return { data: F, nb };
@@ -323,7 +341,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     const n = o.dim, a = new Uint32Array(VSLOT * 2), has = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < n && y < n && z < n && o.vox[x + n * (y + n * z)], flash = o.laid ? flashOf(o.fuse / o.laid) : 0; let c = 0;
     for (let k = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, k++) {
       if (!o.vox[k] || c >= VSLOT || SIX.every(d => has(x + d[0], y + d[1], z + d[2]))) continue;
-      a[c * 2] = (0x80000000 | x | y << 8 | z << 16) >>> 0; a[c * 2 + 1] = ((o.isBall && me.skin !== SKINS[0] ? ink(paintSkin(me.skin, x, y, z, n)) : paintOf(o.kind, x, y, z, n, o.on)) | (o.on ? 255 : Math.max(0, Math.min(250, o.T[k] / 6 | 0))) << 24) >>> 0; if (flash) a[c * 2 + 1] = (a[c * 2 + 1] & 0xff000000 | warmUp(a[c * 2 + 1] & 0xffffff, flash)) >>> 0; c++;
+      a[c * 2] = (0x80000000 | x | y << 8 | z << 16) >>> 0; a[c * 2 + 1] = ((o.isBall && me.skin !== SKINS[0] ? ink(paintSkin(me.skin, x, y, z, n)) : paintOf(o.kind, x, y, z, n, o.sip ? o.damp : o.on)) | (o.on ? 255 : Math.max(0, Math.min(250, o.T[k] / 6 | 0))) << 24) >>> 0; if (flash) a[c * 2 + 1] = (a[c * 2 + 1] & 0xff000000 | warmUp(a[c * 2 + 1] & 0xffffff, flash)) >>> 0; c++;
     }
     if (o.laid) wickOf(o.fuse / o.laid, n).forEach(([x, y, z], i, all) => { if (c >= VSLOT) return; const tip = i === all.length - 1; a[c * 2] = (0x80000000 | x | y << 8 | z << 16) >>> 0; a[c * 2 + 1] = (ink(tip ? [255, 176, 60] : i % 2 ? [226, 206, 160] : [188, 164, 118]) | (tip ? 255 : 0) << 24) >>> 0; c++; }); // фитиль торчит над крышкой, его видно, но он ничего не задевает; кончик тлеет
     return a;
@@ -339,7 +357,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function load(state, next) { // next: более поздний снимок, на экране предмет стоит между ними
     if (world) world.free(); world = RAPIER.World.restoreSnapshot(state.bytes); near.clear(); soon = []; for (const [key, h] of state.near) near.set(key, world.getRigidBody(h)); byCollider = new Map(); me.held = null; const old = me.list;
     me.list = state.list.map((s, i) => {
-      if (!s) { if (old[i]) gone.push(i); return null; } const { handle, pose, ...rest } = s, o = { ...rest, K: KINDS[s.kind], rb: world.getRigidBody(handle), dirty: !old[i] || old[i].vox !== s.vox || old[i].T !== s.T || old[i].wick !== s.wick, s0: pose, s1: next && next.list[i] && next.list[i].kind === s.kind && Math.hypot(next.list[i].pose.t.x - pose.t.x, next.list[i].pose.t.y - pose.t.y, next.list[i].pose.t.z - pose.t.z) < 3 ? next.list[i].pose : pose, shared: true, now: null, mean: null, used: [], born: frame };
+      if (!s) { if (old[i]) gone.push(i); return null; } const { handle, pose, ...rest } = s, o = { ...rest, K: KINDS[s.kind], rb: world.getRigidBody(handle), dirty: !old[i] || old[i].vox !== s.vox || old[i].T !== s.T || old[i].wick !== s.wick, s0: pose, s1: next && next.list[i] && next.list[i].kind === s.kind && Math.hypot(next.list[i].pose.t.x - pose.t.x, next.list[i].pose.t.y - pose.t.y, next.list[i].pose.t.z - pose.t.z) < 3 ? next.list[i].pose : pose, shared: true, now: null, mean: null, used: [], born: frame }; if (s.sip) { o.sip = [...s.sip]; o.dirty = true; }
       for (let c = 0; c < o.rb.numColliders(); c++) byCollider.set(o.rb.collider(c).handle, o); o.p0 = o.rb.translation(); o.q0 = o.rb.rotation(); return o;
     });
     me.ball = me.list[0]; me.gravity(me.pull);
@@ -348,11 +366,11 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   // ---------- память страны: предметы простым списком, он переживает и закрытую игру ----------
   const pick = list => list.map(o => {
     const t = o.rb.translation(), q = o.rb.rotation(), all = whole(o.K, o.dim, o.round), here = [t.x, t.y, t.z].every((v, i) => v > me.origin[i] + 1 && v < me.origin[i] + [BX, BY, BZ][i] - 1);
-    return { kind: o.kind, p: [t.x, t.y, t.z], q: [q.x, q.y, q.z, q.w], T: Math.round(o.avgT), vox: o.vox.every((v, i) => v === all[i]) ? null : o.vox.slice(), pinned: o.pinned, together: o.together, yard: o.yard || '', ...(o.laid && { fuse: o.fuse }), parked: !!o.parked || !here && !o.pinned && o.wet > .01 }; // parked: держала вода, которая сейчас далеко
+    return { kind: o.kind, p: [t.x, t.y, t.z], q: [q.x, q.y, q.z, q.w], T: Math.round(o.avgT), vox: o.vox.every((v, i) => v === all[i]) ? null : o.vox.slice(), pinned: o.pinned, together: o.together, yard: o.yard || '', ...(o.laid && { fuse: o.fuse }), ...(o.sip ? { sip: [...o.sip] } : {}), parked: !!o.parked || !here && !o.pinned && o.wet > .01 }; // parked: держала вода, которая сейчас далеко
   });
   const fit = (vox, dim) => { const n = Math.round(Math.cbrt(vox.length)), out = new Uint8Array(dim ** 3), at = v => Math.min(n - 1, Math.floor((v + .5) * n / dim)); if (n === dim) return Uint8Array.from(vox); for (let k = 0, z = 0; z < dim; z++) for (let y = 0; y < dim; y++) for (let x = 0; x < dim; x++, k++) out[k] = vox[at(x) + n * (at(y) + n * at(z))]; return out; }; // сетка другая: кубиков у предмета больше или меньше
   function lay(list) {
-    for (const s of list) { const K = KINDS[s.kind]; if (!K || K.fixed || s.kind === 'ball') continue; const [x, y, z, w] = s.q, o = make(s.kind, ...s.p, { rot: { x, y, z, w }, vox: s.vox ? fit(s.vox, K.round ? 3 * S : VB) : undefined, pinned: !!s.pinned, together: s.together || '', T: Number.isFinite(s.T) ? s.T : undefined }); if (!o) return; o.hot = Math.abs(o.avgT - AIR) > 4; if (s.fuse > 0) { light(o); if (o.laid) { o.fuse = Math.min(o.laid, s.fuse); look(o); } } if (s.yard) o.yard = s.yard; if (s.parked) { o.parked = true; o.rb.setEnabled(false); } }
+    for (const s of list) { const K = KINDS[s.kind]; if (!K || K.fixed || s.kind === 'ball') continue; const [x, y, z, w] = s.q, o = make(s.kind, ...s.p, { rot: { x, y, z, w }, vox: s.vox ? fit(s.vox, K.round ? 3 * S : VB) : undefined, pinned: !!s.pinned, together: s.together || '', T: Number.isFinite(s.T) ? s.T : undefined }); if (!o) return; o.hot = Math.abs(o.avgT - AIR) > 4; if (s.fuse > 0) { light(o); if (o.laid) { o.fuse = Math.min(o.laid, s.fuse); look(o); } } if (s.yard) o.yard = s.yard; if (o.sip && Array.isArray(s.sip)) { o.sip = [0, 1, 2].map(i => +s.sip[i] || 0); soaked(o); } if (s.parked) { o.parked = true; o.rb.setEnabled(false); } }
   }
 
   function reset(l) { // l: карта блоков

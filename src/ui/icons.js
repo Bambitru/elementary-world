@@ -16,6 +16,8 @@ const ART = {
   powder: ['.......y....', '......ywy...', '.......y....', '......D.....', '.....D......', '.....DD.....', '....kDDk....', '...kkkDkk...', '..kDkkkkkk..', '.kkkkDkkDkk.', 'kDkkkkkkkkkk', '............'],
   domino: ['............', '...wwwwww...', '...wkwwkw...', '...wwwwww...', '...wkwwkw...', '...wwwwww...', '...gggggg...', '...wwwwww...', '...wwkkww...', '...wwkkww...', '...wwwwww...', '............'],
   barrel: ['......y.....', '.....yo.....', '...rrkkrr...', '..rRrrRrrR..', '..DDDDDDDD..', '..rRrrRrrR..', '..yyyyyyyy..', '..rRrrRrrR..', '..DDDDDDDD..', '..rRrrRrrR..', '...rrRrrR...', '............'],
+  metal: ['............', '.....ww.....', '....iwwi....', '....igGi....', '.....ii.....', '............', '...iiiiii...', '.iiwwiiiiii.', 'iiwwiiiiGGii', 'igiiiiiGGGgi', '.ggGGGGGggg.', '............'], ingot: ['............', '............', '....iiiiii..', '...iwwwwig..', '..iwwwwigg..', '.iiiiiiiggG.', '.igggggiggG.', '.igggggigGG.', '.igggggiGG..', '.iiiiiiiG...', '............', '............'],
+  sponge: ['............', '.yyyyyyyyyy.', '.ySyyyyysyy.', '.yyyysyyyyy.', '.yyyyyyyySy.', '.ysyySyyyyy.', '.yyyyyyyyyy.', '.yySyyyysyy.', '.yyyyysyyyy.', '.sSssSsssSs.', '.ssssssssss.', '............'], wetsponge: ['............', '.SSSSSSSSSS.', '.SbSSSSSbSS.', '.SSSSbSSSSS.', '.SSSSSSSSbS.', '.SbSSbSSSSS.', '.SSSSSSSSSS.', '.WWSWWWSWWW.', '.WLWWWLWWWW.', '.WWWWWWWWLW.', '..W..W...W..', '..W......W..'],
   star: ['.....yy.....', '.....yy.....', '....yyyy....', 'yyyyyyyyyyyy', '.yyyyyyyyyy.', '..yyyyyyyy..', '..yyyyyyyy..', '..yyyyyyyy..', '.yyyy..yyyy.', '.yyy....yyy.', '.yy......yy.', '............'],
   home: ['....rrrr....', '...rwwrrr...', '...rwrrrr...', '...rrrrrr...', '....rrrr....', '............', '.....ww.....', '.....ww.....', '..wwwwwwww..', '...wwwwww...', '....wwww....', '.....ww.....'],
   back: ['............', '............', '.....w....w.', '....ww...ww.', '...www..www.', '..wwww.wwww.', '..wwww.wwww.', '...www..www.', '....ww...ww.', '.....w....w.', '............', '............']
@@ -51,6 +53,7 @@ Object.assign(ART, { // для книги открытий
   liveiron: ['............', '.cccccccccc.', '.cLLLLLyLLc.', '.cLLLLyyLLc.', '.cLLLyyLLLc.', '.cLLyyyyyLc.', '.cLLLLyyLLc.', '.cLLLyyLLLc.', '.cLLLyLLLLc.', '.cLLLLLLLLc.', '.cccccccccc.', '............'],
   book: ['............', '.bbbbb.bbbbb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bwGGwbwGGwb', '.bwwwwbwwwwb', '.bbbbbbbbbbb', '......b.....', '............']
 });
+Object.assign(ART, { heart: ['............', '..rr....rr..', '.rwwr..rrrr.', 'rwwrrrrrrrrr', 'rwrrrrrrrrrr', 'rrrrrrrrrrRr', '.rrrrrrrrRr.', '..rrrrrrRr..', '...rrrrRr...', '....rrRr....', '.....rr.....', '............'], glint: ['.....yy.....', '.....yy.....', '....yyyy....', '....ywwy....', '..yyywwyyy..', 'yyywwwwwwyyy', 'yyywwwwwwyyy', '..yyywwyyy..', '....ywwy....', '....yyyy....', '.....yy.....', '.....yy.....'] }); // поход
 export function drawIcon(canvas, id) {
   canvas.width = canvas.height = 12; const x = canvas.getContext('2d');
   ART[id].forEach((row, j) => [...row].forEach((c, i) => { if (PAL[c]) { x.fillStyle = PAL[c]; x.fillRect(i, j, 1, 1); } }));

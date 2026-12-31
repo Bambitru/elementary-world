@@ -44,7 +44,7 @@ test('бочка, упавшая с двух блоков, взрывается,
   assert.ok(drop(1.75), 'упала и не взорвалась'); assert.ok(!drop(.6), 'взорвалась от постановки'); assert.ok(KINDS.barrel.breaks < 8);
 });
 test('поршень поднимает шар, даже когда рядом железо, которое положила рука', () => {
-  const w = yard({ stage: 'thaw' }), o = w.thing('iron'); o.byHand = 12; o.hand = true; o.rb.setTranslation({ x: 4, y: 4.5, z: 7.9 }, true); w.game.returnBall(); w.zones[0] = { power: 1 }; w.run(1); o.byHand = 12;
+  const w = yard({ stage: 'thaw' }), o = w.bodies.make('iron', 11, 4.5, 11); o.byHand = 12; o.hand = true; o.rb.setTranslation({ x: 4, y: 4.5, z: 7.9 }, true); w.game.returnBall(); w.zones[0] = { power: 1 }; w.run(1); o.byHand = 12;
   w.run(260); assert.ok(w.ball()[1] > 7.2, 'шар остался внизу: ' + w.ball()[1].toFixed(2));
 });
 test('пока игрок ничего не трогал, совет застрявшему не мешает заданию этапа', () => {

@@ -7,11 +7,11 @@ import { wayOf } from '../../src/play/ways.js';
 const { BX, BY, BZ } = WORLD, at = (g, x, y, z) => x < 0 || y < 0 || z < 0 || x >= BX || y >= BY || z >= BZ ? 0 : g[x + BX * (y + BY * z)];
 const cell = v => Math.floor(v + 1e-6);
 
-test('тридцать этапов по порядку, всего шестьдесят два способа', () => {
-  assert.deepEqual(STAGES.map(s => s.name), ['Яма', 'Завал', 'Колодец', 'Лава', 'Лёд', 'Плита', 'Пар', 'Домино', 'Плотина', 'Сосуды', 'Лифт', 'Порох', 'Песочная башня', 'Мельница', 'Паровая пушка', 'Цепь', 'Обрыв', 'Запал', 'Оттепель', 'Шлюз', 'Стеклянный ход', 'Дюна', 'Гейзер', 'Насос', 'Кран', 'Встречный ветер', 'Ветряк', 'Озеро', 'Осушение', 'Завод']);
+test('тридцать пять этапов по порядку, всего семьдесят два способа', () => {
+  assert.deepEqual(STAGES.map(s => s.name), ['Яма', 'Завал', 'Колодец', 'Лава', 'Лёд', 'Плита', 'Пар', 'Домино', 'Плотина', 'Сосуды', 'Лифт', 'Порох', 'Песочная башня', 'Мельница', 'Паровая пушка', 'Цепь', 'Обрыв', 'Запал', 'Оттепель', 'Шлюз', 'Стеклянный ход', 'Дюна', 'Гейзер', 'Насос', 'Кран', 'Встречный ветер', 'Заслон', 'Озеро', 'Осушение', 'Завод', 'Губка', 'Живой провод', 'Весы', 'Уступ', 'Паром']);
   assert.deepEqual(STAGES.map(s => s.n), STAGES.map((s, i) => i + 1));
-  assert.equal(STAGES.reduce((a, s) => a + s.tools.length, 0), 62);
-  assert.equal(new Set([...STAGES, SANDBOX].map(s => s.id)).size, 31);
+  assert.equal(STAGES.reduce((a, s) => a + s.tools.length, 0), 72);
+  assert.equal(new Set([...STAGES, SANDBOX].map(s => s.id)).size, 36);
   assert.equal(stageById('sandbox'), SANDBOX); assert.equal(stageById('нет такого'), STAGES[0]);
 });
 for (const s of STAGES) {
@@ -40,7 +40,7 @@ test('каждый способ каждого этапа проходит ро�
   for (const s of STAGES) { assert.ok(s.tools.length >= 2, s.name + ': способ всего один'); for (const t of s.tools) assert.ok(wayOf(s.id, t), `${s.name}: способ ${t} роботом не проверен`); }
 });
 test('с дорожки и площадки нельзя скатиться с острова', () => {
-  for (const s of STAGES) { const g = groundOf(s), y = s.top ?? 4, seen = new Set(), q = [[11, 8]]; while (q.length) { const [x, z] = q.pop(), k = x + ',' + z; if (seen.has(k) || at(g, x, y, z) || s.bodies.some(([kind, a, , c, o]) => kind === 'ice' && o && o.pinned && cell(a) === x && cell(c) === z)) continue; /* в дырку от ледяной пробки шар не пролезет */ seen.add(k); assert.ok([1, 2, 3, 4, 5].some(d => at(g, x, y - d, z)), `${s.name}: обрыв у ${k}`); q.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]); } assert.ok(seen.size > 5 && seen.size < 60, `${s.name}: дорожка из ${seen.size} клеток`); }
+  for (const s of STAGES.filter(s => s.id !== 'ferry') /* там пропасть и есть задача */) { const g = groundOf(s), y = s.top ?? 4, seen = new Set(), q = [[11, 8]]; while (q.length) { const [x, z] = q.pop(), k = x + ',' + z; if (seen.has(k) || at(g, x, y, z) || s.bodies.some(([kind, a, , c, o]) => kind === 'ice' && o && o.pinned && cell(a) === x && cell(c) === z)) continue; /* в дырку от ледяной пробки шар не пролезет */ seen.add(k); assert.ok([1, 2, 3, 4, 5].some(d => at(g, x, y - d, z)), `${s.name}: обрыв у ${k}`); q.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]); } assert.ok(seen.size > 5 && seen.size < 60, `${s.name}: дорожка из ${seen.size} клеток`); }
 });
 test('вода, с которой этап начинается, не касается раскалённых камней: иначе вскипит без игрока', () => {
   for (const s of STAGES) { const g = groundOf(s); for (const [[x0, y0, z0, x1, y1, z1], kind] of s.fills) { if (kind !== 'water') continue; for (let x = cell(x0) - 1; x <= Math.ceil(x1); x++) for (let y = cell(y0) - 1; y <= Math.ceil(y1); y++) for (let z = cell(z0) - 1; z <= Math.ceil(z1); z++) assert.notEqual(at(g, x, y, z), T.MAGMA, `${s.name}: раскалённый камень ${x},${y},${z} рядом с водой`); } }
@@ -49,7 +49,7 @@ test('в песочнице нет ни площадки, ни цен', () => { 
 test('ток и соль: чистая вода цепь не замыкает, поэтому в разрывах или рассол, или есть чем посолить', () => {
   const s = id => STAGES.find(q => q.id === id), fills = id => s(id).fills.map(f => f[1]);
   assert.deepEqual(s('chain').tools, ['salt', 'hand']); assert.deepEqual(fills('chain'), ['water', 'water']); assert.deepEqual(s('chain').gives, ['salt'], 'соль появляется в песочнице');
-  assert.deepEqual(fills('gap'), ['brine']); assert.deepEqual(fills('lock'), ['brine']); assert.deepEqual(s('fuse').tools, ['water', 'spark']); assert.deepEqual(fills('fuse'), ['salt']); assert.deepEqual(s('thaw').tools, ['salt', 'hand']);
+  assert.deepEqual(fills('gap'), ['brine']); assert.deepEqual(fills('lock'), ['brine']); assert.deepEqual(s('fuse').tools, ['water', 'spark']); assert.deepEqual(fills('fuse'), ['salt']); assert.deepEqual(s('thaw').tools, ['fire', 'salt']);
   for (const id of ['chain', 'gap', 'fuse', 'thaw', 'lock']) assert.doesNotMatch(s(id).hint, /[Вв]ода и железо проводят|в воду или/, id);
 });
 test('магнит, ветер и насос: награды, приборы и цена, при которой одним магнитом железо со стола не сдвинуть даром', () => {

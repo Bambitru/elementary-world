@@ -12,7 +12,8 @@ export const GHOSTS = {
   vessels: `yield* P.wait(4); K.input.force = 3; yield* P.use('water', [[4, 5, 9]], 500); K.input.force = 1; yield* P.till(P.done, 200);`
 };
 export const HAUNTS = { // то же в FUN-режиме: там звёзды свои, и материалы только чужие
-  dam: `yield* P.wait(4); K.input.force = 3; yield* P.use('water', [[6.5, 3, 9]], 60); K.input.force = 1; yield* P.wait(40); yield* hose(P, K, 8.5, 3); yield* P.till(P.done, 200);`
+  dam: `yield* P.wait(4); K.input.force = 3; yield* P.use('water', [[6.5, 3, 9]], 60); K.input.force = 1; yield* P.wait(40); yield* hose(P, K, 8.5, 3); yield* P.till(P.done, 200);`,
+  scales: `K.input.force = 3; for (let i = 0; i < 40 && !P.on(); i++) yield* P.use('water', [[3, 6, 8.8]], 10); K.input.force = 1; yield* P.open(400); yield* P.wait(60); const { tools, input } = K, at = () => { const b = P.ball(); P.at([Math.max(5.3, b.x - 1.05), 6, b.z + (b.z - 8) * .5]); }; tools.choose('water', true); input.force = 2; at(); yield; input.down = true; for (let n = 0; n < 1500 && !P.done(); n++) { at(); yield; } input.down = false; input.up = true; input.force = 1; yield;`
 };
 const list = [...Object.entries(GHOSTS).map(q => [...q, false]), ...Object.entries(HAUNTS).map(q => [...q, true])]; await suite([['робот знает каждую обещанную звезду', async () => { for (const [key, ways] of [['ghost', GHOSTS], ['haunt', HAUNTS]]) { const said = STAGES.filter(s => s[key]).map(s => s.id).sort().join(), known = Object.keys(ways).sort().join(); must(said === known, `в игре ${said}, у робота ${known}`); } return list.length + ' звёзд'; }], ...list.map(([id, body, fun]) => [`${STAGES.find(s => s.id === id).n} ${id}${fun ? ' FUN' : ''}: без толчков`, async () => {
   const g = await open({ s: S, w: 480, h: 320 }), P = player(g); try { for (let k = 1; ; k++) { try { // нужно доказать, что так можно, поэтому до трёх попыток

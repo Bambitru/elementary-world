@@ -56,9 +56,9 @@ export const FOURTH = [
     mech: { press: coil(9, {}, 13), wire: [[9.5, 5.06, 12.4], [9.5, 4.06, 11.4], [.8, 4.06, 11.4], [.8, 4.06, 6.4], [1.2, 5.06, 5.4], [1.6, 5.3, 2.4]] }
   },
   {
-    id: 'crane', n: 25, name: I18N.t('Кран'), theme: 0, light: 'sunset', power: true, tools: ['magnet', 'cold'], price: { magnet: 70, cold: 110 }, gives: [],
-    hint: I18N.t('Кран держит железо электромагнитом. Перетяните железо своим магнитом к кнопке или заморозьте солёную воду в проводе: ток пропадёт'),
-    ball: BALL, pad: PAD, trap: null, cam: { ...VIEW, ty: 4.4 }, kick: KICK, help: () => '',
+    id: 'crane', n: 25, name: I18N.t('Кран'), theme: 0, light: 'sunset', power: true, tools: ['magnet', 'water'], price: { magnet: 70, water: 20 }, gives: [],
+    hint: I18N.t('Железо висит на электромагните крана. Ворота откроются, когда оно ляжет на красную кнопку'),
+    ball: BALL, pad: PAD, trap: null, cam: { ...VIEW, ty: 4.4 }, kick: KICK, pour: { y: 4, top: 5.8, r: .36, x: [4.5, 11.5], z: [4.5, 4.5] }, help: () => '',
     ground(g) {
       g.base(T.GRASS, T.DIRT); g.set(1, 14, 2, 3, 1, 2, T.STONE); lane(g, T.STONE); line(g, 'bwwowwc', 1, 4); g.set(9, 13, 3, 3, 2, 5, T.METAL); g.set(11, 11, 3, 3, 4, 4, 0); // железный пол у крана скользкий
       g.set(11, 11, 4, 8, 1, 1, P.ORANGE); g.set(11, 11, 8, 8, 1, 4, P.ORANGE); g.set(11, 11, 7, 7, 4, 4, P.RED); g.tree(2, 1, 2, T.LEAF);
@@ -80,18 +80,18 @@ export const FOURTH = [
     mech: { press: coil(12), wire: [[12.5, 5.06, 5.4], [12.5, 5.06, 6.4], [13.5, 6.4, 6.9]] }
   },
   {
-    id: 'updraft', n: 27, name: I18N.t('Ветряк'), theme: 0, light: 'day', tools: ['wind', 'water'], price: { wind: 45, water: 26 }, gives: [],
-    hint: I18N.t('Колесо включает вентилятор под шаром, и тот поднимет его на второй этаж. Крутите колесо ветром или водой'),
-    ball: [4, 4.76, 9], pad: [10.7, 13, 7, 11], top: 6, trap: null, cam: { yaw: -.30, pitch: .64, dist: 22, tx: 7.6, ty: 5, tz: 7.2 }, kick: { max: 7.2, up: .10 }, pour: { y: 4, top: 9.3, r: .42, x: [9.6, 9.6], z: [3.5, 3.5] }, help: () => '',
+    id: 'screen', n: 27, name: I18N.t('Заслон'), theme: 0, light: 'day', tools: ['hand', 'hammer'], price: { hand: 170, hammer: 60 }, gives: [],
+    hint: I18N.t('Ветер из белой башни дует всё время, а колесо стоит. Раскрутите его: оно включит вентилятор под шаром'),
+    ball: [4, 4.76, 9], pad: [10.7, 13, 7, 11], top: 6, trap: null, cam: { yaw: -.30, pitch: .64, dist: 22, tx: 7.6, ty: 5, tz: 7.2 }, kick: { max: 7.2, up: .10 }, pour: { y: 4, top: 9.7, r: .42, x: [9.6, 9.6], z: [3.5, 3.5] }, help: () => '',
     ground(g) {
-      g.base(T.GRASS, T.DIRT); g.set(5, 12, 1, 3, 1, 2, T.STONE); g.set(7, 10, 0, 3, 3, 4, 0); g.set(6, 11, 3, 3, 5, 5, T.STONE); g.set(6, 6, 3, 3, 3, 4, T.STONE); g.set(11, 11, 3, 3, 3, 4, T.STONE); // под колесом сквозной колодец
-      g.set(8, 8, 4, 6, 2, 2, T.PLANK); g.set(11, 11, 4, 8, 2, 2, T.PLANK); g.set(10, 11, 9, 9, 2, 2, T.PLANK);
-      g.set(4, 5, 4, 6, 3, 4, T.PLANK); // башенка: с неё ветер бьёт по верхним лопастям
+      g.base(T.GRASS, T.DIRT); g.set(1, 12, 1, 3, 1, 2, T.STONE); g.set(7, 10, 0, 3, 3, 4, 0); g.set(6, 11, 3, 3, 5, 5, T.STONE); g.set(6, 6, 3, 3, 3, 4, T.STONE); g.set(11, 11, 3, 3, 3, 4, T.STONE); // под колесом сквозной колодец
+      g.set(8, 8, 4, 7, 2, 2, T.PLANK); g.set(5, 5, 4, 5, 3, 3, T.PLANK); // стойка колеса и столбик, на нём два камня закрывают колесо от ветра
+      g.set(1, 2, 4, 8, 2, 4, P.SILVER); g.set(2, 2, 6, 7, 3, 3, P.GRATE); // вентилятор, который дует всегда. Без камней он толкает верх и низ колеса поровну, и оно стоит
       g.set(3, 4, 3, 3, 8, 9, P.GRATE); g.set(2, 5, 4, 7, 7, 7, P.SILVER); g.set(2, 2, 4, 7, 7, 10, P.SILVER); g.set(3, 5, 4, 7, 10, 10, T.GLASS); // шахта с вентилятором
       g.set(5, 13, 5, 5, 6, 11, T.STONE); g.set(5, 5, 4, 4, 7, 10, T.GLASS); g.set(3, 4, 4, 7, 8, 9, 0); g.set(6, 13, 6, 6, 6, 6, T.STONE); g.set(6, 13, 6, 6, 11, 11, T.STONE); g.set(13, 13, 6, 7, 6, 11, T.STONE); g.set(11, 12, 5, 5, 8, 9, T.PAD); for (const x of [6, 9, 13]) for (const z of [7, 10]) g.set(x, x, 4, 4, z, z, T.STONE); g.tree(12, 3, 1, T.LEAF);
     },
-    bodies: [], fills: [], gear: [{ kind: 'fan', on: 'mech', at: [4, 4.02, 9], dir: [0, 1, 0], r: .95, len: 6.2, v: 11.6 }],
-    mech: { wheel: { at: [8.5, 6.6, 3.5], r: 1.2, n: 6, turns: .85, dir: 0 }, wire: [[8.5, 5, 5.06], [7, 4.06, 5.06], [4, 4.06, 5.06], [4, 4.06, 6.9]] }
+    bodies: [['stone', 5.5, 6.5, 3.5], ['stone', 5.5, 7.5, 3.5]], fills: [], gear: [{ kind: 'fan', at: [3.02, 7, 3.5], size: .95, dir: [1, 0, 0], r: .95, len: 9, v: 13 }, { kind: 'fan', on: 'mech', at: [4, 4.02, 9], dir: [0, 1, 0], r: .95, len: 6.2, v: 11.6 }],
+    mech: { wheel: { at: [8.5, 7, 3.5], r: 1.2, n: 6, turns: .85, dir: 0 }, wire: [[8.5, 5, 5.06], [7, 4.06, 5.06], [4, 4.06, 5.06], [4, 4.06, 6.9]] }
   },
   {
     id: 'lake', n: 28, name: I18N.t('Озеро'), theme: 0, light: 'lagoon', tools: ['wind', 'cold'], price: { wind: 60, cold: 32 }, gives: [],

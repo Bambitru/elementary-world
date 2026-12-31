@@ -16,7 +16,7 @@ export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, 
   const hiring = {}; // художник собирается один раз, даже если на кнопку нажали дважды
   const hire = name => hiring[name] ||= gpu.attempt(() => (name === 'rich' ? createRich : createSimple)(gpu, cfg, matter, { fmt, smooth, effects, faces })).then(p => { if (map) p.setGround(map, stage); dress(p); if (w) p.resize(w, h); made[name] = p; });
   const plain = () => { if (!made.simple) hire('simple').catch(e => { console.warn('простая картинка не подошла:', e.message); gpu.error = ''; }); return made.simple; }; // простую собираем, только когда она понадобилась: показать тепло или нарисовать в крошечном окне
-  me.setGround = (m, s) => { map = m; stage = s; me.light = ''; effects.clear(); faces.set(m, lightOf(s).sun); for (const p of Object.values(made)) p.setGround(map, stage); };
+  me.setGround = (m, s) => { if (m.map) m.map.bare = s && s.bare; map = m; stage = s; me.light = ''; effects.clear(); faces.set(m, lightOf(s).sun); for (const p of Object.values(made)) p.setGround(map, stage); };
   me.dug = list => { for (const [x, , z] of list) faces.touch(x, z); faces.refresh(); for (const p of Object.values(made)) if (p.dug) p.dug(list); }; // блоки земли изменились
   let paned = false; me.tumble = (x, z) => { paned = faces.tumble(x, z); }; // кусок лабиринта отвалился: зовут, пока блоки ещё на месте
   me.bare = (x, z) => { const list = []; for (let a = x; a < x + 16; a++) for (let c = z; c < z + 16; c++) list.push([a, 0, c]); for (const p of Object.values(made)) { if (p.dug) p.dug(list); if (paned && p.glass) p.glass(); } paned = false; }; // блоков уже нет: трава и стёкла уходят вместе с ними

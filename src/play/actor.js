@@ -20,15 +20,19 @@ export function createActor({ game, tools, input, camera, bodies, bus }) {
   P.use = function* (id, points, n, high = false) { // держать нажатым и вести по точкам, у каждой n шагов. high: лить на то, что под курсором, с его высоты
     if (tools.id !== id) tools.choose(id, true); yield* glide(points[0]); if (high) { yield; yield; } press(high); for (const p of points) { const k = Math.min(6, n >> 1); if (p !== points[0]) yield* glide(p, k); spot = p; yield* P.wait(p === points[0] ? n : n - k); } let_(); yield;
   };
-  P.blow = function* (from, to, test, most) { // ветер: нажать там, откуда дуть, повести и держать, пока не сработает
-    if (tools.id !== 'wind') tools.choose('wind', true); yield* glide(from); press(true); yield; yield* glide(to); for (let i = 0; i < most && !test(); i++) yield; let_(); yield;
+  P.blow = function* (from, to, test, most, power = 1) { // ветер: нажать там, откуда дуть, повести и держать, пока не сработает. power: 3 обеими кнопками
+    if (tools.id !== 'wind') tools.choose('wind', true); yield* glide(from); input.force = power; press(true); yield; yield* glide(to); for (let i = 0; i < most && !test(); i++) yield; let_(); yield; input.force = 1;
   };
   P.hold = function* (id, point, act) { if (tools.id !== id) tools.choose(id, true); yield* glide(point); press(true); yield; yield* act(); let_(); yield; }; // держать нажатым, пока идёт другое дело
   P.where = kind => { const o = bodies.list.filter(o => o && o.kind === kind).pop(); if (!o) return null; const t = o.rb.translation(); return [t.x, t.y, t.z]; }; // где сейчас такой предмет
+  P.soaked = () => { const o = bodies.list.find(o => o && o.sip); return o ? o.sip[0] + o.sip[1] + o.sip[2] : 0; }; // сколько выпила губка
   P.finish = () => { input.finish = true; }; // клавиша C: толчок к финишу, руки при этом могут быть заняты
   P.put = function* (id, point) { if (tools.id !== id) tools.choose(id, true); yield* glide(point); yield* P.wait(2); press(true); yield* P.wait(2); let_(); yield; }; // один щелчок
   P.carry = function* (from, via) { // взять за точку from и провести по местам via: [x, на чём ноша там стоит, z]
     if (tools.id !== 'hand') tools.choose('hand', true); yield* glide(from); yield* P.wait(2); press(true); yield; const g = tools.grip() || [0, 0, 0]; for (const p of via) { yield* glide(p.map((v, a) => v + g[a])); yield* P.wait(16); } const o = tools.holding(), swings = () => { const v = o.rb.linvel(); return Math.hypot(v.x, v.y, v.z) > .5; }; for (let i = 0; i < 45 && o === tools.holding() && o && swings(); i++) yield; /* ноша ещё качается: отпустим, когда повиснет */ let_(); yield* P.wait(20); };
+  P.toss = function* (from, to, test, most = 60) { // взять, махнуть к месту to и отпустить на ходу, как только сработает test: ноша падает сама
+    if (tools.id !== 'hand') tools.choose('hand', true); yield* glide(from); yield* P.wait(2); press(true); yield; const g = tools.grip() || [0, 0, 0]; yield* glide(to.map((v, a) => v + g[a]), 10); for (let i = 0; i < most && !test(); i++) yield; let_(); yield;
+  };
   P.kick = function* (dx, dz) { // потянуть шар и отпустить
     const near = (k, up) => { const b = P.ball(); spot = [b.x + dx * k, b.y + up, b.z + dz * k]; }; const b = P.ball(); yield* glide([b.x, b.y + .3, b.z], 8); near(0, .3); yield; press(true); yield; for (let i = 1; i <= 8; i++) { near(ease(i / 8), 0); yield; } for (let i = 0; i < 4; i++) { near(1, 0); yield; } let_(); yield;
   };
@@ -38,6 +42,7 @@ export function createActor({ game, tools, input, camera, bodies, bus }) {
     for (let i = 0; i < most && !game.done(); i++) { if (game.won > 0) { yield* P.till(game.done, 30); continue; } const b = P.ball(), to = b.x < gate ? [gate + 1.4, z] : goal, d = [to[0] - b.x, to[1] - b.z], l = Math.hypot(...d) || 1; const was = game.kicks; yield* P.kick(d[0] / l * 3.7, d[1] / l * 3.7); if (game.kicks === was && b.x >= gate && !game.done()) { P.finish(); yield; } /* шар закрыла стенка, мышью за него не взяться: клавиша C */ yield* P.till(game.done, 58); for (let n = 0; n < 20 && !game.done() && rolls(goal); n++) yield* P.till(game.done, 6); } yield* P.till(game.done, 40);
   };
   P.opened = () => game.mech.on && (!game.mech.spec.moves || game.mech.open === 1);
+  P.shut = () => !game.mech.on && game.mech.open === 0;
   P.open = function* (most) { P.must(yield* P.till(P.opened, most), 'механизм не сработал'); };
   P.work = function* (act, first, gap = 0) { // first порций подряд, потом ждём: последняя ещё летит, пар поднимается. Не хватило или остыло на полпути: ещё подход
     for (let go = 0; go < 4 && !P.opened(); go++) { for (let i = 0; i < (go ? 5 : first) && !P.on(); i++) { yield* act(i); yield* P.till(P.on, gap); } if (yield* P.till(P.on, 90)) yield* P.till(() => P.opened() || !P.on(), 400); } P.must(P.opened(), 'механизм не сработал');

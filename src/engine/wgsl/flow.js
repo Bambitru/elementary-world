@@ -126,7 +126,7 @@ const SKIN=0.002; const SKINB=0.008; const GLIDE=0.3; const LIFT=1.4;
   var vol=f32(grid[g+4])/SM; if(U.late.z>0u){ v=wind(x,v,m/max(vol,0.00001),vol); } let s=stat[n]; var room=1.0-f32((s>>16u)&255u)/255.0;
   // Сухое трение, доля от силы прижима, бывает у сыпучего и густого. Жидкость трения покоя не знает: она лишь слегка тянет за собой, тем сильнее, чем быстрее скользит (SKIN).
   // С сухим трением плывущий шар вставал бы как в песке, а лужа застывала бы с уклоном
-  let mean=m/max(f32(grid[g+4])/SM,0.00001); let dry=(mean>1.25)||(mean>0.4&&mean<0.7); let rub=select(0.0,0.35,dry); let skin=select(SKIN,0.0,dry); let skinb=select(SKINB,0.0,dry);
+  let mean=m/max(f32(grid[g+4])/SM,0.00001); let dry=(mean>1.25&&mean<4.0)||(mean>0.4&&mean<0.7); /* жидкий металл тяжёлый, но скользкий */ let rub=select(0.0,0.35,dry); let skin=select(SKIN,0.0,dry); let skinb=select(SKINB,0.0,dry);
   // большие предметы: вещество упирается в них, а они получают ответный толчок
   for(var b=0u;b<U.nb;b++){
     let bp=B[b].p; if(bp.w<=0.0){continue;}

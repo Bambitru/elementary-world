@@ -14,7 +14,7 @@ import { STAGES } from '../../src/stages.js';
 before(async () => { const w = console.warn; console.warn = () => { }; await RAPIER.init(); console.warn = w; });
 const open = (save = emptySave()) => { const bus = createBus(), found = [], book = createBook({ bus, has: () => save.book || [], onFound: p => { save.book = [...(save.book || []), p.id]; found.push(p.id); } }); return { bus, found, book, save }; }, turned = (o, live = 0) => { const l = new Array(LIVE + 1).fill(0); CHANGES.forEach((c, k) => { l[k] = o[c.id] || 0; }); l[LIVE] = live; return l; };
 
-test('в книге есть страница на каждое превращение вещества и на предметы', () => { for (const c of CHANGES) assert.ok(PAGES.some(p => p.id === (SAME[c.id] || c.id)), c.id); assert.equal(PAGES.length, 23); assert.equal(new Set(PAGES.map(p => p.id)).size, 23); });
+test('в книге есть страница на каждое превращение вещества и на предметы', () => { for (const c of CHANGES) assert.ok(PAGES.some(p => p.id === (SAME[c.id] || c.id)), c.id); assert.equal(PAGES.length, 29); assert.equal(new Set(PAGES.map(p => p.id)).size, 29); });
 test('соль: растворилась, растопила лёд, осталась после кипения; солёная вода кипит и мёрзнет на тех же страницах, что и пресная', () => {
   const b = open(); b.book.look(turned({ 'salt-brine': 40, 'ice-brine': 40, 'brine-salt': 40 })); assert.deepEqual([...b.found].sort(), ['brine-salt', 'ice-brine', 'salt-brine']); b.found.length = 0; b.book.look(turned({ 'brine-steam': 90, 'brine-saltice': 90 })); assert.deepEqual(b.found, ['water-steam', 'water-ice']);
   const p = id => PAGES.find(q => q.id === id); assert.match(p('water-live').text, /[Сс]олёная вода/); assert.equal(p('water-live').from, 'brine');

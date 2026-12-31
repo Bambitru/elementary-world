@@ -37,7 +37,11 @@ export const MATERIALS = [
     look: { a: [.05, .50, .54], b: [.20, .74, .70], shape: 'drop', foam: 1 },
     turns: [{ over: 104, latent: 330, to: 'steam', T: 135, phi: 1.3, bond: 0, leaves: 'salt' }, { under: -20, latent: 60, to: 'saltice', T: -28, bond: 1, phi: 1 }] },
   { key: 'saltice', name: I18N.t('Солёный лёд'), rho: .94, shear: .45, mu: .45, coh: .30, bond: 1, grav: 1, cond: .08,
-    look: { a: [.60, .88, .90], b: [.84, .98, .98], loose: .8, gloss: .8 }, turns: [{ over: -12, latent: 60, to: 'brine', T: -8, phi: 1, bond: .35 }] }
+    look: { a: [.60, .88, .90], b: [.84, .98, .98], loose: .8, gloss: .8 }, turns: [{ over: -12, latent: 60, to: 'brine', T: -8, phi: 1, bond: .35 }] },
+  { key: 'metal', name: I18N.t('Жидкий металл'), rho: 10, grav: 1, cond: .20, rest: .93, visc: .13, look: { a: [.52, .56, .62], b: [.74, .78, .84], shape: 'drop', metal: 1 },
+    turns: [{ under: -5, latent: 40, to: 'ingot', T: -8, bond: 1, phi: 1 }] }, // тяжелее железа, поэтому оно в нём плавает
+  { key: 'ingot', name: I18N.t('Застывший металл'), rho: 10, shear: .45, mu: .6, coh: .5, bond: 1, grav: 1, cond: .20, look: { a: [.50, .54, .60], b: [.70, .74, .80], loose: .2, gloss: .95 },
+    turns: [{ over: 45, latent: 40, to: 'metal', T: 50, bond: 0, phi: 1 }] } // между −5 и 45 градусами остаётся таким, какой был: отливка не тает сама
 ];
 export const M = Object.fromEntries(MATERIALS.map((m, i) => [m.key, i]));
 
@@ -46,7 +50,7 @@ const f = x => { const s = String(+x); return /[.e]/.test(s) ? s : s + '.0'; }, 
 const PROPS = {
   rhoOf: m => m.rho, shearOf: m => m.shear || 0, muOf: m => m.mu || 0, cohOf: m => m.coh || 0, bondOf: m => m.bond || 0, gravOf: m => m.grav, condOf: m => m.cond,
   restOf: m => m.rest ?? 1, viscOf: m => m.visc || 0, thickAt: m => m.thick ? m.thick.at : 0, thickPer: m => m.thick ? m.thick.per : 0, gripOf: m => m.grip || 0,
-  gasOf: m => m.gas || 0, looseOf: m => m.look.loose || 0, glossOf: m => m.look.gloss ?? .15, flowOf: m => m.look.flow || 0, burnsOf: m => m.burns || 0, lifeOf: m => m.life || 0, foamOf: m => m.look.foam || 0, dropOf: m => m.look.shape === 'drop' ? 1 : 0, amberOf: m => m.look.amber || 0, fuelOf: m => m.fuel ? m.fuel.over : 0
+  gasOf: m => m.gas || 0, looseOf: m => m.look.loose || 0, glossOf: m => m.look.gloss ?? .15, flowOf: m => m.look.flow || 0, burnsOf: m => m.burns || 0, lifeOf: m => m.life || 0, foamOf: m => m.look.foam || 0, dropOf: m => m.look.shape === 'drop' ? 1 : 0, metalOf: m => m.look.metal || 0, amberOf: m => m.look.amber || 0, fuelOf: m => m.fuel ? m.fuel.over : 0
 };
 export const idsWGSL = (list = MATERIALS) => list.map((m, i) => `const ${ID(m.key)}=${i}u;`).join(' ') + ` const DEAD=${GONE}u;`;
 export const propsWGSL = (list = MATERIALS) => Object.entries(PROPS).map(([name, get]) => `fn ${name}(m:u32)->f32{ var a=array<f32,${list.length}>(${list.map(m => f(get(m))).join(',')}); return a[m]; }`).join('\n') + '\n';
@@ -54,8 +58,8 @@ export const propsWGSL = (list = MATERIALS) => Object.entries(PROPS).map(([name,
 // Все превращения по порядку: под этим номером их считает видеокарта, по нему же узнаёт книга открытий
 export const CHANGES = [...MATERIALS.flatMap(m => [...(m.fuel ? [m.fuel] : []), ...(m.turns || [])].flatMap(t => [t.to, ...(t.leaves ? [t.leaves] : [])].map(to => ({ id: m.key + '-' + to, from: m.key, to, rule: t })))),
   ...[['salt', 'brine'], ['ice', 'brine']].map(([from, to]) => ({ id: from + '-' + to, from, to }))]; // два последних делает соль, см. engine/wgsl/salt.js
-export const LIVE = 19; // последнее место в счёте превращений: солёная вода под током
-export const turnAtWGSL = `fn turnAt(k:u32)->u32{ return select(156u+(k>>2u)*16u,460u+((k-12u)>>2u)*16u,k>=12u)+(k&3u); } // где в ответе процессору счёт превращения k: у предметов 9..11 и 28..29
+export const LIVE = 21; // последнее место в счёте превращений: солёная вода под током
+export const turnAtWGSL = `fn turnAt(k:u32)->u32{ return select(156u+(k>>2u)*16u,460u+((k-12u)>>2u)*16u,k>=12u)+(k&3u); } // где в ответе процессору счёт превращения k: у предметов 9..11 и 28..30
 `;
 // Превращения. Скрытая теплота копится в e: вода не вскипает и не мёрзнет мгновенно. how: номер случившегося превращения
 export function changesWGSL(list = MATERIALS) {

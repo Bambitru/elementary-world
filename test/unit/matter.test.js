@@ -10,9 +10,9 @@ test('из ответа видеокарты видно, сколько веще
   assert.ok(Math.abs(q.water.n - 1.5) < 1e-6); assert.deepEqual([q.water.x, q.water.y, q.water.z], [20, 9, 40]); assert.equal(q.lava.n, 0); assert.deepEqual(Object.keys(q), ['water', 'lava', 'steam', 'fire', 'sand']);
 });
 test('каждое превращение вещества видеокарта считает на своём месте', () => {
-  assert.equal(new Set(CHANGES.map(c => c.id)).size, CHANGES.length); assert.ok(CHANGES.length <= LIVE, 'последнее место занято водой под током'); assert.equal(LIVE, 19); const text = changesWGSL(); CHANGES.forEach((c, k) => { if (c.rule) assert.match(text, new RegExp(`m=${c.to.toUpperCase()}; e=0\\.0; how=${k}u;`), c.id); });
+  assert.equal(new Set(CHANGES.map(c => c.id)).size, CHANGES.length); assert.ok(CHANGES.length <= LIVE, 'последнее место занято водой под током'); assert.equal(LIVE, 21); const text = changesWGSL(); CHANGES.forEach((c, k) => { if (c.rule) assert.match(text, new RegExp(`m=${c.to.toUpperCase()}; e=0\\.0; how=${k}u;`), c.id); });
   for (const id of ['salt-brine', 'ice-brine', 'brine-salt', 'brine-steam', 'brine-saltice', 'saltice-brine']) assert.ok(CHANGES.some(c => c.id === id), id);
-  const i = new Int32Array(48 * 16), at = k => k < 12 ? (9 + (k >> 2)) * 16 + 12 + (k & 3) : (28 + (k - 12 >> 2)) * 16 + 12 + (k & 3); for (let k = 0; k < 20; k++) i[at(k)] = k + 1; assert.deepEqual(turnsOf(i), Array.from({ length: 20 }, (_, k) => k + 1)); assert.equal(turnsOf(i).length, LIVE + 1);
+  const i = new Int32Array(48 * 16), at = k => k < 12 ? (9 + (k >> 2)) * 16 + 12 + (k & 3) : (28 + (k - 12 >> 2)) * 16 + 12 + (k & 3); for (let k = 0; k < 22; k++) i[at(k)] = k + 1; assert.deepEqual(turnsOf(i), Array.from({ length: 22 }, (_, k) => k + 1)); assert.equal(turnsOf(i).length, LIVE + 1);
   assert.match(text, /fn turnAt\(k:u32\)->u32/);
 });
 test('в проходах не больше восьми буферов на запись и чтение: таков предел у всех видеокарт', () => { for (const code of [SHOW, REACT]) assert.ok((code(makeConfig(3)).match(/var<storage/g) || []).length <= 8); });

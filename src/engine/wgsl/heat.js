@@ -62,7 +62,7 @@ fn flow(q:i32,T0:f32)->f32{ let wq=f32(hg[q*2])/SM; if(wq>0.02){ return (tg[q]-T
   if((elec[n]&${ACT.SPARK}u)!=0u){ T=max(T,680.0); } // ток достал до горючего
   if((stat[n]&128u)!=0u){ T=mix(T,1280.0,0.10); }          // горячее дно
   if(U.tool==3u && pick[0].w>0.5){ let d=length(x-pick[0].xyz); T+=U.power*(1.0-smoothstep(U.radius*0.3,U.radius,d)); }
-  if(U.tool==4u && pick[0].w>0.5){ let d=length(x-pick[0].xyz); let k=1.0-smoothstep(U.radius*0.3,U.radius,d); T=mix(T,-160.0,k*U.power); }
+  if(U.tool==4u && (pick[0].w>0.5||U.tdir.y>0.0)){ let d=length(x-select(pick[0].xyz,U.tdir.xyz,U.tdir.y>0.0)); /* tdir: мороз по воздуху над жерлом, пар под курсор не ловится */ let k=1.0-smoothstep(U.radius*0.3,U.radius,d); let was=T; T=mix(T,-160.0,k*U.power); if(U.tdir.y>0.0){ T=max(T,min(was,3.0)); } /* струю остужаем до воды, а не до льда: лёд забил бы жёлоб */ }
   tg[NN+n]=T;
 }`;
 

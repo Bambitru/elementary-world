@@ -52,9 +52,11 @@ fn kindN(ip:vec3i)->u32{ let b=vec3i(floor((vec3f(ip)+0.5)/S)); if(b.x>=BX||b.y>
 }`;
 
 // Что под курсором: идём лучом по сетке до первого вещества
-export const PICK = c => common(c) + `
+// blind: свет в этом кадре не считали (черновая графика), поэтому, где есть вещество, берём прямо с сетки
+export const PICK = (c, blind = false) => common(c) + `
 @group(0) @binding(0) var<uniform> U:Par;
-@group(0) @binding(1) var tex:texture_3d<f32>;
+@group(0) @binding(1) var${blind ? '<storage,read> grid:array<i32>' : ' tex:texture_3d<f32>'};
+fn seen(q:vec3i)->f32{ let a=clamp(q,vec3i(0),vec3i(NX-1,NY-1,NZ-1)); ${blind ? 'let n=nid(a.x,a.y,a.z)*5; let m=f32(grid[n])/SM; let w=clamp(f32(grid[n+4])/SM,0.0,1.3); return select(0.0,min(w,1.0),m>0.0005&&m/max(w,0.0001)>=0.3);' : 'return textureLoad(tex,a,0).b;'} }
 @group(0) @binding(2) var<storage,read_write> pick:array<vec4f>;
 @compute @workgroup_size(1) fn main(){
   let ro=U.ro.xyz; let rd=normalize(U.rd.xyz); let inv=1.0/(rd+vec3f(1e-7));
@@ -63,7 +65,7 @@ export const PICK = c => common(c) + `
   var t=max(tn,0.0)+0.05; pick[0]=vec4f(0.0);
   for(var k=0;k<420;k++){
     if(t>tf){return;} let p=ro+rd*t; let q=vec3i(round(p));
-    if(textureLoad(tex,clamp(q,vec3i(0),vec3i(NX-1,NY-1,NZ-1)),0).b>0.42){ pick[0]=vec4f(p,1.0); return; }
+    if(seen(q)>0.42){ pick[0]=vec4f(p,1.0); return; }
     t+=0.45;
   }
 }`;

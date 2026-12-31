@@ -15,6 +15,7 @@
 <body>
 <div id="table"><div id="game">
 <canvas id="view" aria-label="Остров: игровое поле"></canvas>
+<div id="trekOrbs" aria-hidden="true"></div>
 <div id="dusk" aria-hidden="true"></div>
 <div id="stats" class="box"><b id="fps">0</b><small>fps</small></div>
 <div id="score" class="box" hidden><div><b id="points">1000</b><small>очков</small></div><div><small>Толчки</small><b id="kicks">0</b></div><div id="ways"></div><i id="gauge" aria-hidden="true"><i></i><u>★★</u><u>★★★</u></i></div>
@@ -34,6 +35,16 @@
   <div id="boost" class="box" hidden><b></b><i><span></span></i></div>
   <div id="news" class="box" role="status" hidden><canvas aria-hidden="true"></canvas><div><b id="newsName"></b><p id="newsText"></p></div></div>
 </div>
+<div id="trekTop" hidden>
+  <div id="trekRoad" class="box"><span id="trekHearts" role="img"></span><i id="trekBar"><u></u><b></b></i><span id="trekSparks"></span></div>
+  <small id="trekName"></small>
+</div>
+<div id="trekEnd" class="box dlg" role="dialog" aria-labelledby="trekTitle" hidden>
+  <h2 id="trekTitle"></h2>
+  <div id="trekSum"></div>
+  <p id="trekText"></p>
+  <div class="go"><button class="btn main" id="trekAgain" type="button">Ещё раз</button><button class="btn" id="trekOut" type="button">К этапам</button></div>
+</div>
 <div id="oops" role="status" hidden><b id="oopsText"></b><small>Время идёт назад</small></div>
 <div id="show" class="box" role="status" hidden><b>Робот показывает</b><button class="btn main" id="showStop" type="button">Хватит</button></div>
 <canvas id="ghost" aria-hidden="true" hidden></canvas>
@@ -45,6 +56,7 @@
   <div id="stages" role="group" aria-label="Этапы"></div>
   <button class="btn" id="maze" type="button" aria-pressed="false">Лабиринт</button>
   <button class="btn" id="sandbox" type="button" aria-pressed="false">Песочница</button>
+  <button class="btn" id="trek" type="button" aria-pressed="false">Поход</button>
   <p id="rating"></p>
   <button class="btn half" id="skinsOpen" type="button">Примерочная</button>
   <button class="btn half" id="tapesOpen" type="button">Записи</button>
@@ -72,8 +84,9 @@
 </div>
 <p id="how">C: толкнуть шар к финишу изо всех сил<br>F или Shift: держать, чтобы замедлить время<br>Правая кнопка: вполсилы и вдвое дешевле<br>Обе кнопки сразу: втрое сильнее и дороже<br>WASD или стрелки: повернуть остров<br>Правая кнопка мимо острова: тоже повернуть<br>Колесо: ближе и дальше<br>Z: перемотать назад, V: начать заново</p>
 <p id="howFly" hidden>WASD или стрелки: лететь<br>E и Q: выше и ниже, Shift: быстрее<br>F или Shift на месте: замедлить время<br>Правая кнопка: повернуть<br>Колесо: ближе и дальше<br>M: карта, B: шар сюда, N: день и ночь</p>
+<p id="howTrek" hidden>WASD или левая кнопка: ехать<br>Правая: лить, жечь, ставить<br>Едете на WASD: творит и левая<br>1–4: чем творить<br>Колесо: ближе и дальше<br>Q и E: повернуть взгляд<br>V: к привалу, дважды: с начала</p>
 <p id="howRoll" hidden>WASD или стрелки: катиться<br>Мышь: лить, жечь, ставить<br>Правая кнопка, Q и E: повернуть взгляд<br><span id="howMore"></span>F: замедлить время, V: комната с начала</p>
-<div id="low"><div id="tape" class="box" role="region" aria-label="Запись прохождения" hidden><div><b id="tapeName"></b><span id="tapeTime"></span><div id="tapeView"><div id="tapeSpeed" role="group" aria-label="Скорость показа"><button class="btn icon" id="tapeSlower" type="button" aria-label="Медленнее">−</button><output id="tapeRate">1×</output><button class="btn icon" id="tapeFaster" type="button" aria-label="Быстрее">+</button></div><button class="btn" id="tapeCam" type="button" hidden><canvas aria-hidden="true"></canvas><span>Камера</span></button></div><button class="btn" id="tapeCopy" type="button"><canvas aria-hidden="true"></canvas><span>Скопировать</span></button><button class="btn icon" id="tapePause" type="button" aria-label="Пауза"><canvas aria-hidden="true"></canvas></button><button class="btn main" id="tapeStop" type="button">Хватит</button></div><ol id="steps"></ol><p id="noSteps" hidden>Без единого нажатия: шар докатился сам</p><textarea id="tapeLine" readonly rows="2" aria-label="Строка с записью" hidden></textarea></div><button id="found" class="box" type="button" hidden><canvas aria-hidden="true"></canvas><span role="status"><b id="foundName"></b><small id="foundCount"></small></span></button><button id="undo" class="btn main" type="button" hidden>Вернуть, как было <b id="undoLeft">10</b></button><div id="talk"><button class="act" id="lull" type="button" aria-pressed="false"><canvas aria-hidden="true"></canvas><span>Медленно</span></button><div id="hint" class="box" role="status"></div></div><div id="bar" class="box" role="toolbar" aria-label="Инструменты"></div></div>
+<div id="low"><div id="tape" class="box" role="region" aria-label="Запись прохождения" hidden><div><b id="tapeName"></b><span id="tapeTime"></span><div id="tapeView"><div id="tapeSpeed" role="group" aria-label="Скорость показа"><button class="btn icon" id="tapeSlower" type="button" aria-label="Медленнее">−</button><output id="tapeRate">1×</output><button class="btn icon" id="tapeFaster" type="button" aria-label="Быстрее">+</button></div><button class="btn" id="tapeCam" type="button" hidden><canvas aria-hidden="true"></canvas><span>Камера</span></button></div><button class="btn" id="tapeCopy" type="button"><canvas aria-hidden="true"></canvas><span>Скопировать</span></button><button class="btn" id="tapeClip" type="button">Ролик</button><button class="btn icon" id="tapePause" type="button" aria-label="Пауза"><canvas aria-hidden="true"></canvas></button><button class="btn main" id="tapeStop" type="button">Хватит</button></div><ol id="steps"></ol><p id="noSteps" hidden>Без единого нажатия: шар докатился сам</p><p id="clipSay" role="status" hidden></p><textarea id="tapeLine" readonly rows="2" aria-label="Строка с записью" hidden></textarea></div><button id="found" class="box" type="button" hidden><canvas aria-hidden="true"></canvas><span role="status"><b id="foundName"></b><small id="foundCount"></small></span></button><button id="undo" class="btn main" type="button" hidden>Вернуть, как было <b id="undoLeft">10</b></button><div id="talk"><button class="act" id="lull" type="button" aria-pressed="false"><canvas aria-hidden="true"></canvas><span>Медленно</span></button><div id="hint" class="box" role="status"></div></div><div id="bar" class="box" role="toolbar" aria-label="Инструменты"></div></div>
 <div id="stick" aria-hidden="true"><i></i></div>
 <div id="acts"><button class="act" id="haste" type="button" hidden>Разгон</button><button class="act" id="leap" type="button" hidden>Прыжок</button><button class="act" id="down" type="button" hidden>Ниже</button><button class="act" id="up" type="button" hidden>Выше</button></div>
 <div id="fx" aria-hidden="true"></div>
@@ -82,6 +95,7 @@
   <div id="stars"><canvas></canvas><canvas></canvas><canvas></canvas><canvas id="ghostStar" hidden></canvas></div>
   <div id="sum"></div>
   <p id="gift" hidden></p>
+  <div id="feats" hidden></div>
   <p id="wonText"></p>
   <div class="go"><button class="btn main" id="next" type="button">Дальше</button><button class="btn" id="better" type="button">Улучшить</button><button class="btn" id="tapeThis" type="button" hidden><canvas aria-hidden="true"></canvas><span>Запись</span></button><button class="btn" id="tapeWon" type="button" hidden><canvas aria-hidden="true"></canvas><span></span></button></div>
 </div>
@@ -96,6 +110,9 @@
   <h2 id="bookTitle">Книга открытий</h2>
   <p id="bookCount"></p>
   <div id="pages"></div>
+  <h3 id="featsTitle">Приёмы</h3>
+  <p>Приём считается один раз на каждом этапе.</p>
+  <div id="featPages"></div>
   <div class="go"><button class="btn main" id="bookClose" type="button">Закрыть</button></div>
 </div>
 <div id="tapes" class="box dlg" role="dialog" aria-labelledby="tapesTitle" hidden>

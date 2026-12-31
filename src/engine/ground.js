@@ -7,7 +7,7 @@ const sizeOf = cfg => [cfg.BX, cfg.BY, cfg.BZ];
 
 // Стекло: панели [x, y, z, ось, сторона] там, где за стеклом воздух, и рейки каркаса [x0, y0, z0, x1, y1, z1] по краям панелей
 export function glassOf(map, size) {
-  const [W, H, D] = size, at = reader(map, size), panes = [], runs = new Map(), k = .045, sum = (c, a, n) => { const q = [...c]; q[a] += n; return q; };
+  const [W, H, D] = size, at = reader(map, size), panes = [], runs = new Map(), k = map.bare ? .026 : .045, sum = (c, a, n) => { const q = [...c]; q[a] += n; return q; };
   for (let z = 0; z < D; z++) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (at(x, y, z) !== T.GLASS) continue; const c = [x, y, z];
     for (let a = 0; a < 3; a++) for (const s of [1, -1]) {
@@ -17,8 +17,8 @@ export function glassOf(map, size) {
       }
     }
   }
-  const bars = []; for (const [key, cells] of runs) { // соседние кусочки рейки в одну
-    const [t, p, q] = key.split(',').map(Number), list = [...cells].sort((a, b) => a - b); for (let i = 0; i < list.length;) { let j = i; while (list[j + 1] === list[j] + 1) j++; const lo = [0, 0, 0], hi = [0, 0, 0]; lo[t] = list[i] - k; hi[t] = list[j] + 1 + k; lo[(t + 1) % 3] = p - k; hi[(t + 1) % 3] = p + k; lo[(t + 2) % 3] = q - k; hi[(t + 2) % 3] = q + k; bars.push([...lo, ...hi]); i = j + 1; }
+  const hide = b => (map.bare || []).some(q => b.every((v, i) => i < 3 ? v >= q[i] : v <= q[i])); /* bare: места, где рейки только мешают смотреть */ const bars = []; for (const [key, cells] of runs) { // соседние кусочки рейки в одну
+    const [t, p, q] = key.split(',').map(Number), list = [...cells].sort((a, b) => a - b); for (let i = 0; i < list.length;) { let j = i; while (list[j + 1] === list[j] + 1) j++; const lo = [0, 0, 0], hi = [0, 0, 0]; lo[t] = list[i] - k; hi[t] = list[j] + 1 + k; lo[(t + 1) % 3] = p - k; hi[(t + 1) % 3] = p + k; lo[(t + 2) % 3] = q - k; hi[(t + 2) % 3] = q + k; if (!hide([...lo, ...hi])) bars.push([...lo, ...hi]); i = j + 1; }
   }
   return { panes, bars };
 }

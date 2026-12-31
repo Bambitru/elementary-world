@@ -18,16 +18,19 @@ export const EXTRA = {
   chain: { fun: { iron: 70, spark: 60 } },
   gap: { fun: { magnet: 60, fire: 60 } },
   fuse: { fun: { hammer: 100, fire: 100 } },
-  thaw: { fun: { iron: 120, spark: 60 } },
+  thaw: { fun: { steam: 60 } },
   lock: { fun: { spark: 60 } },
   magnet: { fun: { stone: 120, water: 50 } },
   dune: { fun: { hand: 110 }, free: true },
   geyser: { fun: { stone: 150 }, free: true },
   pump: { fun: { iron: 120, spark: 10 } },
-  crane: { fun: { iron: 150, fire: 60 } },
+  crane: { fun: { iron: 150, sand: 35 } },
   gale: { fun: { stone: 110 } },
-  updraft: { fun: { sand: 26, oil: 22 }, free: true },
+  screen: { fun: { water: 20, sand: 24 } },
   lake: { fun: { ice: 20, stone: 16 }, free: true },
   drain: { fun: { hammer: 26 } },
-  factory: { fun: { iron: 25 } }
+  factory: { fun: { iron: 25 } },
+  scales: { fun: { iron: 150, water: 60 }, haunt: true },
+  ledge: { fun: { hand: 150 }, free: true },
+  ferry: { fun: { oil: 14 } }
 };

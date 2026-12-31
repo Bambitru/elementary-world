@@ -40,7 +40,7 @@ export const MARK = c => common(c) + propsWGSL() + `
 @group(0) @binding(1) var<storage,read_write> E:array<atomic<u32>>;
 @group(0) @binding(2) var<storage,read> cnt:array<u32>;
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g:vec3u){
-  let i=g.x; if(i>=cnt[0]){return;} let P=pos[i]; if(u32(P.w+0.5)>=DEAD||!inside(P.xyz,0.0)){return;} let m=matOf(P.w); var f=0u; if(m==BRINE){ f=${ACT.WET}u; } else if(fuelOf(m)>0.0){ f=${ACT.FUEL}u; } else { return; }
+  let i=g.x; if(i>=cnt[0]){return;} let P=pos[i]; if(u32(P.w+0.5)>=DEAD||!inside(P.xyz,0.0)){return;} let m=matOf(P.w); var f=0u; if(m==BRINE){ f=${ACT.WET}u; } else if(m==METAL||m==INGOT){ f=${ACT.WET}u; } else if(fuelOf(m)>0.0){ f=${ACT.FUEL}u; } else { return; }
   let q=vec3i(round(P.xyz)); atomicOr(&E[nid(q.x,q.y,q.z)],f);
 }`;
 

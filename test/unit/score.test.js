@@ -73,7 +73,7 @@ test('хорошее сохранение читается обратно', () =
   assert.deepEqual(readSave(JSON.stringify(s)), s);
 });
 test('старые способы не пропадают: где раньше ток вела вода, теперь её солят', () => {
-  const s = readSave(JSON.stringify({ v: 1, best: { chain: 700, thaw: 650 }, ways: { chain: ['water', 'hand'], thaw: ['fire'], pit: ['water'] } })); assert.deepEqual(s.ways.chain, ['salt', 'hand']); assert.deepEqual(s.ways.thaw, ['salt']); assert.deepEqual(s.ways.pit, ['water']); assert.equal(s.best.chain, 700);
+  const s = readSave(JSON.stringify({ v: 1, best: { chain: 700, thaw: 650 }, ways: { chain: ['water', 'hand'], thaw: ['salt'], pit: ['water'] } })); assert.deepEqual(s.ways.chain, ['salt', 'hand']); assert.deepEqual(s.ways.thaw, ['salt']); assert.deepEqual(s.ways.pit, ['water']); assert.equal(s.best.chain, 700);
   assert.deepEqual(readSave(JSON.stringify({ v: 1, best: {}, ways: { chain: ['salt', 'water'] } })).ways.chain, ['salt'], 'дважды один способ не считаем');
   assert.deepEqual(readSave(JSON.stringify({ v: 1, best: {}, ways: { lock: ['cold', 'hand'] } })).ways.lock, ['magnet', 'hand'], '«Шлюз» морозом стал «Шлюзом» магнитом');
 });
@@ -105,13 +105,13 @@ test('фантомная звезда: проход без единого тол
   assert.equal(ghostsOpen(emptySave()), false); assert.equal(ghostsOpen(done()), true); assert.equal(ghostsOpen({ ...emptySave(), all: true }), false, 'это награда за пройденную игру');
 });
 test('где толкать и так не нужно, фантомной звезды нет: ни за победу, ни в списке, ни в старом сохранении', () => {
-  const free = STAGES.filter(s => s.free); assert.deepEqual(free.map(s => s.n), [15, 22, 23, 27, 28], 'пушка забрасывает шар, на остальных его гонит ветер'); for (const s of free) {
+  const free = STAGES.filter(s => s.free); assert.deepEqual(free.map(s => s.n), [15, 22, 23, 28, 34], 'пушка забрасывает шар, на остальных его гонит ветер'); for (const s of free) {
     assert.ok(!s.ghost, s.id + ': список её обещает'); assert.equal(hasGhost(s.id), false); for (const t of [...s.tools, ...Object.keys(s.fun || {})]) { const r = finish(done(), s.id, { [t]: 40 }, 0); assert.equal(r.ghost, false); assert.equal(r.save.ghosts, undefined); }
     const old = JSON.stringify({ ...emptySave(), best: { [s.id]: 960 }, ghosts: [s.id, pit], takes: [{ k: 'a1', id: s.id, n: 100, kicks: 0, points: 960, at: 5, lost: 0 }] }), read = readSave(old); assert.deepEqual(read.ghosts, [pit], 'даровая звезда убрана, честная осталась'); assert.equal(read.best[s.id], 960, 'рекорд прежний'); assert.ok(!read.doubt); assert.deepEqual(JSON.parse(mergeSaves(old, old)).ghosts, [pit]);
   }
 });
 test('где дают ветер, фантомной звезды нет ни в обычном режиме, ни в FUN: дунуть слишком легко', () => {
-  const windy = STAGES.flatMap(s => [[s, false], [s, true]].filter(([s, fun]) => fun ? s.fun && s.fun.wind : s.tools.includes('wind'))); assert.deepEqual(windy.map(([s, fun]) => s.n + (fun ? ' FUN' : '')), ['8 FUN', '14 FUN', '22', '23', '27', '28']);
+  const windy = STAGES.flatMap(s => [[s, false], [s, true]].filter(([s, fun]) => fun ? s.fun && s.fun.wind : s.tools.includes('wind'))); assert.deepEqual(windy.map(([s, fun]) => s.n + (fun ? ' FUN' : '')), ['8 FUN', '14 FUN', '22', '23', '28', '34']);
   for (const [s, fun] of windy) { assert.equal(hasGhost(s.id, fun), false, s.id); assert.ok(!(fun ? s.haunt : s.ghost), s.id + ': список её обещает'); const r = finish(done(), s.id, { wind: 60 }, 0, fun); assert.equal(r.ghost, false, s.id); }
   const old = readSave(JSON.stringify(done({ fun: { on: true, best: { domino: 700, dam: 700 }, ways: {}, ghosts: ['domino', 'mill', 'dam'] } }))); assert.deepEqual(old.fun.ghosts, ['dam'], 'даровые звёзды FUN-режима убраны');
 });

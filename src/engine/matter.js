@@ -10,6 +10,7 @@ import * as LIFE from './wgsl/life.js';
 import * as POWER from './wgsl/power.js';
 import * as SALT from './wgsl/salt.js';
 import { LAYERS, SINK, layered } from './wgsl/sink.js';
+import { DRINK, LURE } from './wgsl/sponge.js';
 import * as TAPE from './wgsl/rewind.js';
 import * as WINDOW from './wgsl/window.js';
 import { PUMP } from './wgsl/air.js';
@@ -21,10 +22,10 @@ import { pack, rescale, unpack } from '../play/afar.js';
 import { decode } from '../play/keepsake.js';
 
 // Когда собирать программы. first: до первого кадра острова; core: чтобы вещества ожили; rest: соль, ток, насос, склейка, закладки и переезд окна, без них игра начинается спокойно
-const FIRST = ['light', 'pick'], REST = ['group', 'charge', 'wet', 'spread', 'dry', 'soak', 'salty', 'pump', 'restore', 'keep', 'recall', 'move', 'take', 'give'];
+const FIRST = ['light', 'pick'], REST = ['group', 'charge', 'wet', 'spread', 'dry', 'soak', 'salty', 'pump', 'drink', 'lure', 'restore', 'keep', 'recall', 'move', 'take', 'give'];
 export const partOf = name => FIRST.includes(name) ? 'first' : REST.includes(name) ? 'rest' : 'core';
 
-export const TOOL = { NONE: 0, SWEEP: 1, HAMMER: 2, FIRE: 3, COLD: 4, SPARK: 5 };
+export const TOOL = { NONE: 0, SWEEP: 1, HAMMER: 2, FIRE: 3, COLD: 4, SPARK: 5, LURE: 6 };
 const MARKS = 2, PAR = 768, SLOT_MOVE = 11, SLOT_FIELDS = 12, SLOT_TAPE = 13, SLOT_GROUP = 14, SLOT_VIEW = 15, REQ = 65536; // параметры: 0..SUB дробные шаги, потом перемотка, склейка, свет с курсором
 
 export function spotsOf(boxes, org, S) { // места для счёта веществ: в клетках окна, по восемь чисел на место
@@ -72,6 +73,7 @@ export function createMatter(gpu, cfg) {
     grid: pass(FLOW.GRID, 'узлы', [[1, buf.grid], [2, buf.stat], [3, buf.body], [4, buf.react], [5, buf.pick], [6, buf.gv], [7, buf.ring]], true), catchup: pass(FLOW.CATCHUP, 'предметы: догнать', [[1, buf.body], [2, buf.ring]], true),
     g2p: pass(FLOW.G2P, 'с сетки', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.gv], [6, buf.stat], [7, buf.body], [8, buf.cnt]], true),
     pump: pass(PUMP, 'насос', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.cnt], [6, buf.dsp]], true),
+    drink: pass(DRINK, 'губка', [[1, buf.pos], [2, buf.vel], [3, buf.cnt], [4, buf.body], [5, buf.react]], true), lure: pass(LURE, 'магнит: металл', [[1, buf.pos], [2, buf.vel], [3, buf.cnt]], true),
     show: pass(LIFE.SHOW, 'показ', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.cnt], [5, buf.dsp], [6, buf.body], [7, buf.react], [8, buf.elec]], true),
     snap: pass(TAPE.SNAP, 'снимок', [[1, buf.pos], [2, buf.vel], [3, buf.aff], [4, buf.str], [5, buf.cnt], [6, buf.tape]], true),
     restore: pass(TAPE.RESTORE, 'возврат', [[1, buf.tape], [2, buf.many], [3, buf.pos], [4, buf.vel], [5, buf.aff], [6, buf.str], [7, buf.dsp], [8, buf.cnt]], true),
@@ -79,7 +81,7 @@ export function createMatter(gpu, cfg) {
     recall: pass(whole(TAPE.RESTORE), 'возврат закладки', [[1, buf.marks], [2, buf.marked], [3, buf.pos], [4, buf.vel], [5, buf.aff], [6, buf.str], [7, buf.dsp], [8, buf.cnt]], true),
     move: pass(WINDOW.MOVE, 'окно: кубики', [[1, buf.pos], [2, buf.vel], [3, buf.dsp], [4, buf.cnt]], true), take: pass(WINDOW.TAKE, 'окно: свет', [[1, buf.glow], [2, buf.lum], [3, buf.hg], [4, buf.gv]], true), give: pass(WINDOW.GIVE, 'окно: свет на место', [[0, buf.glow], [1, buf.lum], [2, buf.hg], [3, buf.gv]]),
     light: pass(VIEW.LIGHT, 'свет', [[1, buf.grid], [2, buf.stat], [3, buf.body], [4, buf.tg], [5, buf.glow], [6, lightView], [7, buf.lum]], true),
-    pick: pass(VIEW.PICK, 'курсор', [[1, lightView], [2, buf.pick]], true)
+    pick: pass(c => VIEW.PICK(c), 'курсор', [[1, lightView], [2, buf.pick]], true), peek: pass(c => VIEW.PICK(c, true), 'курсор без света', [[1, buf.grid], [2, buf.pick]], true)
   };
   const NODES = Math.ceil(NN / 64), runner = p => (c, slot, n) => { p.setPipeline(c.p); p.setBindGroup(0, c.group(slot)); if (n === 'cubes') p.dispatchWorkgroupsIndirect(buf.args, 0); else if (n === 'blocks') p.dispatchWorkgroupsIndirect(buf.qargs, 0); else p.dispatchWorkgroups(n); };
   const write = (b, a, off = 0) => dev.queue.writeBuffer(b, off, a);
@@ -98,7 +100,7 @@ export function createMatter(gpu, cfg) {
   const limit = () => me.grit ? Math.min(me.budget * CROWD, cfg.snap.cap * .9) /* с запасом: чуть больше кубиков, чем входит в снимок, и перемотка пропадает */ : me.budget, crowdNow = () => me.alive() + born + me.pending(), part = v => (v - Math.floor(v) - .5) * .5;
   function grind(x, y, z, m, vx, vy, vz, temp) { me.grains = true; const o = Math.random(), jet = me.grit ? me.grit.jet * 2 * S : 0; for (let i = 1; i <= GRAINS; i++) put(x + part(o + i * .8191725), y + part(o + i * .6710436), z + part(o + i * .5497005), m + GRAIN, vx + (Math.random() - .5) * jet, vy + (Math.random() - .5) * jet, vz + (Math.random() - .5) * jet, temp); } // ровная россыпь: точки не слипаются и не оставляют дыр
   function put(x, y, z, m, vx, vy, vz, temp) {
-    me.kinds |= 1 << (m & 15); if (m % PACKED >= GRAIN) me.grains = true; if ((m & 15) >= M.salt) me.salty = true; // соль и всё солёное стоят в таблице последними
+    me.kinds |= 1 << (m & 15); if (m % PACKED >= GRAIN) me.grains = true; if ((m & 15) >= M.salt && (m & 15) <= M.saltice) me.salty = true; // соль и всё солёное стоят в таблице подряд
     if (reqN >= REQ) { backlog.push([x, y, z, m, vx, vy, vz, temp]); return; }
     const k = reqN++ * 8; reqF[k] = x; reqF[k + 1] = y; reqF[k + 2] = z; reqF[k + 3] = m; reqF[k + 4] = vx; reqF[k + 5] = vy; reqF[k + 6] = vz; reqF[k + 7] = temp;
   }
@@ -114,7 +116,7 @@ export function createMatter(gpu, cfg) {
 
   // ---------- состояние ----------
   const me = {
-    buf, lightView, add, fill, limit, cold: true, /* cold: программы веществ ещё собираются. Пустой остров живёт и без них, а как только появится вещество, мир их подождёт */ wake(part) { for (const [name, h] of Object.entries(P)) if (part === 'all' || partOf(name) === part) h.start(); }, waits: () => me.cold && (reqN > 0 || backlog.length > 0 || me.power || me.zap > 0), budget: LIMIT, react: null, pick: null, touch: { burn: 0, grain: 0, wet: 0 }, air: [], pumps: [], grains: false, /* есть ли в мире песчинки */ grit: null, /* какой песок на этапе, см. grit.js; null: обычный */ sky: false, /* sky: пар у потолка острова улетает, а не остывает дождём */ /* струи ветра и насосы этого шага */ zones: [], sounds: {}, power: false, zap: 0, charged: null, stale: false, blind: 0, /* blind: после перемотки ответы видеокарты ещё не пришли, верить местам рано */ /* power: на этапе есть батарея; zap: сколько шагов ещё считать ток после удара инструментом */ kinds: 0, /* какие вещества есть в мире, по биту на вещество */ salty: false, /* есть ли в мире соль: без неё её проходы не работают */ turned: new Array(LIVE + 1).fill(0), boom: null, time: { sim: 0, draw: 0, known: gpu.timing }, frame: 0, born: 0, /* born: на каком шаге мир насыпали заново */ applied: 0, clock: 0, // applied: силы до этого шага процессор уже учёл
+    buf, lightView, add, fill, limit, cold: true, /* cold: программы веществ ещё собираются. Пустой остров живёт и без них, а как только появится вещество, мир их подождёт */ wake(part) { for (const [name, h] of Object.entries(P)) if (name !== 'peek' && (part === 'all' || partOf(name) === part)) h.start(); /* peek нужен только черновой графике */ }, waits: () => me.cold && (reqN > 0 || backlog.length > 0 || me.power || me.zap > 0), budget: LIMIT, react: null, pick: null, touch: { burn: 0, grain: 0, wet: 0 }, air: [], pumps: [], grains: false, /* есть ли в мире песчинки */ grit: null, /* какой песок на этапе, см. grit.js; null: обычный */ sky: false, /* sky: пар у потолка острова улетает, а не остывает дождём */ /* струи ветра и насосы этого шага */ zones: [], sounds: {}, power: false, thirst: 0, /* сколько губок хотят пить */ zap: 0, charged: null, stale: false, blind: 0, /* blind: после перемотки ответы видеокарты ещё не пришли, верить местам рано */ /* power: на этапе есть батарея; zap: сколько шагов ещё считать ток после удара инструментом */ kinds: 0, /* какие вещества есть в мире, по биту на вещество */ salty: false, /* есть ли в мире соль: без неё её проходы не работают */ turned: new Array(LIVE + 1).fill(0), boom: null, time: { sim: 0, draw: 0, known: gpu.timing }, frame: 0, born: 0, /* born: на каком шаге мир насыпали заново */ applied: 0, clock: 0, // applied: силы до этого шага процессор уже учёл
     pull: G, alive: () => Math.max(0, seen.n - seen.free), pending: () => reqN + backlog.length,
     origin: org, setGround(l, at = [0, 0, 0]) { land = l; open = l.big; org.splice(0, 3, ...at); nodes(); }, redraw: nodes,
     moveTo(at, forget = 0, west = false, keep = null) { // окно едет за игроком; forget: дальше скольких блоков забытые кубики исчезают; keep: кому их отдать, чтобы вернуть потом; west: и всё, что западнее окна: лабиринт идёт на восток, а позади всё падает
@@ -160,7 +162,7 @@ export function createMatter(gpu, cfg) {
     const en = dev.createCommandEncoder(), p = en.beginComputePass(stamp(0, 1)), run = runner(p), current = (n = S) => { run(P.charge, 0, NODES); run(P.wet, 0, 'cubes'); for (let i = 0; i < n; i++) run(P.spread, 0, NODES); }; if (live && me.stale) { me.stale = false; write(buf.elec, new Uint32Array(NN)); current(NX + NZ); } /* после перемотки цепь уже другая: ток сразу встаёт по местам */
     if (idle) { current(); p.end(); dev.queue.submit([en.finish()]); me.frame++; me.applied = me.frame; me.clock += dt; steps++; return; } // веществ нет, но ток идёт по железу и проводу
     run(P.catchup, 0, Math.ceil(MAXB / 16)); if (reqN) run(P.spawn, 0, Math.ceil(reqN / 64)); run(P.commit, 0, 1); layout(run); if (glue) run(P.group, SLOT_GROUP, 'blocks'); if (live) current();
-    if (me.pumps.length) run(P.pump, 0, 'cubes'); if (me.salty) { run(P.dry, 0, NODES); run(P.soak, 0, 'cubes'); run(P.salty, 0, 'cubes'); } if (layered(me.kinds)) { run(P.bare, 0, NODES); run(P.layers, 0, 'cubes'); run(P.sink, 0, 'cubes'); }
+    if (me.pumps.length) run(P.pump, 0, 'cubes'); if (me.thirst) run(P.drink, 0, 'cubes'); if (act.tool === TOOL.LURE && me.kinds >> M.metal & 1) run(P.lure, 0, 'cubes'); if (me.salty) { run(P.dry, 0, NODES); run(P.soak, 0, 'cubes'); run(P.salty, 0, 'cubes'); } if (layered(me.kinds)) { run(P.bare, 0, NODES); run(P.layers, 0, 'cubes'); run(P.sink, 0, 'cubes'); }
     run(P.hclear, 0, Math.ceil(NN * 2 / 4 / 64)); run(P.hp2g, 0, 'blocks'); run(P.hgrid, 0, NODES); run(P.hdiff, 0, NODES); run(P.hbody, 0, NODES); run(P.turn, 0, 'cubes');
     for (let i = 0; i < SUB; i++) { run(P.clear, 0, Math.ceil(NN * 5 / 4 / 64)); run(P.p2g, i, 'blocks'); run(P.grid, i, NODES); run(P.g2p, i, 'cubes'); }
     run(P.show, 0, 'cubes'); p.end(); dev.queue.submit([en.finish()]);
@@ -174,7 +176,7 @@ export function createMatter(gpu, cfg) {
   me.light = (en, { nb, blend, eye, dir, dim = false }) => {
     const f = new Float32Array(PAR / 4), u = new Uint32Array(f.buffer); u[5] = nb; f[9] = fresh > 0 ? 1 : blend; if (fresh > 0 && !dim) fresh--; f.set([...eye.map((v, i) => v - org[i] * S), 0, ...dir, 0], 16); write(buf.par, f, SLOT_VIEW * PAR);
     const p = en.beginComputePass(stamp(2, null)); if (!dim) { p.setPipeline(P.light.p); p.setBindGroup(0, P.light.group(SLOT_VIEW)); p.dispatchWorkgroups(Math.ceil((NX + (NY >> 1)) / 8), Math.ceil((NZ + (NY >> 2)) / 8)); }
-    p.setPipeline(P.pick.p); p.setBindGroup(0, P.pick.group(SLOT_VIEW)); p.dispatchWorkgroups(1); p.end();
+    const seek = dim ? P.peek : P.pick; p.setPipeline(seek.p); p.setBindGroup(0, seek.group(SLOT_VIEW)); p.dispatchWorkgroups(1); p.end();
   };
 
   // ---------- перемотка ----------

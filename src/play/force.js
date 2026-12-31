@@ -2,7 +2,7 @@
 // Меняется она не у всех: рука берёт предмет целиком, ток или есть, или нет, камень или стоит, или не стоит
 import '../lang.js';
 const FLOW = [I18N.t('вдвое тоньше'), I18N.t('втрое больше')], HEAT = [I18N.t('вдвое слабее и дешевле'), I18N.t('втрое сильнее и дороже')];
-export const FORCE = { water: FLOW, sand: FLOW, salt: FLOW, lava: FLOW, steam: FLOW, oil: FLOW, powder: FLOW, fire: HEAT, cold: HEAT, wind: HEAT, magnet: HEAT, hammer: [I18N.t('лёгкий удар за полцены'), I18N.t('удар втрое сильнее и дороже')] };
+export const FORCE = { water: FLOW, sand: FLOW, salt: FLOW, lava: FLOW, steam: FLOW, oil: FLOW, powder: FLOW, metal: FLOW, fire: HEAT, cold: HEAT, wind: HEAT, magnet: HEAT, hammer: [I18N.t('лёгкий удар за полцены'), I18N.t('удар втрое сильнее и дороже')] };
 export const ROUND = [1, .5, 3]; // по кругу, когда инструмента касаются ещё раз
 export const HAND = { .5: ['mouseR', I18N.t('правой кнопкой, вполсилы'), I18N.t('вполсилы')], 3: ['mouseLR', I18N.t('обеими кнопками, втрое'), I18N.t('втрое')] }; // чем нажимали: значок мыши, словами для мыши и для пальца
 export const sign = k => k === .5 ? '½' : k === 3 ? '×3' : '', wordsOf = (id, k) => k === 1 ? '' : FORCE[id][k === 3 ? 1 : 0];
