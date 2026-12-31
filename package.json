@@ -14,6 +14,7 @@
   },
   "devDependencies": {
     "@fontsource/press-start-2p": "6.0.0",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "three": "0.186.0"
   }
 }
