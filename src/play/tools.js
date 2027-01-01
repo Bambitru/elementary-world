@@ -8,7 +8,6 @@ import { dot, jitter, mixPose } from '../math.js';
 import { FORCE } from './force.js';
 import { FIELD_BYTES, fieldMesh, fieldOf } from '../view/field.js';
 import { chosen, restingPlaces } from './drag.js';
-import { spentAll } from '../score.js';
 
 // что льётся: вещество, температура, радиус струи и скорость в блоках
 const POUR = { water: [M.water, 20, .8, 3.4], sand: [M.sand, 20, .8, 3.4], lava: [M.lava, 1250, .8, 3.4], oil: [M.oil, 20, .5, 3], powder: [M.powder, 20, .3, 2.4], salt: [M.salt, 20, .3, 2.4], steam: [M.steam, 135, .5, 2.4], metal: [M.metal, 20, .3, 2.4] }, PLACE = { stone: 'stone', crate: 'crate', ice: 'ice', iron: 'iron', domino: 'domino', barrel: 'barrel', sponge: 'sponge' };
@@ -17,11 +16,11 @@ const GLOW = { water: [.10, .56, 1], sand: [1, .70, .10], lava: [1, .32, .05], o
 const HOLD = 350, MOVED = .3; /* шар в яме, а в руке то, что льют: подержали на месте столько миллисекунд, и это уже не толчок, а струя; меньше чего рука не сдвинулась, в блоках */ const PULL = 3.4, MIN_PULL = .45, TWICE = 420, LOW = .15 /* на такой высоте над землёй едет ноша в руке */; // на сколько блоков тянут для полного толчка и меньше чего толчок не считается; два касания не дальше этого, мс, это одно двойное
 
 export function createTools({ cfg, matter, bodies, camera, input, game, screen, bus }) {
-  const { S, NY } = cfg, me = { id: '', aim: null /* показ записи: { eye, dir, kick } откуда и куда смотрел игрок, взялся ли за шар */, act: { tool: 0, power: 0, radius: S, dir: [0, 0, 0] } }; let share = 1 /* во сколько раз это нажатие сильнее и дороже обычного */, took = false, hold = null, kick = null, cursor = null, sweep = null, gust = null, iron = null, lureY = null /* на какой высоте магнит взял жидкий металл */, lastHit = -1e9, hitWith = 0 /* с какой силой ударили в прошлый раз */, lastZap = -1e9, tapped = -1e9 /* когда шара коснулись и отпустили */, pourY = 4, drip = 0, owed = 0, ghost = null /* куда встанет предмет: { at, floor, bad } */, grabs = false /* нажатие сейчас возьмёт шар, а не инструмент */, bought = null /* во что обошлось это нажатие */;
+  const { S, NY } = cfg, me = { id: '', aim: null /* показ записи: { eye, dir, kick } откуда и куда смотрел игрок, взялся ли за шар */, act: { tool: 0, power: 0, radius: S, dir: [0, 0, 0] } }; let share = 1 /* во сколько раз это нажатие сильнее и дороже обычного */, took = false, hold = null, kick = null, cursor = null, sweep = null, gust = null, iron = null, lureY = null /* на какой высоте магнит взял жидкий металл */, lastHit = -1e9, hitWith = 0 /* с какой силой ударили в прошлый раз */, lastZap = -1e9, tapped = -1e9 /* когда шара коснулись и отпустили */, pourY = 4, drip = 0, owed = 0, ghost = null /* куда встанет предмет: { at, floor, bad } */, grabs = false /* нажатие сейчас возьмёт шар, а не инструмент */;
   me.bends = (id = me.id) => !!FORCE[id]; /* меняется ли у инструмента сила */ me.over = () => !!matter.pick || !!bodies.ray(camera.eye, camera.ray(input.x, input.y)); // есть ли под курсором остров
   me.setForce = k => { input.mode = k; }; // сила, которую включили касанием инструмента
   me.choose = (id, quiet) => { if (id !== me.id) me.setForce(1); me.id = id; if (!POUR[id]) field.spot = null; /* струи у этого инструмента нет, а шага мира до кадра может и не быть */ gust = iron = null; drop(); screen.picked(id); if (!quiet) screen.hint(screen.toolPrice(id, game.priceOf(id), me.how ? me.how() : '', !!game.stage.pour && !!POUR[id])); };
-  me.twice = false; me.reach = 0; me.reset = () => { me.reach = 0; bought = null; ghost = null; grabs = false; me.twice = false; tapped = -1e9; hold = null; kick = null; cursor = null; sweep = null; gust = iron = null; pourY = game.stage.pour ? game.stage.pour.y : 4; field.spot = null; /* место струи было на прежнем этапе: до первого шага его рисовать негде */ bodies.held = null; };
+  me.twice = false; me.reach = 0; me.reset = () => { me.reach = 0; ghost = null; grabs = false; me.twice = false; tapped = -1e9; hold = null; kick = null; cursor = null; sweep = null; gust = iron = null; pourY = game.stage.pour ? game.stage.pour.y : 4; field.spot = null; /* место струи было на прежнем этапе: до первого шага его рисовать негде */ bodies.held = null; };
   input.onWheel = dy => { if (!hold) return false; hold.h = Math.max(LOW, Math.min(5, hold.h - dy * .003)); return true; };
 
   function upright(o) { // костяшку держим стоймя, лицом вдоль ближайшей стороны света
@@ -92,9 +91,8 @@ export function createTools({ cfg, matter, bodies, camera, input, game, screen, 
     if (!bill || bill.id !== id) bill = { id, used: 0, top: 0, paid: 0 }; bill.used += dt * share; bill.top = Math.max(bill.top, share); const due = Math.max(bill.used, LEAST * bill.top) - bill.paid; bill.paid += due; if (due > 0) game.pay(id, due); else game.stir();
   }
 
-  me.seat = () => ghost; /* контур для проверок */ me.bill = () => bought && { sum: spentAll(game.spent) - bought.was, on: input.down }; // сколько стоит нынешнее нажатие, пока держат и чуть после
+  me.seat = () => ghost; /* контур для проверок */
   me.step = (now, dt) => {
-    if (input.start) bought = { was: spentAll(game.spent) }; 
     if (input.start || !input.down) bill = null; if (!input.down) took = false; /* отпустили: следующее нажатие начинается заново, даже если его ведёт робот */
     share = me.bends() && input.force || 1; const act = me.act; act.tool = TOOL.NONE; act.power = 0; act.radius = S; act.dir = [0, 0, 0];
     const o = me.aim ? me.aim.eye : camera.eye, d = me.aim ? me.aim.dir : camera.ray(input.x, input.y), at = t => ({ x: o[0] + d[0] * t, y: o[1] + d[1] * t, z: o[2] + d[2] * t }), /* в лабиринте камера стоит за шаром, и курсор сквозь него видит то, что за ним */ hit = bodies.ray(o, d, game.quest.on ? bodies.ball : null, game.quest.on ? game.quest.faded : null), ht = hit ? hit.t : 1e9;
