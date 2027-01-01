@@ -1,17 +1,28 @@
 // Наряды для шара: раскраска, за что открываются, что помнит сохранение
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SKINS, gemsOf, isMine, lack, paintSkin, skinOf, starsOf, wear } from '../../src/skins.js';
+import { BOULDER, PENALTY, SKINS, gemsOf, isMine, lack, paintSkin, skinOf, starsOf, wear } from '../../src/skins.js';
+import { ROCK } from '../../src/objects.js';
+import { createBalls, halve, paintMap } from '../../src/view/balls.js';
 import { emptySave, mergeSaves, readSave } from '../../src/score.js';
 import { STAGES } from '../../src/stages.js';
 
-const inside = (x, y, z, n) => Math.hypot(x + .5 - n / 2, y + .5 - n / 2, z + .5 - n / 2) <= n / 2, colors = (s, n) => { const out = []; for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (inside(x, y, z, n)) out.push(paintSkin(s, x, y, z, n)); return out; };
+const colors = (s, n) => { const out = [], k = n * n * 4; for (let i = 0; i < k; i++) { const y = 1 - (i + .5) / k * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996; out.push(paintSkin(s, [r * Math.cos(a), y, r * Math.sin(a)]).slice(0, 3)); } return out; }; // точки, ровно рассыпанные по шару
 const kinds = list => new Set(list.map(c => c.map(v => v >> 5).join())).size;
 
 test('двенадцать нарядов, у каждого своё имя, первый для всех', () => { assert.equal(SKINS.length, 12); assert.equal(new Set(SKINS.map(s => s.id)).size, 12); assert.equal(new Set(SKINS.map(s => s.name)).size, 12); assert.ok(isMine(emptySave(), SKINS[0].id)); for (const s of SKINS) assert.ok(!/[—–]/.test(s.name + s.about), s.name); });
-test('каждый кубик раскрашен обычным цветом на обеих сетках, рисунок не сплошной', () => { for (const s of SKINS) for (const n of [9, 12]) { const c = colors(s, n); for (const v of c) assert.ok(v.length === 3 && v.every(q => Number.isFinite(q) && q >= 0 && q <= 255), `${s.name}: ${v}`); assert.ok(kinds(c) >= 2, `${s.name}: один цвет`); } });
+test('каждая точка раскрашена обычным цветом, рисунок не сплошной', () => { for (const s of SKINS) for (const n of [9, 12]) { const c = colors(s, n); for (const v of c) assert.ok(v.length === 3 && v.every(q => Number.isFinite(q) && q >= 0 && q <= 255), `${s.name}: ${v}`); assert.ok(kinds(c) >= 2, `${s.name}: один цвет`); } });
 test('наряды не похожи друг на друга', () => { const mean = SKINS.map(s => { const c = colors(s, 12); return [0, 1, 2].map(i => c.reduce((a, v) => a + v[i], 0) / c.length); }), spread = SKINS.map(s => { const c = colors(s, 12); return kinds(c); }); for (let i = 0; i < SKINS.length; i++) for (let k = 0; k < i; k++) assert.ok(Math.hypot(...mean[i].map((v, a) => v - mean[k][a])) > 14 || Math.abs(spread[i] - spread[k]) > 1, `${SKINS[i].name} и ${SKINS[k].name}`); });
 test('раскраска всегда одна и та же', () => { for (const s of SKINS) assert.deepEqual(colors(s, 9), colors(s, 9)); });
+test('развёртка сходится на шве и целая у полюсов, уменьшенная копия хранит средний цвет', () => {
+  for (const s of [...SKINS, PENALTY, BOULDER]) { const a = paintSkin(s, [-1, 0, 1e-9]), b = paintSkin(s, [-1, 0, -1e-9]); if (!/classic|disco/.test(s.id)) assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 12), `${s.id}: ${a} и ${b}`); for (const y of [1, -1]) assert.ok(paintSkin(s, [0, y, 0]).every(v => v >= 0 && v <= 255), s.id); }
+  const m = paintMap(SKINS[0], 64, 32), h = halve(m, 64, 32), mean = a => a.reduce((q, v) => q + v, 0) / a.length; assert.equal(m.length, 64 * 32 * 4); assert.equal(h.length, m.length / 4); assert.ok(Math.abs(mean(m) - mean(h)) < 1);
+});
+test('круглое рисуется сферой: кубиков нет, шар в первом слое, валун во втором, полная развёртка готовится понемногу', () => {
+  globalThis.GPUTextureUsage ||= { TEXTURE_BINDING: 1, COPY_DST: 2 }; const sent = [], dev = { createTexture: () => ({ createView: () => ({}) }), createSampler: () => ({}), queue: { writeTexture: (to, data, row, size) => { assert.equal(data.length, size[0] * size[1] * 4); sent.push([to.origin[2], to.mipLevel]); } } }, data = new Float32Array(44 * 4);
+  const put = (slot, look) => { data[slot * 44 + 3] = 1; data[slot * 44 + 19] = look; }; put(0, 2); put(1, -2); put(3, ROCK); const b = createBalls(dev), drawn = []; b.step({ data, nb: 4 }); assert.deepEqual(b.slots, [0, 3]); b.draw({ draw: (n, k, a, i) => drawn.push(i) }); assert.deepEqual(drawn, [0, 3]); assert.ok(sent.some(s => s[0] === 0) && sent.some(s => s[0] === 1)); assert.ok(b.blur[0] > 0 && !b.ready, 'полная развёртка за один кадр');
+  let n = 0; while (!b.ready && n++ < 5000) b.step({ data, nb: 4 }); assert.deepEqual(b.blur, [0, 0]); const was = sent.length; b.step({ data, nb: 4 }); assert.equal(sent.length, was, 'лишняя работа'); put(0, 3); b.step({ data, nb: 4 }); assert.ok(sent.length > was && b.blur[0] > 0, 'переодели');
+});
 
 const best = n => Object.fromEntries(STAGES.slice(0, n).map(s => [s.id, 900]));
 test('открываются за звёзды и за кристаллы, по одному, и всё достижимо', () => {

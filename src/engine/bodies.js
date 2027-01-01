@@ -1,8 +1,8 @@
 // Крупные предметы: положения, удары и столкновения считает Rapier, сколы, тепло и связь с веществами считаем здесь.
 // Каждый предмет это куб из мелких кубиков (vox) со своей температурой в каждом (T). Длины в блоках
 import { DT, G } from '../config.js';
-import { KINDS, flashOf, paintOf, warmUp, wickOf } from '../objects.js';
-import { SKINS, paintSkin, skinIndex } from '../skins.js';
+import { KINDS, ROCK, flashOf, paintOf, warmUp, wickOf } from '../objects.js';
+import { SKINS, skinIndex } from '../skins.js';
 import { M } from '../materials.js';
 import { P as INK } from '../world/paint.js';
 import { SIPS, sipAt } from './wgsl/sponge.js';
@@ -62,7 +62,7 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
   function free(o) { if (!o.pinned) return; o.pinned = false; const how = o.together; o.together = ''; if (how === 'frozen') hang(); else if (how) collapse(o, how); o.rb.setBodyType(RAPIER.RigidBodyType.Dynamic, true); o.mass = o.rb.mass() || 1; o.age = 0; o.used = []; o.now = o.mean = null; me.newborn.push(o.slot); } // отколоть от места
   function move(o, [x, y, z], q) { o.rb.setNextKinematicTranslation({ x, y, z }); if (q) o.rb.setNextKinematicRotation(q); }
   function slick(o, on) { if (!!o.slick === on || me.list[o.slot] !== o) return; o.slick = on; for (let i = 0; i < o.rb.numColliders(); i++) { const c = o.rb.collider(i); c.setFriction(on ? .05 : o.K.friction); c.setFrictionCombineRule(on ? RAPIER.CoefficientCombineRule.Min : RAPIER.CoefficientCombineRule.Average); } } // под магнитом железо скользит, а не цепляется
-  function dress(s) { me.skin = s; if (me.ball) me.ball.dirty = true; }
+  function dress(s) { me.skin = s; }
   function paint(o, on) { if (o.on !== on) { o.on = on; o.dirty = true; } }
   me.charge = live => { for (const o of me.list) if (o && (o.K.wire || o.K.fuse)) { const on = live[o.slot] > 2; if (o.K.wire) { if (on && !o.on) { const t = o.rb.translation(); bus.emit('change', { id: 'iron-live', x: t.x, y: t.y, z: t.z }); } paint(o, on); } else if (on && !o.fuse) o.fuse = .45; } }; // ток: железо светится, бочка загорается
   me.gravity = g => { me.pull = g; if (world) world.gravity = { x: 0, y: -g, z: 0 }; };
@@ -330,18 +330,19 @@ export function createBodies({ RAPIER, cfg, spit, bus }) {
     F.fill(0); let nb = 0; for (const o of me.list) {
       if (!o) continue; nb = Math.max(nb, o.slot + 1); if (mix !== undefined && !o.s1) o.s0 = o.s1 = poseOf(o);
       const k = o.slot * 44, p = mix === undefined ? { t: o.p0, q: o.q0 } : mixPose(o.s0, o.s1, mix), v = o.v1 || ZERO, w = o.spin || o.rb.angvel(), e = o.round ? .75 * S : S / 2; if (mix === undefined) { o.age++; const I = o.mass * (o.round ? .225 : 1 / 6); for (let i = 0; i < behind && i < o.used.length; i++) for (let a = 0; a < 3; a++) { F[k + 36 + a] += o.used[i][a] / o.mass * S; F[k + 40 + a] += o.used[i][a + 3] / I; } }
-      F.set([(p.t.x - me.origin[0]) * S, (p.t.y - me.origin[1]) * S, (p.t.z - me.origin[2]) * S, o.round ? e + 1 : e * 1.74 + .8, p.q.x, p.q.y, p.q.z, p.q.w, v.x * S, v.y * S, v.z * S, o.mass, w.x, w.y, w.z, o.avgT, e, e, e, o.isBall ? 1 + skinIndex(me.skin) : o.round ? 1 : -KIND_ID.indexOf(o.kind)], k); // последнее: у круглых больше нуля, 1 и номер наряда, у остальных номер вида для раскраски
+      F.set([(p.t.x - me.origin[0]) * S, (p.t.y - me.origin[1]) * S, (p.t.z - me.origin[2]) * S, o.round ? e + 1 : e * 1.74 + .8, p.q.x, p.q.y, p.q.z, p.q.w, v.x * S, v.y * S, v.z * S, o.mass, w.x, w.y, w.z, o.avgT, e, e, e, o.isBall ? 1 + skinIndex(me.skin) : o.round ? ROCK : -KIND_ID.indexOf(o.kind)], k); // последнее: у круглых больше нуля, 1 и номер наряда, у валуна ROCK, у остальных номер вида для раскраски
       if (o.sip) { const i = row.indexOf(o); F[k + 39] = i < 0 ? 0 : thirst(o); F[k + 43] = i + 1; }
       if (!o.round) { const n = o.dim; for (let i = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, i++) if (o.vox[i]) { const c = x + 8 * (y + 8 * z); W[k + 20 + (c >> 5)] |= 1 << (c & 31); } }
     }
     return { data: F, nb };
   }
   const ink = c => c[0] | c[1] << 8 | c[2] << 16;
-  function shell(o) { // видимые кубики предмета
+  function shell(o) { // видимые кубики предмета. Круглые рисуются гладкой сферой, см. view/balls.js
+    if (o.round) return new Uint32Array(VSLOT * 2);
     const n = o.dim, a = new Uint32Array(VSLOT * 2), has = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < n && y < n && z < n && o.vox[x + n * (y + n * z)], flash = o.laid ? flashOf(o.fuse / o.laid) : 0; let c = 0;
     for (let k = 0, z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, k++) {
       if (!o.vox[k] || c >= VSLOT || SIX.every(d => has(x + d[0], y + d[1], z + d[2]))) continue;
-      a[c * 2] = (0x80000000 | x | y << 8 | z << 16) >>> 0; a[c * 2 + 1] = ((o.isBall && me.skin !== SKINS[0] ? ink(paintSkin(me.skin, x, y, z, n)) : paintOf(o.kind, x, y, z, n, o.sip ? o.damp : o.on)) | (o.on ? 255 : Math.max(0, Math.min(250, o.T[k] / 6 | 0))) << 24) >>> 0; if (flash) a[c * 2 + 1] = (a[c * 2 + 1] & 0xff000000 | warmUp(a[c * 2 + 1] & 0xffffff, flash)) >>> 0; c++;
+      a[c * 2] = (0x80000000 | x | y << 8 | z << 16) >>> 0; a[c * 2 + 1] = (paintOf(o.kind, x, y, z, n, o.sip ? o.damp : o.on) | (o.on ? 255 : Math.max(0, Math.min(250, o.T[k] / 6 | 0))) << 24) >>> 0; if (flash) a[c * 2 + 1] = (a[c * 2 + 1] & 0xff000000 | warmUp(a[c * 2 + 1] & 0xffffff, flash)) >>> 0; c++;
     }
     if (o.laid) wickOf(o.fuse / o.laid, n).forEach(([x, y, z], i, all) => { if (c >= VSLOT) return; const tip = i === all.length - 1; a[c * 2] = (0x80000000 | x | y << 8 | z << 16) >>> 0; a[c * 2 + 1] = (ink(tip ? [255, 176, 60] : i % 2 ? [226, 206, 160] : [188, 164, 118]) | (tip ? 255 : 0) << 24) >>> 0; c++; }); // фитиль торчит над крышкой, его видно, но он ничего не задевает; кончик тлеет
     return a;

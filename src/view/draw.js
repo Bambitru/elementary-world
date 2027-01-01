@@ -3,18 +3,19 @@ import { createSimple } from './simple.js';
 import { createRich } from './rich/index.js';
 import { createEffects } from './rich/effects.js';
 import { createFaces } from './faces.js';
+import { createBalls } from './balls.js';
 import { lightOf } from './rich/lights.js';
 import { createBeat, createTune } from './tune.js';
 
 const BEST = { rich: 1, simple: 1, richWeak: .75, simpleWeak: .8 }, MOST = { rich: 3.4e6, simple: 8e6, richWeak: 1.3e6, simpleWeak: 2.2e6 }, GOAL = { rich: 60, simple: 60, richWeak: 40, simpleWeak: 55 }, LOW = .55, DRAFT = .25, EVERY = 6; // чёткость для начала, предел точек на экране, сколько кадров в секунду нужно; черновая картинка для проверок: чёткость и какой по счёту кадр рисуем
 export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, smooth = !gpu.weak, rich = true, draft = false, bus } = {}) {
-  const { dev } = gpu, fmt = navigator.gpu.getPreferredCanvasFormat(), ctx = canvas.getContext('webgpu'), made = {}, effects = createEffects(bus), faces = createFaces(dev, gpu.buffer); ctx.configure({ device: dev.real || dev, format: fmt, alphaMode: 'opaque' });
+  const { dev } = gpu, fmt = navigator.gpu.getPreferredCanvasFormat(), ctx = canvas.getContext('webgpu'), made = {}, effects = createEffects(bus), faces = createFaces(dev, gpu.buffer), balls = createBalls(dev, { draft }); ctx.configure({ device: dev.real || dev, format: fmt, alphaMode: 'opaque' });
   let map = null, stage = null, off = null, w = 0, h = 0, turn = 0; const mode = () => (me.rich ? 'rich' : 'simple') + (gpu.weak ? 'Weak' : ''), ratio = () => Math.min(devicePixelRatio || 1, 1.5), top = () => Math.max(LOW, Math.min(BEST[mode()], Math.sqrt(MOST[mode()] / Math.max(1, canvas.clientWidth * canvas.clientHeight)) / ratio()));
   const beat = createBeat(), tune = createTune({ best: 1, low: LOW, goal: 60 });
   const me = { rich: false, refused: '', get aspect() { return w / h || 1; }, get size() { return [w, h]; }, get sharp() { return tune.sharp; }, get hz() { return beat.hz; }, beat: beat.tick };
   const dress = p => { if (me.light && p.setLight) p.setLight(me.light, offscreen); }; me.setLight = name => { me.light = name; for (const p of Object.values(made)) dress(p); }; // время суток
   const hiring = {}; // художник собирается один раз, даже если на кнопку нажали дважды
-  const hire = name => hiring[name] ||= gpu.attempt(() => (name === 'rich' ? createRich : createSimple)(gpu, cfg, matter, { fmt, smooth, effects, faces })).then(p => { if (map) p.setGround(map, stage); dress(p); if (w) p.resize(w, h); made[name] = p; });
+  const hire = name => hiring[name] ||= gpu.attempt(() => (name === 'rich' ? createRich : createSimple)(gpu, cfg, matter, { fmt, smooth, effects, faces, balls })).then(p => { if (map) p.setGround(map, stage); dress(p); if (w) p.resize(w, h); made[name] = p; });
   const plain = () => { if (!made.simple) hire('simple').catch(e => { console.warn('простая картинка не подошла:', e.message); gpu.error = ''; }); return made.simple; }; // простую собираем, только когда она понадобилась: показать тепло или нарисовать в крошечном окне
   me.setGround = (m, s) => { if (m.map) m.map.bare = s && s.bare; map = m; stage = s; me.light = ''; effects.clear(); faces.set(m, lightOf(s).sun); for (const p of Object.values(made)) p.setGround(map, stage); };
   me.dug = list => { for (const [x, , z] of list) faces.touch(x, z); faces.refresh(); for (const p of Object.values(made)) if (p.dug) p.dug(list); }; // блоки земли изменились
@@ -31,7 +32,7 @@ export async function createDraw(gpu, cfg, matter, canvas, { offscreen = false, 
   me.frame = (view, { lite = false, shot = null } = {}) => {
     if (draft && !lite && !shot) lite = turn++ % EVERY > 0; const dim = draft && lite; // пропущенный кадр: на экране остаётся прошлый
     faces.step(view.seconds || 0); if (me.rich) effects.step(view.seconds || 0); else effects.clear();
-    matter.write(matter.buf.body, view.bodies.data); const en = dev.createCommandEncoder(); matter.light(en, { nb: view.bodies.nb, blend: draft ? 1 : view.blend, dim, eye: view.eye.map(v => v * cfg.S), dir: view.dir }); let grab = null;
+    if (!lite) balls.step(view.bodies); matter.write(matter.buf.body, view.bodies.data); const en = dev.createCommandEncoder(); matter.light(en, { nb: view.bodies.nb, blend: draft ? 1 : view.blend, dim, eye: view.eye.map(v => v * cfg.S), dir: view.dir }); let grab = null;
     if (!lite) {
       const out = offscreen ? off : ctx.getCurrentTexture(), able = me.rich && made.rich.minimum(), p = able && !view.heat ? made.rich : plain() || (able ? made.rich : null); /* пока простая собирается, рисует красивая */ if (p) p.paint(en, out.createView(), view, matter.stamp(null, 3) || {});
       if (shot) { const row = Math.ceil(w * 4 / 256) * 256; grab = { b: gpu.buffer(row * h, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST), row, w, h }; en.copyTextureToBuffer({ texture: out }, { buffer: grab.b, bytesPerRow: row }, [w, h]); }

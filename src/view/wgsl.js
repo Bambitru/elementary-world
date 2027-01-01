@@ -7,6 +7,7 @@ import { bodyLooksWGSL } from '../objects.js';
 import { P as INK, PAINT, SHINES } from '../world/paint.js';
 import { faceWGSL } from './faces.js';
 import { fieldInk } from './field.js';
+import { BODIES, LAYERED, skinWGSL, sphereWGSL } from './balls.js';
 
 // Свет: косые столбцы сверху вниз плюс свечение горячего. Заодно запоминает, где есть вещество, для курсора
 export const LIGHT = c => common(c) + `
@@ -193,6 +194,24 @@ struct VO { @builtin(position) p:vec4f, @location(0) w:vec3f, @location(1) @inte
   var c=i.c*(vec3f(0.36,0.42,0.52)*C.amb.rgb*ao+vec3f(0.86,0.80,0.70)*C.day.rgb*C.sun.y*L.r*f)+i.c*vec3f(1.7,0.55,0.12)*L.g*1.1+i.e;
   if(C.view.w>0.5){ c=i.c*(0.55+0.45*f); }
   return vec4f(c,1.0);
+}`;
+
+// Шар и валун: гладкие сферы
+export const BALL = (c, old) => rcommon(c) + bodyLooksWGSL() + sphereWGSL + `
+@group(0) @binding(0) var<uniform> C:Cam;
+@group(0) @binding(1) ${BODIES(old)};
+@group(0) @binding(4) var tex:texture_3d<f32>;
+@group(0) @binding(5) var sm:sampler;
+@group(0) @binding(6) var skins:texture_2d_array<f32>;
+@group(0) @binding(7) var ssmp:sampler;` + skinWGSL + `
+struct VO { @builtin(position) p:vec4f, @location(0) d:vec3f, @location(1) w:vec3f, @location(2) @interpolate(flat) b:u32 }
+@vertex fn vs(@builtin(vertex_index) vi:u32,@builtin(instance_index) b:u32)->VO{ var o:VO; let bd=B[b]; o.d=globe(vi); o.w=bd.p.xyz+qrot(bd.q,o.d)*bd.e.x; o.p=C.vp*vec4f(o.w,1.0); o.b=b; return o; }
+@fragment fn fs(i:VO)->@location(0) vec4f{
+  let bd=B[i.b]; let kd=lookB(bd.e.w); ${LAYERED} let d=normalize(i.d); let lod=fineness(i.d,select(C.fine.y,C.fine.z,layer==1u)); let s=sheet(d,layer,lod); let N=qrot(bd.q,bumped(d,s.a,layer,lod,bumpB(kd))); let n=qrot(bd.q,d); let w=bd.p.xyz+n*bd.e.x;
+  let L=lit(tex,sm,w+n*0.9); let A=lit(tex,sm,w+n*1.7); let ao=1.0-0.38*A.a; let sun=vec3f(-0.436,0.873,-0.218); let f=0.50+0.48*max(dot(N,sun),0.0); if(C.view.w>0.5){ return vec4f(heat(bd.w.w)*(0.55+0.45*f),1.0); }
+  let v=normalize(C.eye.xyz-w); let g=glossB(kd); let shine=pow(max(dot(N,normalize(sun+v)),0.0),8.0+90.0*g)*g*(0.15+0.65*L.r)*C.sun.y; let rim=pow(1.0-max(dot(N,v),0.0),4.0)*g*0.22;
+  let mirror=mix(1.0,0.72+0.75*smoothstep(-0.15,0.75,reflect(-v,N).y),metalB(kd)); // металл светлеет там, где отражает небо
+  return vec4f(s.rgb*mirror*(vec3f(0.36,0.42,0.52)*C.amb.rgb*ao+vec3f(0.86,0.80,0.70)*C.day.rgb*C.sun.y*L.r*f)+s.rgb*vec3f(1.7,0.55,0.12)*L.g*1.1+C.day.rgb*shine+vec3f(0.60,0.75,0.95)*C.amb.rgb*rim*ao+incand(bd.w.w)*0.9+s.rgb*glowB(kd)*0.07*smoothstep(0.45,0.85,s.r),1.0);
 }`;
 
 // Земля, пиксельная раскраска

@@ -83,4 +83,4 @@ test('снимок помнит ворота и приколотый лёд', ()
 test('луч проходит сквозь стекло, а шар нет', () => {
   const g = landOf(groundOf({ ground(k) { k.base(T.GRASS, T.DIRT); k.set(6, 6, 4, 6, 6, 9, T.GLASS); } }), [16, 11, 16]), { b } = world(3, g), r = b.ray([4.2, 5, 7], [1, 0, 0], b.ball); assert.ok(!r || r.t > 5, 'луч упёрся в стекло'); b.ball.rb.setLinvel({ x: 9, y: 0, z: 0 }, true); run(b, 60); assert.ok(at(b.ball).x < 5.4, 'шар прошёл сквозь стекло');
 });
-test('у каждого предмета есть имя, раскраска и крошка', () => { for (const [k, K] of Object.entries(KINDS)) { assert.ok(K.name, k); const c = K.paint(1, 1, 1, 6, .5, false); assert.ok(c.length === 3 && c.every(v => v >= 0 && v <= 300), k + c); assert.ok(K.crumb !== undefined, k); } });
+test('у каждого предмета есть имя, раскраска и крошка', () => { for (const [k, K] of Object.entries(KINDS)) { assert.ok(K.name, k); if (k === 'ball' || K.round) { assert.ok(!K.paint, k + ': круглые раскрашены в skins.js'); continue; } const c = K.paint(1, 1, 1, 6, .5, false); assert.ok(c.length === 3 && c.every(v => v >= 0 && v <= 300), k + c); assert.ok(K.crumb !== undefined, k); } });

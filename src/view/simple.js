@@ -24,13 +24,13 @@ export function oldCode(code, names) { // та же программа, но с�
   if (names.includes('vox')) swap('var<storage,read> B:array<Body>', 'var<uniform> B:array<Body,MAXB>'); swap('@builtin(instance_index) ii:u32)', '@builtin(instance_index) ii:u32,' + args.join(',') + ')'); return code;
 }
 
-export function createSimple(gpu, cfg, matter, { fmt, smooth, faces }) {
+export function createSimple(gpu, cfg, matter, { fmt, smooth, faces, balls }) {
   const { dev } = gpu, { S, VSLOT } = cfg, B = gpu.buffer, U = GPUBufferUsage, DF = 'depth24plus', MS = smooth ? 4 : 1;
   const cam = B(304, U.UNIFORM | U.COPY_DST), marks = B(MARKS * 32, (gpu.old ? U.VERTEX : U.STORAGE) | U.COPY_DST), walls = B(FIELD_BYTES, U.VERTEX | U.COPY_DST), idx = B(96, U.INDEX | U.COPY_DST), samp = dev.createSampler({ magFilter: 'linear', minFilter: 'linear' }); dev.queue.writeBuffer(idx, 0, INDEX);
   const over = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' } };
   function pipe(code, label, list, { fs = 'fs', buffers = [], blend, mask = 15, write = true, test = 'less', rows = [] } = {}) { // rows: что старая видеокарта получит вершинными буферами
     if (!gpu.old) rows = []; if (rows.length) buffers = oldRows(rows); const m = gpu.module(rows.length ? oldCode(code(cfg), rows) : code(cfg), label), h = gpu.pipeline('render', { layout: 'auto', label, vertex: { module: m, entryPoint: 'vs', buffers }, fragment: { module: m, entryPoint: fs, targets: [{ format: fmt, blend, writeMask: mask }] }, primitive: { topology: 'triangle-list' }, multisample: { count: MS }, depthStencil: { format: DF, depthWriteEnabled: write, depthCompare: test } });
-    let g = null; h.group = () => g ||= dev.createBindGroup({ layout: h.p.getBindGroupLayout(0), entries: list.map(([n, r]) => ({ binding: n, resource: r === samp || r === matter.lightView ? r : { buffer: r } })) }); h.rows = rows; return h;
+    let g = null; h.group = () => g ||= dev.createBindGroup({ layout: h.p.getBindGroupLayout(0), entries: list.map(([n, r]) => ({ binding: n, resource: r === samp || r === matter.lightView || r === balls.view || r === balls.smp ? r : { buffer: r } })) }); h.rows = rows; return h;
   }
   const b = matter.buf, lit = [[4, matter.lightView], [5, samp]], cubes = gpu.old ? [[0, cam]] : [[0, cam], [1, b.dsp], [2, b.vel]], DV = ['dsp', 'vel'], from = { dsp: b.dsp, vel: b.vel, vox: b.vox, G: marks };
   const R = {
@@ -38,6 +38,7 @@ export function createSimple(gpu, cfg, matter, { fmt, smooth, faces }) {
     land: pipe(W.TERR, 'земля', [[0, cam], ...lit, [6, b.elec]], { buffers: FACE_BUF }),
     bars: pipe(W.BARS, 'рейки', [[0, cam]], { buffers: [{ arrayStride: 24, stepMode: 'instance', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }] }] }),
     body: pipe(W.VOX, 'предметы', [[0, cam], [1, b.body], ...gpu.old ? [] : [[2, b.vox]], ...lit], { rows: ['vox'] }), cube: pipe(W.PART, 'кубики', [...cubes, ...lit], { rows: DV }), ...(gpu.old ? {} : { grit: pipe(W.GRITTY, 'мелкий песок', [...cubes, ...lit]) }),
+    ball: pipe(c => W.BALL(c, gpu.old), 'круглые', [[0, cam], [1, b.body], ...lit, [6, balls.view], [7, balls.smp]]),
     dropZ: pipe(W.DROP, 'капли: глубина', cubes, { fs: 'fz', mask: 0, rows: DV }), drop: pipe(W.DROP, 'капли', [...cubes, ...lit], { write: false, test: 'equal', blend: over, rows: DV }),
     glass: pipe(W.GLASS, 'стекло', [[0, cam]], { buffers: PANE_BUF, write: false, blend: over }), field: pipe(W.FIELD, 'силовое поле', [[0, cam]], { buffers: FIELD_BUF, write: false, blend: over }), mark: pipe(W.GIZ, 'значки', gpu.old ? [[0, cam]] : [[0, cam], [1, marks]], { write: false, blend: over, rows: ['G'] })
   };
@@ -48,12 +49,12 @@ export function createSimple(gpu, cfg, matter, { fmt, smooth, faces }) {
     color = MS > 1 ? dev.createTexture({ size: [w, h], sampleCount: MS, format: fmt, usage }) : null; depth = dev.createTexture({ size: [w, h], sampleCount: MS, format: DF, usage });
   };
   me.paint = (en, out, view, stamp) => {
-    const org = view.org || [0, 0, 0]; dev.queue.writeBuffer(cam, 0, view.uniform); dev.queue.writeBuffer(cam, 176, new Float32Array([...org, 0, ...tone, ...(view.cut ? [view.bodies.data[0], view.bodies.data[1], view.bodies.data[2], 1] : [0, 0, 0, 0]), matter.grit && !gpu.old ? 1 : 0, 0, 0, 0])); const list = (view.marks || []).slice(0, MARKS);
+    const org = view.org || [0, 0, 0]; dev.queue.writeBuffer(cam, 0, view.uniform); dev.queue.writeBuffer(cam, 176, new Float32Array([...org, 0, ...tone, ...(view.cut ? [view.bodies.data[0], view.bodies.data[1], view.bodies.data[2], 1] : [0, 0, 0, 0]), matter.grit && !gpu.old ? 1 : 0, ...balls.blur, 0])); const list = (view.marks || []).slice(0, MARKS);
     if (list.length) { const f = new Float32Array(list.length * 8); list.forEach(([x, y, z, k, c], i) => f.set([(x - org[0]) * S, (y - org[1]) * S, (z - org[2]) * S, k * S, ...c], i * 8)); dev.queue.writeBuffer(marks, 0, f); }
     const r = en.beginRenderPass({ colorAttachments: [{ view: MS > 1 ? color.createView() : out, resolveTarget: MS > 1 ? out : undefined, loadOp: 'clear', storeOp: MS > 1 ? 'discard' : 'store', clearValue: [0, 0, 0, 1] }], depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthStoreOp: 'discard', depthClearValue: 1 }, ...stamp });
     const use = q => { r.setPipeline(q.p); r.setBindGroup(0, q.group()); q.rows.forEach((n, i) => r.setVertexBuffer(i, from[n])); };
     use(R.sky); r.draw(3); use(R.land); faces.draw(r, seer(view.uniform, S, org), view.eye); if (barN) { use(R.bars); r.setVertexBuffer(0, bars); r.draw(36, barN); } r.setIndexBuffer(idx, 'uint16');
-    use(R.body); r.drawIndexed(18, view.bodies.nb * VSLOT); use(R.cube); r.drawIndexedIndirect(b.args, 16); if (matter.grit && R.grit) { use(R.grit); r.drawIndirect(b.args, 64); } use(R.dropZ); r.drawIndexedIndirect(b.args, 36); use(R.drop); r.drawIndexedIndirect(b.args, 36);
+    use(R.body); r.drawIndexed(18, view.bodies.nb * VSLOT); use(R.ball); balls.draw(r); use(R.cube); r.drawIndexedIndirect(b.args, 16); if (matter.grit && R.grit) { use(R.grit); r.drawIndirect(b.args, 64); } use(R.dropZ); r.drawIndexedIndirect(b.args, 36); use(R.drop); r.drawIndexedIndirect(b.args, 36);
     if (paneN) { use(R.glass); r.setVertexBuffer(0, panes); r.draw(paneN); }
     if (view.field) { dev.queue.writeBuffer(walls, 0, view.field.data); use(R.field); r.setVertexBuffer(0, walls); r.draw(view.field.count); }
     if (list.length) { use(R.mark); r.drawIndexed(18, list.length); } r.end();

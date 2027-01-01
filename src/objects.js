@@ -5,17 +5,15 @@
 import './lang.js';
 import { M } from './materials.js';
 import { hash3 } from './math.js';
-import { PENALTY, SKINS } from './skins.js';
+import { BOULDER, PENALTY, SKINS } from './skins.js';
 
 const NEVER = 1e9, rim = (x, y, z, n) => [x, y, z].filter(v => v === 0 || v === n - 1).length >= 2; // ребро предмета
 const HARD = { rho: 5, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .1, friction: .5, soft: 0 }; // не плавится и не бьётся
 export const KINDS = {
-  ball: { name: I18N.t('шар'), rho: .16, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .55, friction: .7, look: { gloss: .44 },
-    paint(x, y, z, n, h) { const c = n / 2 - .5, k = Math.floor((Math.atan2(z - c, x - c) / Math.PI + 1) * 3) % 2; return Math.abs(y - c) > n * .4 ? [250, 214, 70] : k ? [226 + h * 16, 58 + h * 14, 52] : [246, 240 + h * 8, 230]; } },
+  ball: { name: I18N.t('шар'), rho: .16, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .55, friction: .7 }, // раскраска шара и валуна в skins.js: они гладкие, а не из кубиков
   stone: { name: I18N.t('камень'), rho: 2.3, crumb: M.rock, melt: 1120, into: [M.lava, 1230], breaks: 7.5, bounce: .12, friction: .4, soft: 2900,
     paint(x, y, z, n, h) { const g = (rim(x, y, z, n) ? 74 : 112) + h * 48 + (hash3(x >> 1, y >> 1, z >> 1) - .5) * 30; return [g, g, g + 6]; } },
-  boulder: { name: I18N.t('валун'), rho: 2.6, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .1, friction: .8, soft: 0, round: 1,
-    paint(x, y, z, n, h) { const c = n / 2 - .5, k = hash3(x >> 1, y >> 1, z >> 1), s = Math.abs(Math.sin((x + y * 1.7 + z * .6) * .55 + k * 2)) < .16 ? -34 : 0, g = 128 + (k - .5) * 46 + h * 22 + s + (y - c) * 2; return [g + 14, g, g - 22]; } },
+  boulder: { name: I18N.t('валун'), rho: 2.6, crumb: M.rock, melt: NEVER, breaks: NEVER, bounce: .1, friction: .8, soft: 0, round: 1 },
   crate: { name: I18N.t('ящик'), rho: .55, crumb: M.chips, melt: 330, into: [M.smoke, 820], breaks: 11, look: { gloss: .16 }, bounce: .2, friction: .45, soft: 2900, burns: 270, catches: .03, gone: .022, spread: .02,
     paint(x, y, z, n, h) { const p = y % 2 ? 10 : 0; return rim(x, y, z, n) ? [112 + h * 14, 76 + h * 10, 40] : [176 + h * 22 - p, 128 + h * 18 - p, 74 + h * 10]; } },
   ice: { name: I18N.t('лёд'), thaws: 1, rho: .92, crumb: M.ice, melt: 8, into: [M.water, 4], breaks: 5, look: { gloss: .92 }, bounce: .08, friction: .12, soft: 0, born: -12, scrap: .25, dust: .86,
@@ -46,9 +44,10 @@ export const paintOf = (kind, x, y, z, n, on) => { const c = KINDS[kind].paint(x
 // Блеск, металл и собственный свет предметов для шейдеров; номер вида как в KINDS, за ними наряды шара
 export const FIRST_SKIN = Object.keys(KINDS).length;
 const f = v => { const s = String(v); return /[.e]/.test(s) ? s : s + '.0'; }, list = Object.values(KINDS);
-const looks = [...list, ...SKINS, PENALTY];
-export const bodyLooksWGSL = () => ['gloss', 'metal', 'glow'].map(k => `fn ${k}B(k:u32)->f32{ var a=array<f32,${looks.length}>(${looks.map(K => f(K.look?.[k] ?? (k === 'gloss' ? .22 : 0))).join(',')}); return a[min(k,${looks.length - 1}u)]; }`).join('\n') + `
+const looks = [...list, ...SKINS, PENALTY, BOULDER];
+export const bodyLooksWGSL = () => ['gloss', 'metal', 'glow', 'bump'].map(k => `fn ${k}B(k:u32)->f32{ var a=array<f32,${looks.length}>(${looks.map(K => f(K.look?.[k] ?? (k === 'gloss' ? .22 : 0))).join(',')}); return a[min(k,${looks.length - 1}u)]; }`).join('\n') + `
 fn lookB(w:f32)->u32{ return select(u32(max(-w,0.0)+0.5),u32(${FIRST_SKIN}.0+w-0.5),w>0.5); }\n`; // w: четвёртое число размеров предмета
+export const ROCK = SKINS.length + 2; // это число у валуна: за нарядами и штрафным
 // Что делает с предметом ток: 1 проводит, 2 чует и загорается
 export const wireWGSL = () => `fn wireB(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.wire ? 1 : K.fuse ? 2 : 0)).join(',')}); return a[min(k,${list.length - 1}u)]; }\n`;
 export const thawWGSL = () => `fn thawB(k:u32)->f32{ var a=array<f32,${list.length}>(${list.map(K => f(K.thaws || 0)).join(',')}); return a[min(k,${list.length - 1}u)]; }\n`; // кого топит соль

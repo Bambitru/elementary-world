@@ -17,6 +17,12 @@ export function mixPose(a, b, k) {
   return { t: { x: m(a.t.x, b.t.x), y: m(a.t.y, b.t.y), z: m(a.t.z, b.t.z) }, q: { x: q.x / l, y: q.y / l, z: q.z / l, w: q.w / l } };
 }
 // Постоянная «случайность» для раскраски: одно и то же место всегда одного оттенка
+const ease = v => v * v * (3 - 2 * v), lerp = (a, b, t) => a + (b - a) * t;
+export const soft = (a, b, x) => ease(Math.max(0, Math.min(1, (x - a) / (b - a)))); // плавно от 0 до 1, пока x идёт от a к b
+export function noise3(x, y, z) { // гладкий шум от 0 до 1, одна волна на единицу
+  const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = ease(x - X), v = ease(y - Y), w = ease(z - Z), row = (b, c) => lerp(hash3(X, b, c), hash3(X + 1, b, c), u);
+  return lerp(lerp(row(Y, Z), row(Y + 1, Z), v), lerp(row(Y, Z + 1), row(Y + 1, Z + 1), v), w);
+}
 export function hash3(x, y, z) {
   let n = Math.imul(x + 11, 73856093) ^ Math.imul(y + 7, 19349663) ^ Math.imul(z + 3, 83492791);
   n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296;

@@ -3,7 +3,7 @@ export const W = 2048, H = 1024;
 export const unit = v => { const l = Math.hypot(...v); return v.map(c => c / l); };
 const F = (1 + Math.sqrt(5)) / 2, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const FIVE = [[0, 1, F], [0, 1, -F], [0, -1, F], [0, -1, -F], [1, F, 0], [1, -F, 0], [-1, F, 0], [-1, -F, 0], [F, 0, 1], [F, 0, -1], [-F, 0, 1], [-F, 0, -1]].map(unit); // двенадцать пятиугольников мяча
-const SIX = (() => { const o = []; for (const a of [-1, 1]) for (const b of [-1, 1]) { for (const c of [-1, 1]) o.push([a, b, c]); o.push([0, a / F, b * F], [a / F, b * F, 0], [a * F, 0, b / F]); } return o.map(unit); })(); // двадцать шестиугольников
+const SIX = (() => { const o = []; for (const a of [-1, 1]) for (const b of [-1, 1]) { for (const c of [-1, 1]) o.push([a, b, c]); o.push([0, a * F, b / F], [a * F, b / F, 0], [a / F, 0, b * F]); } return o.map(unit); })(); // двадцать шестиугольников
 const soft = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const h3 = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); h = Math.imul(h ^ h >>> 13, 1103515245); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const smooth = v => v * v * (3 - 2 * v), lerp = (a, b, t) => a + (b - a) * t;
